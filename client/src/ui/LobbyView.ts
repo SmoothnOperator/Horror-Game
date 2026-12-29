@@ -24,6 +24,7 @@ export interface LobbyHandlers {
   onLeaveRoom: () => void;
   onRefreshLeaderboard: () => void;
   onSetTab: (tab: 'lobbies' | 'journal' | 'achievements') => void;
+  onSignOut: () => void;
 }
 
 export class LobbyView {
@@ -209,6 +210,7 @@ export class LobbyView {
             <button id="tab-journal" class="nav-btn ${activeTab === 'journal' ? 'active' : ''}">Lore Journal</button>
             <button id="tab-ach" class="nav-btn ${activeTab === 'achievements' ? 'active' : ''}">Badges (${unlockedAch.size}/${ACHIEVEMENT_CATALOG.length})</button>
             <button id="refresh-lb-btn" class="nav-btn">↻ Refresh Data</button>
+            <button id="signout-btn" class="nav-btn" style="color:#ff9494;">Sign Out</button>
           </div>
 
           <div class="error-msg">${escapeHtml(error)}</div>
@@ -263,6 +265,9 @@ export class LobbyView {
     root.querySelector('#tab-ach')?.addEventListener('click', () => handlers.onSetTab('achievements'));
     root.querySelector('#refresh-lb-btn')?.addEventListener('click', () => {
       handlers.onRefreshLeaderboard();
+    });
+    root.querySelector('#signout-btn')?.addEventListener('click', () => {
+      handlers.onSignOut();
     });
   }
 

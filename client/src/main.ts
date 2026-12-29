@@ -283,6 +283,16 @@ const lobbyHandlers: LobbyHandlers = {
     activeTab = tab;
     renderUI();
   },
+  onSignOut: () => {
+    voiceClient?.dispose();
+    socket?.disconnect();
+    socket = null;
+    session = null;
+    snapshot = null;
+    uiError = '';
+    localStorage.removeItem('the_tether_session');
+    renderUI();
+  },
 };
 
 function initSocket(): void {
@@ -334,7 +344,17 @@ function initSocket(): void {
     renderUI();
   });
 
-  socket.on('connect_error', () => {
+  socket.on('connect_error', (err) => {
+    if (err.message?.toLowerCase().includes('unauthorized')) {
+      localStorage.removeItem('the_tether_session');
+      socket?.disconnect();
+      socket = null;
+      session = null;
+      snapshot = null;
+      uiError = 'Server restarted — please sign in again.';
+      renderUI();
+      return;
+    }
     uiError = 'Disconnected from server. Sign in again if session expired.';
     renderUI();
   });
