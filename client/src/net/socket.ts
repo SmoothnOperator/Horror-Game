@@ -18,6 +18,11 @@ export interface AuthSession {
 }
 
 const SESSION_KEY = 'the_tether_session';
+const API_BASE = (import.meta.env.VITE_SERVER_URL || '').replace(/\/+$/, '');
+
+function apiUrl(path: string): string {
+  return API_BASE ? `${API_BASE}${path}` : path;
+}
 
 export function loadSavedSession(): AuthSession | null {
   try {
@@ -29,7 +34,7 @@ export function loadSavedSession(): AuthSession | null {
 }
 
 export async function loginAsGuest(username: string): Promise<AuthSession> {
-  const res = await fetch('/api/auth/guest', {
+  const res = await fetch(apiUrl('/api/auth/guest'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username }),
@@ -48,7 +53,7 @@ export async function registerUser(
   email: string,
   password: string,
 ): Promise<AuthSession> {
-  const res = await fetch('/api/auth/register', {
+  const res = await fetch(apiUrl('/api/auth/register'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username, email, password }),
@@ -63,7 +68,7 @@ export async function registerUser(
 }
 
 export async function loginWithEmail(email: string, password: string): Promise<AuthSession> {
-  const res = await fetch('/api/auth/login', {
+  const res = await fetch(apiUrl('/api/auth/login'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password }),
@@ -94,14 +99,14 @@ export interface LoreNoteItem {
 }
 
 export async function fetchOpenRooms(): Promise<OpenRoomInfo[]> {
-  const res = await fetch('/api/rooms');
+  const res = await fetch(apiUrl('/api/rooms'));
   if (!res.ok) return [];
   const data = (await res.json()) as { rooms: OpenRoomInfo[] };
   return data.rooms;
 }
 
 export async function fetchLoreNotes(token: string): Promise<LoreNoteItem[]> {
-  const res = await fetch('/api/lore', {
+  const res = await fetch(apiUrl('/api/lore'), {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) return [];
@@ -121,21 +126,21 @@ export interface AchievementItem {
 }
 
 export async function fetchAchievements(userId: string): Promise<AchievementItem[]> {
-  const res = await fetch(`/api/stats/achievements/${encodeURIComponent(userId)}`);
+  const res = await fetch(apiUrl(`/api/stats/achievements/${encodeURIComponent(userId)}`));
   if (!res.ok) return [];
   const data = (await res.json()) as { achievements: AchievementItem[] };
   return data.achievements;
 }
 
 export async function fetchMatchEvents(matchId: string): Promise<MatchTimelineEvent[]> {
-  const res = await fetch(`/api/stats/match/${encodeURIComponent(matchId)}/events`);
+  const res = await fetch(apiUrl(`/api/stats/match/${encodeURIComponent(matchId)}/events`));
   if (!res.ok) return [];
   const data = (await res.json()) as { events: MatchTimelineEvent[] };
   return data.events;
 }
 
 export async function unlockLoreOnServer(token: string, noteId: string): Promise<boolean> {
-  const res = await fetch('/api/lore/unlock', {
+  const res = await fetch(apiUrl('/api/lore/unlock'), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -147,14 +152,14 @@ export async function unlockLoreOnServer(token: string, noteId: string): Promise
 }
 
 export async function fetchLeaderboard(): Promise<LeaderboardEntry[]> {
-  const res = await fetch('/api/stats/leaderboard?limit=10');
+  const res = await fetch(apiUrl('/api/stats/leaderboard?limit=10'));
   if (!res.ok) return [];
   const data = (await res.json()) as { entries: LeaderboardEntry[] };
   return data.entries;
 }
 
 export function connectSocket(token: string): GameSocket {
-  return io({
+  return io(API_BASE || undefined, {
     auth: { token },
     autoConnect: true,
     reconnection: true,
