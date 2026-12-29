@@ -54,30 +54,32 @@ export class SceneManager {
     this.camera.add(this.lanternLight);
     this.camera.add(this.lanternLight.target);
 
-    // Subtle volumetric dust beam cone attached to lantern
-    const beamGeo = new THREE.ConeGeometry(1.75, 6.8, 20, 1, true);
-    beamGeo.translate(0, -3.4, 0);
-    beamGeo.rotateX(Math.PI / 2);
+    // Soft feathered flashlight cone disabled in favor of clean real SpotLight shadows
+    const beamGeo = new THREE.ConeGeometry(0.01, 0.01, 4);
     this.beamCone = new THREE.Mesh(
       beamGeo,
-      new THREE.MeshBasicMaterial({
-        color: 0xffdfad,
-        transparent: true,
-        opacity: 0.038,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      }),
+      new THREE.MeshBasicMaterial({ visible: false }),
     );
-    this.beamCone.position.set(0.18, -0.12, -0.35);
-    this.camera.add(this.beamCone);
+    this.beamCone.visible = false;
     this.scene.add(this.camera);
 
     this.house = buildVictorianHouse();
     this.scene.add(this.house.group);
 
-    // Floating dust / ash particles
-    const count = 420;
+    // Soft circular glowing dust motes (never harsh square pixels)
+    const pCanvas = document.createElement('canvas');
+    pCanvas.width = 64;
+    pCanvas.height = 64;
+    const pctx = pCanvas.getContext('2d')!;
+    const pGrad = pctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    pGrad.addColorStop(0, 'rgba(255, 238, 210, 0.9)');
+    pGrad.addColorStop(0.4, 'rgba(255, 224, 180, 0.35)');
+    pGrad.addColorStop(1, 'rgba(255, 224, 180, 0)');
+    pctx.fillStyle = pGrad;
+    pctx.fillRect(0, 0, 64, 64);
+    const dustSprite = new THREE.CanvasTexture(pCanvas);
+
+    const count = 320;
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
       positions[i * 3] = (Math.random() - 0.5) * 30;
@@ -89,10 +91,13 @@ export class SceneManager {
     this.dustPoints = new THREE.Points(
       pGeo,
       new THREE.PointsMaterial({
-        color: 0xd9cbb8,
-        size: 0.045,
+        map: dustSprite,
+        color: 0xffead0,
+        size: 0.085,
         transparent: true,
-        opacity: 0.35,
+        opacity: 0.42,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
       }),
     );
     this.scene.add(this.dustPoints);
@@ -148,11 +153,7 @@ export class SceneManager {
     const danger = Math.max(0, Math.min(1, 1 - entityDist / 12));
     const flicker =
       danger > 0.2 && Math.sin(elapsed * 37) * Math.cos(elapsed * 19) > 0.45 ? 0.35 : 1.0;
-    this.lanternLight.intensity = lanternOn ? (5.2 + Math.sin(elapsed * 7) * 0.2) * flicker : 0.0;
-    this.beamCone.visible = lanternOn && flicker > 0.5;
-    (this.beamCone.material as THREE.MeshBasicMaterial).color.setHex(
-      this.currentRealm === 'veil' ? 0x8fb8ff : 0xffdfad,
-    );
+    this.lanternLight.intensity = lanternOn ? (6.4 + Math.sin(elapsed * 7) * 0.25) * flicker : 0.0;
   }
 
   public render(): void {

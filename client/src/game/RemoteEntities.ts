@@ -22,31 +22,56 @@ export class RemoteEntities {
   constructor(scene: THREE.Scene) {
     scene.add(this.group);
 
-    // Build The Watcher (Insidious-inspired shadow stalker with glowing red eyes)
+    // Sculpted gaunt Victorian shadow entity (broad draped shoulders, tattered shroud, recessed eyes)
     this.watcherMesh = new THREE.Group();
-    const cloak = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.28, 0.58, 2.35, 12),
-      new THREE.MeshStandardMaterial({ color: 0x090708, roughness: 0.98 }),
-    );
-    cloak.position.y = 1.18;
-    this.watcherMesh.add(cloak);
+    const darkCloth = new THREE.MeshStandardMaterial({
+      color: 0x0b090b,
+      roughness: 0.96,
+      metalness: 0.05,
+    });
 
-    const head = new THREE.Mesh(
-      new THREE.SphereGeometry(0.24, 14, 14),
-      new THREE.MeshStandardMaterial({ color: 0x160d0e, roughness: 0.9 }),
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.44, 1.95, 10), darkCloth);
+    torso.position.y = 1.05;
+    torso.castShadow = true;
+    this.watcherMesh.add(torso);
+
+    // Broad gaunt shoulders & draped cloak arms
+    const shoulders = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.36, 0.38), darkCloth);
+    shoulders.position.set(0, 1.92, 0);
+    shoulders.castShadow = true;
+    this.watcherMesh.add(shoulders);
+
+    const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.055, 1.25, 8), darkCloth);
+    leftArm.position.set(-0.46, 1.32, 0.08);
+    leftArm.rotation.z = 0.14;
+    const rightArm = leftArm.clone();
+    rightArm.position.x = 0.46;
+    rightArm.rotation.z = -0.14;
+    this.watcherMesh.add(leftArm, rightArm);
+
+    // Tilted pale-shadow head under deep hood
+    const hood = new THREE.Mesh(new THREE.SphereGeometry(0.27, 14, 14), darkCloth);
+    hood.scale.set(0.95, 1.15, 1.05);
+    hood.position.set(0, 2.32, -0.02);
+    this.watcherMesh.add(hood);
+
+    const face = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 12, 12),
+      new THREE.MeshStandardMaterial({ color: 0x3a3234, roughness: 0.85 }),
     );
-    head.position.y = 2.48;
-    this.watcherMesh.add(head);
+    face.scale.set(0.88, 1.1, 0.6);
+    face.position.set(0, 2.28, 0.14);
+    this.watcherMesh.add(face);
 
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2b2b });
-    const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 8), eyeMat);
-    leftEye.position.set(-0.08, 2.5, 0.21);
-    const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 8), eyeMat);
-    rightEye.position.set(0.08, 2.5, 0.21);
+    const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), eyeMat);
+    leftEye.position.set(-0.058, 2.31, 0.245);
+    const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), eyeMat);
+    rightEye.position.set(0.058, 2.31, 0.245);
     this.watcherMesh.add(leftEye, rightEye);
 
-    const watcherLight = new THREE.PointLight(0xff2222, 2.4, 7);
-    watcherLight.position.set(0, 2.3, 0.4);
+    const watcherLight = new THREE.PointLight(0xff2222, 1.6, 5.5);
+    watcherLight.position.set(0, 2.2, 0.55);
     this.watcherMesh.add(watcherLight);
 
     this.group.add(this.watcherMesh);
