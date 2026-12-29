@@ -28,6 +28,8 @@ export interface BuiltHouse {
   candleFlames: THREE.Mesh[];
   candleLights: THREE.PointLight[];
   cursedDollHead: THREE.Group;
+  cursedDollRoot: THREE.Group;
+  dollMixer: THREE.AnimationMixer | null;
   chandelier: THREE.Group;
   wallMat: THREE.MeshStandardMaterial;
   floorMat: THREE.MeshStandardMaterial;
@@ -324,7 +326,11 @@ function createBloodyDollFaceTexture(): THREE.CanvasTexture {
   return new THREE.CanvasTexture(c);
 }
 
-function buildCursedDoll(parent: THREE.Group, trimMat: THREE.MeshStandardMaterial): THREE.Group {
+function buildCursedDoll(
+  parent: THREE.Group,
+  trimMat: THREE.MeshStandardMaterial,
+  onMixerReady: (mixer: THREE.AnimationMixer) => void,
+): { seat: THREE.Group; headGroup: THREE.Group } {
   const seat = new THREE.Group();
   seat.position.set(2.35, 0, 5.4); // Right in view along the Grand Hall entrance!
   seat.rotation.y = -0.35;
@@ -461,12 +467,19 @@ function buildCursedDoll(parent: THREE.Group, trimMat: THREE.MeshStandardMateria
       skirt.visible = false;
       chairSeat.visible = false;
       chairBack.visible = false;
-      // Keep only puddle & spotlight; hide procedural arms/legs
       seat.children.forEach((child) => {
         if (child !== headGroup && child !== puddle && child !== dollLight) {
           child.visible = false;
         }
       });
+
+      // Play any embedded skeletal animation clips from the FBX file automatically
+      if (fbx.animations && fbx.animations.length > 0) {
+        const mixer = new THREE.AnimationMixer(fbx);
+        const action = mixer.clipAction(fbx.animations[0]);
+        action.play();
+        onMixerReady(mixer);
+      }
     },
     undefined,
     (err) => {
@@ -475,7 +488,7 @@ function buildCursedDoll(parent: THREE.Group, trimMat: THREE.MeshStandardMateria
   );
 
   parent.add(seat);
-  return headGroup;
+  return { seat, headGroup };
 }
 
 export function buildVictorianHouse(): BuiltHouse {
@@ -785,7 +798,12 @@ export function buildVictorianHouse(): BuiltHouse {
   breakerLed.position.set(BREAKER_BOX_POS.x - 0.3, 1.45, BREAKER_BOX_POS.z);
   group.add(breakerLed);
 
-  const cursedDollHead = buildCursedDoll(group, trimMat);
+  let dollMixer: THREE.AnimationMixer | null = null;
+  const { seat: cursedDollRoot, headGroup: cursedDollHead } = buildCursedDoll(
+    group,
+    trimMat,
+    (m) => { dollMixer = m; },
+  );
 
   return {
     group,
@@ -797,6 +815,8 @@ export function buildVictorianHouse(): BuiltHouse {
     candleFlames,
     candleLights,
     cursedDollHead,
+    cursedDollRoot,
+    dollMixer,
     chandelier,
     wallMat,
     floorMat,
@@ -845,4 +865,55 @@ export function syncHouseVisuals(
     mat.emissiveIntensity = lit ? 1.8 : 0.15;
     orb.rotation.y = elapsed * (lit ? 2.2 : 0.4);
   });
+}
+
+/**
+ * Animates the cursed doll walking along a creepy Foyer patrol with limping step bob,
+ * eerie head tilt/twitches, and freezing to stare when the player steps close.
+ */
+export function updateCursedDollAnimation(
+  house: BuiltHouse,
+  elapsed: number,
+  dt: number,
+  playerPos?: { x: number; z: number },
+): void {
+  house.dollMixer?.update(dt);
+
+  const root = house.cursedDollRoot;
+  const head = house.cursedDollHead;
+
+  const distToPlayer = playerPos
+    ? Math.hypot(playerPos.x - root.position.x, playerPos.z - root.position.z)
+    : 99;
+
+  // Sudden eerie freeze-and-stare when player gets within 4.5m
+  if (playerPos && distToPlayer < 4.5) {
+    const lookYaw = Math.atan2(playerPos.x - root.position.x, playerPos.z - root.position.z);
+    root.rotation.y += (lookYaw - root.rotation.y) * Math.min(1, dt * 6);
+    head.position.y = 0.02 + Math.sin(elapsed * 2.4) * 0.015;
+    // Occasional sharp horror head twitch
+    const twitch = Math.sin(elapsed * 19) * Math.cos(elapsed * 7.3) > 0.92 ? 0.24 : 0.08;
+    head.rotation.z += (twitch - head.rotation.z) * Math.min(1, dt * 10);
+    return;
+  }
+
+  // Slow haunted walking patrol across the Foyer carpet
+  const walkSpeed = 0.42;
+  const targetX = 1.65 + Math.sin(elapsed * walkSpeed) * 1.45;
+  const targetZ = 5.65 + Math.sin(elapsed * walkSpeed * 2) * 0.85;
+  const dx = targetX - root.position.x;
+  const dz = targetZ - root.position.z;
+
+  root.position.x += dx * Math.min(1, dt * 2.2);
+  root.position.z += dz * Math.min(1, dt * 2.2);
+
+  if (Math.hypot(dx, dz) > 0.02) {
+    const moveYaw = Math.atan2(dx, dz);
+    root.rotation.y += (moveYaw - root.rotation.y) * Math.min(1, dt * 4);
+  }
+
+  // Uneven limping walk bob & creepy side-to-side sway
+  head.position.y = 0.02 + Math.abs(Math.sin(elapsed * 4.4)) * 0.06;
+  head.rotation.z = Math.sin(elapsed * 2.2) * 0.075 + (Math.sin(elapsed * 17) > 0.95 ? 0.16 : 0);
+  head.rotation.x = Math.sin(elapsed * 4.4) * 0.04;
 }

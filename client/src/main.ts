@@ -1,7 +1,12 @@
 import type { ChatMessage, Difficulty, LeaderboardEntry, RoomSnapshot } from '@tether/shared';
 import './styles.css';
 import { AudioEngine } from './game/AudioEngine.js';
-import { WORLD_LORE_SPOTS, syncDoorMeshes, syncHouseVisuals } from './game/HouseBuilder.js';
+import {
+  WORLD_LORE_SPOTS,
+  syncDoorMeshes,
+  syncHouseVisuals,
+  updateCursedDollAnimation,
+} from './game/HouseBuilder.js';
 import { PlayerController } from './game/PlayerController.js';
 import { RemoteEntities } from './game/RemoteEntities.js';
 import { SceneManager } from './game/SceneManager.js';
@@ -488,24 +493,23 @@ function animate(now: number): void {
         now * 0.001,
         snapshot.entity.aiState === 'hunt',
       );
-      // Creepy cursed doll slowly turns her bloody smiley head toward you
-      const dollWorldX = 2.35;
-      const dollWorldZ = 5.4;
-      const lookYaw = Math.atan2(camTarget.x - dollWorldX, camTarget.z - dollWorldZ) + 0.35;
-      sceneManager.house.cursedDollHead.rotation.y += (lookYaw - sceneManager.house.cursedDollHead.rotation.y) * Math.min(1, dt * 4);
+      updateCursedDollAnimation(sceneManager.house, now * 0.001, dt, {
+        x: camTarget.x,
+        z: camTarget.z,
+      });
       remoteEntities.sync(snapshot, session.user.id, camTarget.realm, dt);
 
       vignette.className = entityDist < 8 ? 'danger' : camTarget.realm === 'veil' ? 'veil' : '';
       hudView.renderPlaying(uiRoot, snapshot, session.user.id, alertText, rttMs, chatMessages, emfLevel);
     }
   } else {
-    // Cinematic landing/lobby framing showing the real 3D doll on the right side
+    // Cinematic landing/lobby framing showing the walking & animating 3D doll on the right side
     const t = now * 0.00028;
-    const sway = Math.sin(t) * 0.35;
-    sceneManager.camera.position.set(1.15 + sway, 1.15, 8.25 + Math.cos(t * 0.7) * 0.25);
-    sceneManager.camera.lookAt(2.15, 0.78, 5.2);
+    const sway = Math.sin(t) * 0.3;
+    sceneManager.camera.position.set(1.05 + sway, 1.18, 8.65 + Math.cos(t * 0.7) * 0.2);
+    sceneManager.camera.lookAt(1.85, 0.72, 5.4);
     sceneManager.updateAtmosphere(now * 0.001, true, 99);
-    sceneManager.house.cursedDollHead.rotation.y = Math.sin(now * 0.0004) * 0.14;
+    updateCursedDollAnimation(sceneManager.house, now * 0.001, dt);
   }
 
   sceneManager.render();
