@@ -21,8 +21,8 @@ export class SceneManager {
 
   constructor(canvas: HTMLCanvasElement) {
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x0c090a);
-    this.fog = new THREE.FogExp2(0x100c0d, 0.085);
+    this.scene.background = new THREE.Color(0x050605);
+    this.fog = new THREE.FogExp2(0x070807, 0.105);
     this.scene.fog = this.fog;
 
     this.camera = new THREE.PerspectiveCamera(
@@ -124,11 +124,11 @@ export class SceneManager {
       this.lanternLight.color.setHex(0x9fc2ff);
       (this.house.seanceRing.material as THREE.MeshBasicMaterial).color.setHex(0x5b8cff);
     } else {
-      this.scene.background = new THREE.Color(0x0c090a);
-      this.fog.color.setHex(0x100c0d);
-      this.fog.density = 0.085;
-      this.ambientLight.color.setHex(0x524648);
-      this.ambientLight.intensity = 0.52;
+      this.scene.background = new THREE.Color(0x050605);
+      this.fog.color.setHex(0x070807);
+      this.fog.density = 0.105;
+      this.ambientLight.color.setHex(0x464a46);
+      this.ambientLight.intensity = 0.46;
       this.house.wallMat.color.setHex(0xffffff);
       this.house.floorMat.color.setHex(0xffffff);
       this.lanternLight.color.setHex(0xffe1b5);
