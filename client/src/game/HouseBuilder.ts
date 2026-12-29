@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import {
   BREAKER_BOX_POS,
   HIDING_SPOTS,
@@ -408,10 +409,70 @@ function buildCursedDoll(parent: THREE.Group, trimMat: THREE.MeshStandardMateria
   puddle.position.y = 0.02;
   seat.add(puddle);
 
-  // Dedicated eerie dim light highlighting the bloody smiley face
-  const dollLight = new THREE.PointLight(0xffb4a2, 1.8, 4.8);
-  dollLight.position.set(0.15, 1.55, 0.85);
+  // Dedicated eerie warm spotlight illuminating the doll
+  const dollLight = new THREE.PointLight(0xffcfb8, 3.2, 6.2);
+  dollLight.position.set(0.1, 1.55, 1.15);
   seat.add(dollLight);
+
+  // Load the real uploaded FBX doll model + textures (replaces procedural placeholder seamlessly)
+  const texLoader = new THREE.TextureLoader();
+  const colorTex = texLoader.load('./models/doll_color.png');
+  colorTex.colorSpace = THREE.SRGBColorSpace;
+  const normalTex = texLoader.load('./models/doll_normal.png');
+
+  const fbxLoader = new FBXLoader();
+  fbxLoader.load(
+    './models/doll.fbx',
+    (fbx) => {
+      // Auto-scale to realistic haunted doll height (~1.2m) and center on floor/chair
+      const box = new THREE.Box3().setFromObject(fbx);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+
+      const targetHeight = 1.25;
+      const scale = size.y > 0.001 ? targetHeight / size.y : 0.01;
+      fbx.scale.setScalar(scale);
+
+      const scaledBox = new THREE.Box3().setFromObject(fbx);
+      const scaledCenter = new THREE.Vector3();
+      scaledBox.getCenter(scaledCenter);
+      fbx.position.set(-scaledCenter.x, -scaledBox.min.y, -scaledCenter.z);
+
+      fbx.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          const m = obj as THREE.Mesh;
+          m.castShadow = true;
+          m.receiveShadow = true;
+          m.material = new THREE.MeshStandardMaterial({
+            map: colorTex,
+            normalMap: normalTex,
+            roughness: 0.62,
+            metalness: 0.05,
+          });
+        }
+      });
+
+      // Clear procedural placeholder & mount real FBX model inside the seat group
+      while (headGroup.children.length > 0) headGroup.remove(headGroup.children[0]);
+      headGroup.position.set(0, 0.02, 0.02);
+      headGroup.add(fbx);
+      skirt.visible = false;
+      chairSeat.visible = false;
+      chairBack.visible = false;
+      // Keep only puddle & spotlight; hide procedural arms/legs
+      seat.children.forEach((child) => {
+        if (child !== headGroup && child !== puddle && child !== dollLight) {
+          child.visible = false;
+        }
+      });
+    },
+    undefined,
+    (err) => {
+      console.warn('[doll] Failed to load FBX model, keeping procedural fallback:', err);
+    },
+  );
 
   parent.add(seat);
   return headGroup;
