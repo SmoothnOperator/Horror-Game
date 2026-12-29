@@ -100,6 +100,20 @@ export class HudView {
       })
       .join('');
 
+    const emfBars = [1, 2, 3, 4, 5]
+      .map((n) => {
+        const cls =
+          n <= emfLevel
+            ? n >= 4
+              ? 'on-high'
+              : n >= 2
+                ? 'on-mid'
+                : 'on-low'
+            : '';
+        return `<span class="emf-led ${cls}" style="height:${4 + n * 2}px;"></span>`;
+      })
+      .join('');
+
     const html = `
       <div class="hud">
         <div class="hud-top-left">
@@ -109,10 +123,11 @@ export class HudView {
         </div>
 
         <div class="hud-top-right">
-          <div class="hud-pill">Time: <strong>${timerStr}</strong> · Relics: <strong>${snapshot.relicsDeposited}/${snapshot.relicsRequired}</strong></div>
-          <div class="hud-pill">Room: <strong>${escapeHtml(snapshot.roomCode)}</strong>${rttMs !== null ? ` · ${rttMs}ms` : ''}</div>
-          <div class="hud-pill" style="border-color:${emfLevel >= 4 ? '#ff3b3b' : emfLevel >= 2 ? '#e6b85c' : 'rgba(255,255,255,0.14)'}">
-            EMF: <strong>${emfLevel}/5</strong> · Salt: <strong>${me.saltCharges}</strong> · Batt: <strong>${me.battery}%</strong>
+          <div class="hud-pill mono">${timerStr} · RELICS <strong>${snapshot.relicsDeposited}/${snapshot.relicsRequired}</strong></div>
+          <div class="hud-pill mono">${escapeHtml(snapshot.roomCode)}${rttMs !== null ? ` · ${rttMs}ms` : ''}</div>
+          <div class="hud-pill mono" style="display:flex; align-items:center;">
+            EMF <span class="emf-strip">${emfBars}</span>
+            <span style="margin-left:10px;">SALT <strong>${me.saltCharges}</strong> · BAT <strong>${me.battery}%</strong></span>
           </div>
           ${me.carryingRelicId ? '<div class="hud-pill veil">Carrying Relic</div>' : ''}
         </div>
@@ -134,7 +149,6 @@ export class HudView {
             : ''
         }
 
-        ${alertText ? `<div class="hud-alert">${escapeHtml(alertText)}</div>` : ''}
         ${prompt ? `<div class="hud-prompt">${escapeHtml(prompt)}</div>` : ''}
         <div class="hud-crosshair"></div>
 

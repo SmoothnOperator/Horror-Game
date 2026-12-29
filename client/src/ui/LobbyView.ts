@@ -35,32 +35,39 @@ export class LobbyView {
       mode === 'guest'
         ? `
           <div class="row">
-            <input id="username-input" placeholder="Enter investigator name..." maxlength="18" />
-            <button id="login-btn" class="primary">Play</button>
-          </div>`
+            <input id="username-input" placeholder="Investigator name..." maxlength="18" />
+          </div>
+          <div class="row"><button id="login-btn" class="primary" style="flex:1; padding:12px;">Enter The House</button></div>`
         : mode === 'login'
           ? `
           <div class="row"><input id="email-input" type="email" placeholder="Email" /></div>
           <div class="row"><input id="pw-input" type="password" placeholder="Password" /></div>
-          <div class="row"><button id="login-email-btn" class="primary" style="flex:1;">Sign In</button></div>`
+          <div class="row"><button id="login-email-btn" class="primary" style="flex:1; padding:12px;">Sign In</button></div>`
           : `
           <div class="row"><input id="reg-user-input" placeholder="Investigator name" maxlength="18" /></div>
           <div class="row"><input id="reg-email-input" type="email" placeholder="Email" /></div>
           <div class="row"><input id="reg-pw-input" type="password" placeholder="Password (6+ chars)" /></div>
-          <div class="row"><button id="reg-btn" class="primary" style="flex:1;">Create Account</button></div>`;
+          <div class="row"><button id="reg-btn" class="primary" style="flex:1; padding:12px;">Create Account</button></div>`;
 
     root.innerHTML = `
-      <div class="screen">
-        <div class="card">
-          <div class="title">The Tether</div>
-          <div class="subtitle">2–4 Player Astral Projection Horror</div>
-          <div class="row" style="justify-content:center; margin-bottom:14px;">
-            <button id="tab-guest" class="${mode === 'guest' ? 'primary' : ''}" style="padding:6px 12px; font-size:0.8rem;">Guest</button>
-            <button id="tab-login" class="${mode === 'login' ? 'primary' : ''}" style="padding:6px 12px; font-size:0.8rem;">Sign In</button>
-            <button id="tab-reg" class="${mode === 'register' ? 'primary' : ''}" style="padding:6px 12px; font-size:0.8rem;">Register</button>
+      <div class="auth-screen">
+        <div class="auth-panel">
+          <div class="hero-title">The Tether</div>
+          <div class="hero-sub">Astral Projection Horror</div>
+
+          <div class="row" style="margin-bottom:14px;">
+            <button id="tab-guest" class="${mode === 'guest' ? 'primary' : ''}" style="flex:1; padding:7px; font-size:0.78rem;">Guest</button>
+            <button id="tab-login" class="${mode === 'login' ? 'primary' : ''}" style="flex:1; padding:7px; font-size:0.78rem;">Sign In</button>
+            <button id="tab-reg" class="${mode === 'register' ? 'primary' : ''}" style="flex:1; padding:7px; font-size:0.78rem;">Register</button>
           </div>
+
           ${formHtml}
           <div class="error-msg">${escapeHtml(error)}</div>
+
+          <div style="display:flex; justify-content:space-between; margin-top:16px; font-size:0.72rem; color:var(--muted); font-family:var(--font-mono);">
+            <span><span style="color:var(--ok);">●</span> 2–4 Player Co-op &amp; 1v4</span>
+            <span>v0.1.0</span>
+          </div>
         </div>
       </div>
     `;
@@ -115,28 +122,16 @@ export class LobbyView {
     handlers: LobbyHandlers,
   ): void {
     const unlockedAch = new Set(achievements.map((a) => a.achievementId));
-    const achHtml = ACHIEVEMENT_CATALOG.map((a) => {
-      const done = unlockedAch.has(a.id);
-      return `
-        <li>
-          <div style="width:100%; display:flex; justify-content:space-between; align-items:center;">
-            <div>
-              <strong style="color:${done ? '#7be69b' : '#b2aab8'}">${escapeHtml(a.title)}</strong>
-              <div style="font-size:0.78rem; color:#888;">${escapeHtml(a.desc)}</div>
-            </div>
-            <span style="font-size:0.75rem; color:${done ? '#7be69b' : '#666'}">${done ? 'UNLOCKED' : 'LOCKED'}</span>
-          </div>
-        </li>`;
-    }).join('');
+
     const rows = leaderboard
       .map(
         (e, i) => `
         <tr>
-          <td>#${i + 1}</td>
+          <td style="font-family:var(--font-mono); color:var(--muted);">#${i + 1}</td>
           <td>${escapeHtml(e.username)}</td>
           <td>${e.matchesWon}/${e.matchesPlayed}</td>
           <td>${e.totalRelics}</td>
-          <td>${e.fastestEscapeSec !== null ? `${e.fastestEscapeSec}s` : '—'}</td>
+          <td style="font-family:var(--font-mono);">${e.fastestEscapeSec !== null ? `${e.fastestEscapeSec}s` : '—'}</td>
         </tr>`,
       )
       .join('');
@@ -146,12 +141,12 @@ export class LobbyView {
           .map(
             (r) => `
           <li>
-            <span><strong>${escapeHtml(r.roomCode)}</strong> · ${r.difficulty} (${r.playerCount}/${r.maxPlayers})</span>
-            <button data-join-code="${escapeHtml(r.roomCode)}" style="padding:4px 10px; font-size:0.78rem;">Join</button>
+            <span><strong style="font-family:var(--font-mono);">${escapeHtml(r.roomCode)}</strong> · ${r.difficulty} (${r.playerCount}/${r.maxPlayers})</span>
+            <button data-join-code="${escapeHtml(r.roomCode)}" style="padding:4px 10px; font-size:0.76rem;">Join</button>
           </li>`,
           )
           .join('')
-      : '<li style="color:#888; justify-content:center;">No open lobbies right now — create one above.</li>';
+      : '<li style="color:var(--muted); justify-content:center;">No open lobbies right now — create one on the left.</li>';
 
     const journalHtml = loreNotes
       .map(
@@ -159,10 +154,10 @@ export class LobbyView {
         <li>
           <div style="width:100%;">
             <div style="display:flex; justify-content:space-between;">
-              <strong>${escapeHtml(n.title)}</strong>
-              <span style="color:#9893a3; font-size:0.78rem;">${escapeHtml(n.room)}</span>
+              <strong style="color:${n.unlocked ? '#f4e3c1' : '#888'}">${escapeHtml(n.title)}</strong>
+              <span style="color:var(--muted); font-size:0.76rem;">${escapeHtml(n.room)}</span>
             </div>
-            <div style="font-size:0.8rem; color:${n.unlocked ? '#d8d2d0' : '#777'}; margin-top:3px;">
+            <div style="font-size:0.8rem; color:${n.unlocked ? '#d8d2d0' : '#666'}; margin-top:3px;">
               ${escapeHtml(n.body)}
             </div>
           </div>
@@ -170,57 +165,78 @@ export class LobbyView {
       )
       .join('');
 
-    root.innerHTML = `
-      <div class="screen">
-        <div class="card">
-          <div class="title">The Tether</div>
-          <div class="subtitle">Signed in as <strong>${escapeHtml(username)}</strong></div>
+    const achHtml = ACHIEVEMENT_CATALOG.map((a) => {
+      const done = unlockedAch.has(a.id);
+      return `
+        <li>
+          <div style="width:100%; display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <strong style="color:${done ? 'var(--ok)' : '#b2aab8'}">${escapeHtml(a.title)}</strong>
+              <div style="font-size:0.78rem; color:var(--muted);">${escapeHtml(a.desc)}</div>
+            </div>
+            <span style="font-size:0.72rem; font-family:var(--font-mono); color:${done ? 'var(--ok)' : '#666'}">${done ? 'UNLOCKED' : 'LOCKED'}</span>
+          </div>
+        </li>`;
+    }).join('');
 
-          <div class="row">
-            <select id="diff-select">
+    root.innerHTML = `
+      <div class="hub-screen">
+        <aside class="glass-panel hub-rail">
+          <div>
+            <div class="title" style="font-size:1.55rem;">The Tether</div>
+            <div class="subtitle" style="margin-bottom:0;">Investigator: <strong style="color:#fff;">${escapeHtml(username)}</strong></div>
+          </div>
+
+          <div style="border-top:1px solid var(--hairline); padding-top:14px;">
+            <select id="diff-select" style="width:100%; margin-bottom:8px;">
               <option value="normal">Difficulty: Normal</option>
               <option value="nightmare">Difficulty: Nightmare</option>
             </select>
-            <button id="create-btn" class="primary">Create Room</button>
+            <button id="create-btn" class="primary" style="width:100%; padding:11px;">Create Room</button>
           </div>
 
-          <div class="row">
-            <input id="code-input" placeholder="Room Code (e.g. K9X4M2)" maxlength="6" style="text-transform:uppercase" />
-            <button id="join-btn">Join Room</button>
+          <div class="row" style="margin-bottom:0;">
+            <input id="code-input" placeholder="Code" maxlength="6" style="text-transform:uppercase; font-family:var(--font-mono);" />
+            <button id="join-btn">Join</button>
+          </div>
+
+          <div style="border-top:1px solid var(--hairline); padding-top:12px; display:flex; flex-direction:column; gap:6px;">
+            <button id="tab-lobbies" class="nav-btn ${activeTab === 'lobbies' ? 'active' : ''}">Open Lobbies &amp; Ranks</button>
+            <button id="tab-journal" class="nav-btn ${activeTab === 'journal' ? 'active' : ''}">Lore Journal</button>
+            <button id="tab-ach" class="nav-btn ${activeTab === 'achievements' ? 'active' : ''}">Badges (${unlockedAch.size}/${ACHIEVEMENT_CATALOG.length})</button>
+            <button id="refresh-lb-btn" class="nav-btn">↻ Refresh Data</button>
           </div>
 
           <div class="error-msg">${escapeHtml(error)}</div>
+        </aside>
 
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px;">
-            <span style="font-size:0.82rem; color:#c8c2cc; letter-spacing:0.08em; text-transform:uppercase;">
-              ${activeTab === 'journal' ? 'Lore Journal' : activeTab === 'achievements' ? `Achievements (${unlockedAch.size}/${ACHIEVEMENT_CATALOG.length})` : 'Open Lobbies & Leaderboard'}
+        <section class="glass-panel hub-main">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <span style="font-family:var(--font-display); font-size:1.15rem; letter-spacing:0.12em;">
+              ${activeTab === 'journal' ? 'Lore Journal' : activeTab === 'achievements' ? 'Investigator Badges' : 'Open Lobbies & Leaderboard'}
             </span>
-            <div style="display:flex; gap:5px;">
-              <button id="tab-lobbies" class="${activeTab === 'lobbies' ? 'primary' : ''}" style="padding:4px 8px; font-size:0.74rem;">Lobbies</button>
-              <button id="tab-journal" class="${activeTab === 'journal' ? 'primary' : ''}" style="padding:4px 8px; font-size:0.74rem;">Lore</button>
-              <button id="tab-ach" class="${activeTab === 'achievements' ? 'primary' : ''}" style="padding:4px 8px; font-size:0.74rem;">Badges</button>
-              <button id="refresh-lb-btn" style="padding:4px 8px; font-size:0.74rem;">↻</button>
-            </div>
           </div>
 
           ${
             activeTab === 'journal'
-              ? `<ul class="player-list" style="max-height:220px; overflow-y:auto;">${journalHtml}</ul>`
+              ? `<ul class="player-list" style="flex:1;">${journalHtml}</ul>`
               : activeTab === 'achievements'
-                ? `<ul class="player-list" style="max-height:220px; overflow-y:auto;">${achHtml}</ul>`
+                ? `<ul class="player-list" style="flex:1;">${achHtml}</ul>`
                 : `
-                <ul class="player-list" style="margin-top:8px;">${openRoomsHtml}</ul>
-                <table class="leaderboard-table">
-                  <thead>
-                    <tr><th>#</th><th>Investigator</th><th>W/P</th><th>Relics</th><th>Best</th></tr>
-                  </thead>
-                  <tbody>
-                    ${rows || '<tr><td colspan="5" style="color:#888">No escapes recorded yet.</td></tr>'}
-                  </tbody>
-                </table>
+                <ul class="player-list">${openRoomsHtml}</ul>
+                <div style="overflow-y:auto; flex:1; margin-top:10px;">
+                  <table class="leaderboard-table">
+                    <thead>
+                      <tr><th>#</th><th>Investigator</th><th>W/P</th><th>Relics</th><th>Best</th></tr>
+                    </thead>
+                    <tbody>
+                      ${rows || '<tr><td colspan="5" style="color:var(--muted);">No escapes recorded yet.</td></tr>'}
+                    </tbody>
+                  </table>
+                </div>
               `
           }
-        </div>
+        </section>
       </div>
     `;
 
@@ -257,18 +273,27 @@ export class LobbyView {
     const me = snapshot.players.find((p) => p.userId === myUserId);
     const isHost = snapshot.hostId === myUserId;
 
-    const listHtml = snapshot.players
-      .map(
-        (p) => `
-        <li>
-          <span>${escapeHtml(p.username)} ${p.userId === snapshot.hostId ? '👑' : ''} <span style="color:${p.role === 'watcher' ? '#ff6b6b' : '#8aa2ff'}; font-size:0.78rem;">[${p.role === 'watcher' ? 'WATCHER' : 'INVESTIGATOR'}]</span></span>
-          <span style="display:flex; align-items:center; gap:8px;">
-            <span style="color:${p.ready ? '#6ce08e' : '#a8a0b0'}">${p.ready ? 'READY' : 'WAITING'}</span>
-            ${isHost && p.userId !== myUserId ? `<button data-kick="${escapeHtml(p.userId)}" style="padding:2px 7px; font-size:0.7rem;">Kick</button>` : ''}
-          </span>
-        </li>`,
-      )
-      .join('');
+    const slotsHtml = Array.from({ length: 4 }, (_, idx) => {
+      const p = snapshot.players[idx];
+      if (!p) return `<div class="slot-card empty">Waiting for Investigator...</div>`;
+      const isWatcher = p.role === 'watcher';
+      return `
+        <div class="slot-card ${isWatcher ? 'watcher' : ''}">
+          <div>
+            <div style="font-weight:600;">${escapeHtml(p.username)} ${p.userId === snapshot.hostId ? '👑' : ''}</div>
+            <div style="font-size:0.72rem; font-family:var(--font-mono); color:${isWatcher ? '#ff7c7c' : 'var(--accent-veil)'};">
+              ${isWatcher ? 'THE WATCHER (1v4)' : 'INVESTIGATOR'}
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="font-size:0.72rem; font-family:var(--font-mono); color:${p.ready ? 'var(--ok)' : 'var(--muted)'};">
+              ${p.ready ? 'READY' : 'WAIT'}
+            </span>
+            ${isHost && p.userId !== myUserId ? `<button data-kick="${escapeHtml(p.userId)}" style="padding:3px 7px; font-size:0.7rem;">Kick</button>` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
 
     const chatHtml = lobbyChat
       .slice(-5)
@@ -280,34 +305,38 @@ export class LobbyView {
     root.innerHTML = `
       <div class="screen">
         <div class="card">
-          <div class="title" style="font-size:1.7rem;">Seance Lobby</div>
-          <div class="subtitle">Share this code with up to 4 investigators</div>
-          <div style="text-align:center; margin-bottom:14px; display:flex; align-items:center; justify-content:center; gap:10px;">
-            <span class="room-code-badge">${escapeHtml(snapshot.roomCode)}</span>
-            <button id="copy-invite-btn" style="padding:7px 12px; font-size:0.8rem;">Copy Invite</button>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <div>
+              <div class="title" style="font-size:1.55rem;">Seance Lobby</div>
+              <div class="subtitle" style="margin-bottom:0;">Difficulty: ${snapshot.difficulty.toUpperCase()}</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span class="room-code-badge">${escapeHtml(snapshot.roomCode)}</span>
+              <button id="copy-invite-btn" style="padding:7px 11px; font-size:0.78rem;">Copy Invite</button>
+              <button id="leave-btn" style="padding:7px 11px; font-size:0.78rem;">Leave</button>
+            </div>
           </div>
 
-          <ul class="player-list">${listHtml}</ul>
+          <div class="slots-grid">${slotsHtml}</div>
 
-          <div style="display:flex; gap:12px; justify-content:center; font-size:0.78rem; margin-bottom:10px; flex-wrap:wrap;">
+          <div style="display:flex; gap:14px; font-size:0.78rem; margin-bottom:10px; flex-wrap:wrap; color:var(--muted);">
             <label><input type="checkbox" id="mut-pitch" ${m.pitchBlack ? 'checked' : ''} ${isHost ? '' : 'disabled'} /> Pitch Black</label>
             <label><input type="checkbox" id="mut-nobell" ${m.noRecallBell ? 'checked' : ''} ${isHost ? '' : 'disabled'} /> No Recall Bell</label>
             <label><input type="checkbox" id="mut-onelife" ${m.oneLife ? 'checked' : ''} ${isHost ? '' : 'disabled'} /> One Life</label>
           </div>
 
-          <div style="background:rgba(0,0,0,0.28); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:8px; margin-bottom:10px;">
-            <div style="min-height:42px; max-height:80px; overflow-y:auto;">${chatHtml || '<div style="font-size:0.75rem; color:#777;">Lobby chat...</div>'}</div>
+          <div style="background:rgba(0,0,0,0.3); border:1px solid var(--hairline); border-radius:8px; padding:8px; margin-bottom:12px;">
+            <div style="min-height:40px; max-height:76px; overflow-y:auto;">${chatHtml || '<div style="font-size:0.75rem; color:#666;">Lobby chat...</div>'}</div>
             <div class="row" style="margin:6px 0 0;">
-              <input id="lobby-chat-in" placeholder="Say hi..." maxlength="160" style="padding:6px 8px; font-size:0.8rem;" />
-              <button id="lobby-chat-send" style="padding:6px 10px; font-size:0.8rem;">Send</button>
+              <input id="lobby-chat-in" placeholder="Message lobby..." maxlength="160" style="padding:6px 8px; font-size:0.8rem;" />
+              <button id="lobby-chat-send" style="padding:6px 12px; font-size:0.8rem;">Send</button>
             </div>
           </div>
 
-          <div class="row" style="justify-content:center; flex-wrap:wrap;">
-            <button id="role-btn">${me?.role === 'watcher' ? 'Play Investigator' : 'Play The Watcher (1v4)'}</button>
+          <div class="row" style="justify-content:flex-end; margin-bottom:0; flex-wrap:wrap;">
+            <button id="role-btn">${me?.role === 'watcher' ? 'Switch to Investigator' : 'Play The Watcher (1v4)'}</button>
             <button id="ready-btn">${me?.ready ? 'Unready' : 'Ready Up'}</button>
             ${isHost ? '<button id="start-btn" class="primary">Enter The House</button>' : ''}
-            <button id="leave-btn">Leave</button>
           </div>
           <div class="error-msg">${escapeHtml(error)}</div>
         </div>
@@ -343,14 +372,13 @@ export class LobbyView {
     chatIn.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') sendChat();
     });
-
     root.querySelector('#copy-invite-btn')?.addEventListener('click', async (e) => {
-      const url = `${window.location.origin}/?room=${snapshot.roomCode}`;
+      const url = `${window.location.origin}${window.location.pathname}?room=${snapshot.roomCode}`;
       try {
         await navigator.clipboard.writeText(url);
         (e.currentTarget as HTMLButtonElement).textContent = 'Copied!';
       } catch {
-        (e.currentTarget as HTMLButtonElement).textContent = url;
+        (e.currentTarget as HTMLButtonElement).textContent = snapshot.roomCode;
       }
     });
     root.querySelector('#role-btn')?.addEventListener('click', () => {

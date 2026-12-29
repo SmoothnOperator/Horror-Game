@@ -4,10 +4,75 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>THE TETHER — Multiplayer Horror</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap"
+      rel="stylesheet"
+    />
   </head>
   <body>
     <canvas id="game-canvas"></canvas>
+    <div id="ghost-backdrop">
+      <div class="ghost-figure" aria-hidden="true">
+        <svg viewBox="0 0 420 640" class="ghost-svg" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="ghostAura" cx="50%" cy="32%" r="55%">
+              <stop offset="0%" stop-color="rgba(120, 155, 255, 0.24)" />
+              <stop offset="50%" stop-color="rgba(45, 55, 95, 0.14)" />
+              <stop offset="100%" stop-color="rgba(0, 0, 0, 0)" />
+            </radialGradient>
+            <radialGradient id="faceGlow" cx="50%" cy="46%" r="50%">
+              <stop offset="0%" stop-color="rgba(220, 226, 240, 0.72)" />
+              <stop offset="55%" stop-color="rgba(120, 126, 148, 0.35)" />
+              <stop offset="100%" stop-color="rgba(8, 8, 14, 0)" />
+            </radialGradient>
+            <linearGradient id="cloakGrad" x1="50%" y1="0%" x2="50%" y2="100%">
+              <stop offset="0%" stop-color="#0f0f18" stop-opacity="0.96" />
+              <stop offset="65%" stop-color="#07070c" stop-opacity="0.9" />
+              <stop offset="100%" stop-color="#030306" stop-opacity="0" />
+            </linearGradient>
+            <filter id="mistBlur" x="-25%" y="-25%" width="150%" height="150%">
+              <feGaussianBlur stdDeviation="8" />
+            </filter>
+            <filter id="eyeGlow" x="-80%" y="-80%" width="260%" height="260%">
+              <feGaussianBlur stdDeviation="3.5" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+          <!-- Swirling cold spirit aura -->
+          <ellipse cx="215" cy="240" rx="190" ry="220" fill="url(#ghostAura)" filter="url(#mistBlur)" />
+          <!-- Tattered shadowy cloak & shoulders -->
+          <path d="M120 620 C110 470, 96 340, 130 225 C148 168, 178 138, 212 138 C246 138, 276 168, 294 225 C328 340, 314 470, 304 620 L265 590 L248 630 L212 588 L178 632 L155 590 Z" fill="url(#cloakGrad)" />
+          <!-- Outer mist silhouette -->
+          <path d="M108 580 C88 430, 82 310, 122 200 C142 145, 176 116, 212 116 C248 116, 282 145, 302 200 C342 310, 336 430, 316 580" fill="none" stroke="rgba(110,145,235,0.16)" stroke-width="18" filter="url(#mistBlur)" />
+          <!-- Pale spectral face emerging from hood -->
+          <ellipse cx="212" cy="182" rx="44" ry="56" fill="url(#faceGlow)" filter="url(#mistBlur)" />
+          <path d="M174 176 C174 134, 250 134, 250 176 C250 214, 232 238, 212 238 C192 238, 174 214, 174 176 Z" fill="rgba(12,12,20,0.68)" />
+          <!-- Gaunt dark eye sockets -->
+          <ellipse cx="195" cy="182" rx="10" ry="12" fill="rgba(0,0,0,0.88)" />
+          <ellipse cx="229" cy="182" rx="10" ry="12" fill="rgba(0,0,0,0.88)" />
+          <!-- Faint tracking glowing eyes -->
+          <g id="ghost-eyes" filter="url(#eyeGlow)">
+            <circle cx="195" cy="182" r="3.4" fill="#ff4d4d" />
+            <circle cx="195" cy="182" r="1.4" fill="#fff0f0" />
+            <circle cx="229" cy="182" r="3.4" fill="#ff4d4d" />
+            <circle cx="229" cy="182" r="1.4" fill="#fff0f0" />
+          </g>
+          <!-- Hanging spectral hair strands -->
+          <path d="M168 164 C162 210, 152 250, 146 286 M256 164 C262 210, 272 250, 278 286" stroke="rgba(10,10,16,0.75)" stroke-width="10" fill="none" filter="url(#mistBlur)" />
+          <!-- Long skeletal fingers slightly raised -->
+          <path d="M132 340 L118 395 M144 348 L136 406 M156 352 L152 402 M292 340 L306 395 M280 348 L288 406 M268 352 L272 402" stroke="rgba(175,182,205,0.22)" stroke-width="3" stroke-linecap="round" />
+          <!-- Ground fog -->
+          <ellipse cx="212" cy="590" rx="200" ry="52" fill="rgba(85,115,205,0.16)" filter="url(#mistBlur)" />
+        </svg>
+      </div>
+    </div>
     <div id="vignette"></div>
+    <div id="toast-layer"></div>
     <div id="ui-root"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

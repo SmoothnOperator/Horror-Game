@@ -27,12 +27,26 @@ import {
   type MatchTimelineEvent,
   type OpenRoomInfo,
 } from './net/socket.js';
+import { ChatOverlay } from './ui/ChatOverlay.js';
 import { HudView } from './ui/HudView.js';
 import { LobbyView, type LobbyHandlers } from './ui/LobbyView.js';
+import { PauseModal } from './ui/PauseModal.js';
+import { ToastManager } from './ui/ToastManager.js';
 
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const uiRoot = document.getElementById('ui-root') as HTMLElement;
 const vignette = document.getElementById('vignette') as HTMLElement;
+const ghostBackdrop = document.getElementById('ghost-backdrop') as HTMLElement;
+const ghostEyes = document.getElementById('ghost-eyes');
+const toasts = new ToastManager(document.getElementById('toast-layer') as HTMLElement);
+
+// Subtle creepy eye-tracking on the ghost person in the landing/lobby interface
+window.addEventListener('mousemove', (e) => {
+  if (!ghostEyes || !ghostBackdrop.classList.contains('visible')) return;
+  const nx = (e.clientX / window.innerWidth - 0.65) * 4.2;
+  const ny = (e.clientY / window.innerHeight - 0.35) * 3.0;
+  ghostEyes.setAttribute('transform', `translate(${nx.toFixed(1)}, ${ny.toFixed(1)})`);
+});
 
 const sceneManager = new SceneManager(canvas);
 const remoteEntities = new RemoteEntities(sceneManager.scene);
@@ -56,107 +70,56 @@ let alertTimer: number | null = null;
 let rttMs: number | null = null;
 let lastPingCheck = 0;
 let chatMessages: ChatMessage[] = [];
-let isPaused = false;
 let spectateIndex = 0;
 let lastFrame = performance.now();
 let lastInputSend = 0;
 let isMovingLocally = false;
-
-// Persistent Pause overlay (with live Sensitivity, Volume & Brightness sliders)
-const pauseOverlay = document.createElement('div');
-pauseOverlay.style.cssText = 'position:fixed; inset:0; z-index:30; display:none;';
-pauseOverlay.innerHTML = `
-  <div class="screen" style="background:rgba(4,4,8,0.74);">
-    <div class="card" style="max-width:380px; text-align:center;">
-      <div class="title" style="font-size:1.7rem;">Paused</div>
-      <div class="subtitle">The house waits for no one.</div>
-      <div style="text-align:left; font-size:0.8rem; color:#c8c2cc; margin-bottom:14px; display:flex; flex-direction:column; gap:8px;">
-        <label>Mouse Sensitivity <input id="opt-sens" type="range" min="1" max="5" step="0.2" value="2.4" style="width:100%;" /></label>
-        <label>Master Volume <input id="opt-vol" type="range" min="0" max="1" step="0.05" value="0.85" style="width:100%;" /></label>
-        <label>Brightness <input id="opt-bright" type="range" min="0.7" max="1.8" step="0.05" value="1.08" style="width:100%;" /></label>
-      </div>
-      <div style="display:flex; flex-direction:column; gap:10px;">
-        <button id="pause-resume" class="primary">Resume</button>
-        <button id="pause-voice">Enable Proximity Voice</button>
-        <button id="pause-copy">Copy Invite Link</button>
-        <button id="pause-leave">Leave Match</button>
-      </div>
-    </div>
-  </div>
-`;
-document.body.appendChild(pauseOverlay);
-
-(pauseOverlay.querySelector('#opt-sens') as HTMLInputElement).addEventListener('input', (e) => {
-  controller.sensitivity = Number((e.target as HTMLInputElement).value) * 0.001;
-});
-(pauseOverlay.querySelector('#opt-vol') as HTMLInputElement).addEventListener('input', (e) => {
-  audio.setMasterVolume(Number((e.target as HTMLInputElement).value));
-});
-(pauseOverlay.querySelector('#opt-bright') as HTMLInputElement).addEventListener('input', (e) => {
-  sceneManager.renderer.toneMappingExposure = Number((e.target as HTMLInputElement).value);
-});
-
-function setPaused(paused: boolean): void {
-  isPaused = paused;
-  pauseOverlay.style.display = paused ? 'block' : 'none';
-  if (paused) document.exitPointerLock?.();
-}
-
-pauseOverlay.querySelector('#pause-resume')?.addEventListener('click', () => setPaused(false));
-pauseOverlay.querySelector('#pause-voice')?.addEventListener('click', async (e) => {
-  const btn = e.currentTarget as HTMLButtonElement;
-  if (!voiceClient) return;
-  const ok = await voiceClient.enableMic();
-  btn.textContent = ok ? 'Voice Enabled' : 'Mic Blocked';
-  if (ok && snapshot && session) {
-    for (const p of snapshot.players) {
-      if (p.userId !== session.user.id) void voiceClient.callPeer(p.userId);
+const pauseModal = new PauseModal({
+  onResume: () => pauseModal.setOpen(false),
+  onEnableVoice: async (btn) => {
+    if (!voiceClient) return;
+    const ok = await voiceClient.enableMic();
+    btn.textContent = ok ? 'Voice Enabled' : 'Mic Blocked';
+    if (ok && snapshot && session) {
+      for (const p of snapshot.players) {
+        if (p.userId !== session.user.id) void voiceClient.callPeer(p.userId);
+      }
     }
-  }
-});
-pauseOverlay.querySelector('#pause-copy')?.addEventListener('click', async (e) => {
-  if (!snapshot) return;
-  const url = `${window.location.origin}/?room=${snapshot.roomCode}`;
-  await navigator.clipboard.writeText(url).catch(() => {});
-  (e.currentTarget as HTMLButtonElement).textContent = 'Invite Copied!';
-});
-pauseOverlay.querySelector('#pause-leave')?.addEventListener('click', () => {
-  setPaused(false);
-  socket?.emit('room:leave');
-  snapshot = null;
-  closeChat();
-  controller.setActive(false);
-  void refreshHomeData().then(() => renderUI());
+  },
+  onCopyInvite: async (btn) => {
+    if (!snapshot) return;
+    const url = `${window.location.origin}${window.location.pathname}?room=${snapshot.roomCode}`;
+    await navigator.clipboard.writeText(url).catch(() => {});
+    btn.textContent = 'Invite Copied!';
+  },
+  onLeave: () => {
+    pauseModal.setOpen(false);
+    socket?.emit('room:leave');
+    snapshot = null;
+    chatOverlay.close((f) => { controller.chatFocused = f; });
+    controller.setActive(false);
+    void refreshHomeData().then(() => renderUI());
+  },
+  onSensitivity: (val) => { controller.sensitivity = val * 0.001; },
+  onVolume: (val) => { audio.setMasterVolume(val); },
+  onBrightness: (val) => { sceneManager.renderer.toneMappingExposure = val; },
 });
 
-// Persistent in-game chat input (lives outside uiRoot so HUD refreshes never steal focus)
-const chatBar = document.createElement('div');
-chatBar.style.cssText =
-  'position:fixed; bottom:74px; left:20px; width:260px; display:none; z-index:20; pointer-events:auto;';
-chatBar.innerHTML = `<input id="ingame-chat-input" placeholder="Press Enter to send..." maxlength="160" style="width:100%; padding:6px 10px; font-size:0.8rem;" />`;
-document.body.appendChild(chatBar);
-const chatInput = chatBar.querySelector('#ingame-chat-input') as HTMLInputElement;
-
-function closeChat(): void {
-  chatBar.style.display = 'none';
-  chatInput.value = '';
-  chatInput.blur();
-  controller.chatFocused = false;
-}
+const chatOverlay = new ChatOverlay(
+  (text) => socket?.emit('chat:send', { text }),
+  (focused) => { controller.chatFocused = focused; },
+);
 
 window.addEventListener('keydown', (e) => {
   if (snapshot?.status !== 'playing') return;
-  if (e.key === 'Enter' && !controller.chatFocused && !isPaused) {
+  if (e.key === 'Enter' && !controller.chatFocused && !pauseModal.isOpen) {
     e.preventDefault();
-    controller.chatFocused = true;
-    chatBar.style.display = 'block';
-    document.exitPointerLock?.();
-    chatInput.focus();
+    chatOverlay.open((f) => { controller.chatFocused = f; });
   } else if (e.key === 'Escape') {
     if (controller.chatFocused) {
-      closeChat();
+      chatOverlay.close((f) => { controller.chatFocused = f; });
     } else {
-      setPaused(!isPaused);
+      pauseModal.setOpen(!pauseModal.isOpen);
     }
   } else if ((e.key === 'm' || e.key === 'M') && !controller.chatFocused) {
     const isMuted = audio.toggleMute();
@@ -165,17 +128,6 @@ window.addEventListener('keydown', (e) => {
     spectateIndex++;
   } else if (e.key === 'ArrowLeft') {
     spectateIndex = Math.max(0, spectateIndex - 1);
-  }
-});
-
-chatInput.addEventListener('keydown', (e) => {
-  e.stopPropagation();
-  if (e.key === 'Enter') {
-    const text = chatInput.value.trim();
-    if (text) socket?.emit('chat:send', { text });
-    closeChat();
-  } else if (e.key === 'Escape') {
-    closeChat();
   }
 });
 
@@ -217,6 +169,7 @@ const controller = new PlayerController(canvas, {
 
 function showAlert(msg: string, ms = 4200): void {
   alertText = msg;
+  toasts.show(msg, ms);
   if (alertTimer) window.clearTimeout(alertTimer);
   alertTimer = window.setTimeout(() => {
     alertText = '';
@@ -318,7 +271,7 @@ const lobbyHandlers: LobbyHandlers = {
   onLeaveRoom: () => {
     socket?.emit('room:leave');
     snapshot = null;
-    closeChat();
+    chatOverlay.close((f) => { controller.chatFocused = f; });
     controller.setActive(false);
     void refreshHomeData().then(() => renderUI());
   },
@@ -343,6 +296,7 @@ function initSocket(): void {
     const prevStatus = snapshot?.status;
     snapshot = next;
     if (next.status === 'playing' && prevStatus !== 'playing') {
+      ghostBackdrop.classList.remove('visible');
       audio.unlock();
       controller.setActive(true);
     } else if (next.status !== 'playing') {
@@ -389,12 +343,14 @@ function initSocket(): void {
 function renderUI(): void {
   if (!session) {
     vignette.className = '';
+    ghostBackdrop.classList.add('visible');
     lobbyView.renderAuth(uiRoot, uiError, lobbyHandlers);
     return;
   }
 
   if (!snapshot) {
     vignette.className = '';
+    ghostBackdrop.classList.add('visible');
     lobbyView.renderHome(
       uiRoot,
       session.user.username,
@@ -411,9 +367,12 @@ function renderUI(): void {
 
   if (snapshot.status === 'lobby') {
     vignette.className = '';
+    ghostBackdrop.classList.add('visible');
     lobbyView.renderWaitingRoom(uiRoot, snapshot, session.user.id, chatMessages, uiError, lobbyHandlers);
     return;
   }
+
+  ghostBackdrop.classList.remove('visible');
 
   if (snapshot.status === 'ended') {
     vignette.className = '';
