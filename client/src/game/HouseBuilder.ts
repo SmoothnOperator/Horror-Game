@@ -19,99 +19,278 @@ export const WORLD_LORE_SPOTS = [
 
 export interface BuiltHouse {
   group: THREE.Group;
-  doorMeshes: Map<string, THREE.Mesh>;
+  doorMeshes: Map<string, THREE.Group>;
   seanceRing: THREE.Mesh;
   bellMesh: THREE.Group;
   relicSockets: THREE.Mesh[];
   loreMeshes: Map<string, THREE.Mesh>;
+  candleFlames: THREE.Mesh[];
+  candleLights: THREE.PointLight[];
   chandelier: THREE.Group;
   wallMat: THREE.MeshStandardMaterial;
   floorMat: THREE.MeshStandardMaterial;
 }
 
-function createWoodFloorTexture(): THREE.CanvasTexture {
+function makeCanvas(w = 512, h = 512): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#241a16';
-  ctx.fillRect(0, 0, 256, 256);
+  c.width = w;
+  c.height = h;
+  return [c, c.getContext('2d')!];
+}
+
+function createWoodFloorTextures(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
+  const [c, ctx] = makeCanvas(512, 512);
+  const [bc, bctx] = makeCanvas(512, 512);
+
+  ctx.fillStyle = '#1d1411';
+  ctx.fillRect(0, 0, 512, 512);
+  bctx.fillStyle = '#404040';
+  bctx.fillRect(0, 0, 512, 512);
+
   const planks = 8;
-  const h = 256 / planks;
+  const h = 512 / planks;
   for (let i = 0; i < planks; i++) {
-    const shade = 26 + ((i * 17) % 18);
-    ctx.fillStyle = `rgb(${shade + 12}, ${shade + 2}, ${shade - 4})`;
-    ctx.fillRect(0, i * h + 1, 256, h - 2);
-    ctx.fillStyle = '#120c0a';
-    ctx.fillRect(0, i * h, 256, 1.5);
-    const seam = (i * 73) % 240;
-    ctx.fillRect(seam, i * h, 1.5, h);
+    const base = 28 + ((i * 19) % 20);
+    ctx.fillStyle = `rgb(${base + 18}, ${base + 4}, ${base - 4})`;
+    ctx.fillRect(0, i * h + 2, 512, h - 4);
+    bctx.fillStyle = '#b5b5b5';
+    bctx.fillRect(0, i * h + 2, 512, h - 4);
+
+    // Fine wood grain lines
+    for (let g = 0; g < 18; g++) {
+      const gy = i * h + 3 + Math.random() * (h - 6);
+      ctx.strokeStyle = `rgba(10, 6, 4, ${0.12 + Math.random() * 0.22})`;
+      ctx.lineWidth = 1 + Math.random() * 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, gy);
+      ctx.bezierCurveTo(170, gy + (Math.random() - 0.5) * 6, 340, gy + (Math.random() - 0.5) * 6, 512, gy);
+      ctx.stroke();
+
+      bctx.strokeStyle = 'rgba(20,20,20,0.22)';
+      bctx.beginPath();
+      bctx.moveTo(0, gy);
+      bctx.lineTo(512, gy);
+      bctx.stroke();
+    }
+
+    // Dark plank bevel & end seam
+    ctx.fillStyle = '#090605';
+    ctx.fillRect(0, i * h, 512, 2.5);
+    bctx.fillStyle = '#111111';
+    bctx.fillRect(0, i * h, 512, 3);
+    const seam = (i * 137 + 60) % 460;
+    ctx.fillRect(seam, i * h, 2.5, h);
+    bctx.fillRect(seam, i * h, 3, h);
+
+    // Subtle nail dots
+    ctx.fillStyle = '#121010';
+    ctx.fillRect(seam + 10, i * h + 12, 3, 3);
+    ctx.fillRect(seam + 10, i * h + h - 14, 3, 3);
+  }
+
+  // Subtle grime patches
+  for (let s = 0; s < 14; s++) {
+    const gx = Math.random() * 512;
+    const gy = Math.random() * 512;
+    const gr = ctx.createRadialGradient(gx, gy, 5, gx, gy, 70);
+    gr.addColorStop(0, 'rgba(8, 5, 4, 0.28)');
+    gr.addColorStop(1, 'rgba(8, 5, 4, 0)');
+    ctx.fillStyle = gr;
+    ctx.fillRect(0, 0, 512, 512);
+  }
+
+  const map = new THREE.CanvasTexture(c);
+  const bumpMap = new THREE.CanvasTexture(bc);
+  for (const t of [map, bumpMap]) {
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(8, 7);
+  }
+  return { map, bumpMap };
+}
+
+function createDamaskWallTextures(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
+  const [c, ctx] = makeCanvas(512, 512);
+  const [bc, bctx] = makeCanvas(512, 512);
+
+  // Aged burgundy-brown Victorian wall upper
+  ctx.fillStyle = '#2d2120';
+  ctx.fillRect(0, 0, 512, 512);
+  bctx.fillStyle = '#707070';
+  bctx.fillRect(0, 0, 512, 512);
+
+  for (let x = 0; x < 512; x += 64) {
+    ctx.fillStyle = 'rgba(18, 10, 10, 0.34)';
+    ctx.fillRect(x, 0, 22, 340);
+    ctx.fillStyle = 'rgba(145, 102, 92, 0.09)';
+    ctx.fillRect(x + 28, 0, 8, 340);
+    // Diamond damask motif
+    ctx.strokeStyle = 'rgba(165, 122, 106, 0.12)';
+    ctx.lineWidth = 2;
+    for (let y = 32; y < 320; y += 64) {
+      ctx.beginPath();
+      ctx.moveTo(x + 32, y - 18);
+      ctx.lineTo(x + 48, y);
+      ctx.lineTo(x + 32, y + 18);
+      ctx.lineTo(x + 16, y);
+      ctx.closePath();
+      ctx.stroke();
+    }
+  }
+
+  // Water stain streaks dripping from crown molding
+  for (let s = 0; s < 16; s++) {
+    const sx = Math.random() * 512;
+    const sh = 60 + Math.random() * 140;
+    const grad = ctx.createLinearGradient(sx, 0, sx, sh);
+    grad.addColorStop(0, 'rgba(6, 4, 4, 0.55)');
+    grad.addColorStop(1, 'rgba(6, 4, 4, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(sx - 12, 0, 24, sh);
+  }
+
+  // Dark carved wood wainscoting lower third
+  ctx.fillStyle = '#18110f';
+  ctx.fillRect(0, 340, 512, 172);
+  ctx.fillStyle = '#3b2b24';
+  ctx.fillRect(0, 332, 512, 12);
+  bctx.fillStyle = '#d0d0d0';
+  bctx.fillRect(0, 332, 512, 12);
+  for (let x = 24; x < 512; x += 96) {
+    ctx.strokeStyle = '#2c1f1a';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(x, 362, 68, 118);
+    bctx.strokeStyle = '#303030';
+    bctx.lineWidth = 6;
+    bctx.strokeRect(x, 362, 68, 118);
+  }
+
+  // Floor baseboard shadow
+  ctx.fillStyle = '#090606';
+  ctx.fillRect(0, 492, 512, 20);
+
+  const map = new THREE.CanvasTexture(c);
+  const bumpMap = new THREE.CanvasTexture(bc);
+  for (const t of [map, bumpMap]) {
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(2, 1);
+  }
+  return { map, bumpMap };
+}
+
+function createPlasterCeilingTexture(): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(256, 256);
+  ctx.fillStyle = '#191415';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 16; i++) {
+    const gx = Math.random() * 256;
+    const gy = Math.random() * 256;
+    const gr = ctx.createRadialGradient(gx, gy, 4, gx, gy, 55);
+    gr.addColorStop(0, 'rgba(5, 4, 4, 0.4)');
+    gr.addColorStop(1, 'rgba(5, 4, 4, 0)');
+    ctx.fillStyle = gr;
+    ctx.fillRect(0, 0, 256, 256);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(8, 7);
+  tex.repeat.set(6, 5);
   return tex;
 }
 
-function createWallpaperTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#332928';
-  ctx.fillRect(0, 0, 256, 256);
-  // Subtle Victorian vertical stripes & wear
-  for (let x = 0; x < 256; x += 32) {
-    ctx.fillStyle = 'rgba(20, 12, 12, 0.28)';
-    ctx.fillRect(x, 0, 10, 256);
-    ctx.fillStyle = 'rgba(130, 96, 86, 0.08)';
-    ctx.fillRect(x + 14, 0, 4, 256);
-  }
-  // Lower wainscoting panel
-  ctx.fillStyle = '#201816';
-  ctx.fillRect(0, 180, 256, 76);
-  ctx.fillStyle = '#473632';
-  ctx.fillRect(0, 176, 256, 6);
+function createSeanceChalkTexture(): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(512, 512);
+  ctx.clearRect(0, 0, 512, 512);
+  ctx.translate(256, 256);
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(2, 1);
-  return tex;
+  ctx.strokeStyle = 'rgba(225, 86, 86, 0.88)';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(0, 0, 210, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(0, 0, 178, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Inner geometric star
+  ctx.beginPath();
+  for (let i = 0; i <= 5; i++) {
+    const a = (i * 2 * Math.PI * 2) / 5 - Math.PI / 2;
+    const x = Math.cos(a) * 172;
+    const y = Math.sin(a) * 172;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Subtle chalk rune ticks between circles
+  ctx.lineWidth = 4;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * 184, Math.sin(a) * 184);
+    ctx.lineTo(Math.cos(a) * 204, Math.sin(a) * 204);
+    ctx.stroke();
+  }
+
+  return new THREE.CanvasTexture(c);
 }
 
 export function buildVictorianHouse(): BuiltHouse {
   const group = new THREE.Group();
 
+  const floorTex = createWoodFloorTextures();
+  const wallTex = createDamaskWallTextures();
+
   const wallMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    map: createWallpaperTexture(),
-    roughness: 0.92,
-    metalness: 0.04,
+    map: wallTex.map,
+    bumpMap: wallTex.bumpMap,
+    bumpScale: 0.04,
+    roughness: 0.88,
+    metalness: 0.06,
   });
 
   const floorMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    map: createWoodFloorTexture(),
-    roughness: 0.88,
-    metalness: 0.05,
+    map: floorTex.map,
+    bumpMap: floorTex.bumpMap,
+    bumpScale: 0.05,
+    roughness: 0.72,
+    metalness: 0.12,
   });
 
   const ceilingMat = new THREE.MeshStandardMaterial({
-    color: 0x1a1617,
-    roughness: 0.95,
+    color: 0xffffff,
+    map: createPlasterCeilingTexture(),
+    roughness: 0.96,
+  });
+
+  const trimMat = new THREE.MeshStandardMaterial({
+    color: 0x1a120e,
+    roughness: 0.78,
+    metalness: 0.08,
   });
 
   const furnitureMat = new THREE.MeshStandardMaterial({
-    color: 0x452d22,
-    roughness: 0.78,
+    color: 0x3b241a,
+    roughness: 0.65,
+    metalness: 0.08,
   });
 
   const doorMat = new THREE.MeshStandardMaterial({
-    color: 0x523426,
-    roughness: 0.72,
-    metalness: 0.12,
+    color: 0x42281c,
+    roughness: 0.62,
+    metalness: 0.15,
+  });
+
+  const brassMat = new THREE.MeshStandardMaterial({
+    color: 0xc29842,
+    metalness: 0.9,
+    roughness: 0.28,
   });
 
   const width = HOUSE_BOUNDS.maxX - HOUSE_BOUNDS.minX;
@@ -129,6 +308,14 @@ export function buildVictorianHouse(): BuiltHouse {
   ceiling.position.y = HOUSE_BOUNDS.wallHeight;
   group.add(ceiling);
 
+  // Exposed dark oak ceiling beams for architectural depth
+  for (let bz = -10; bz <= 10; bz += 5) {
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(width, 0.22, 0.28), trimMat);
+    beam.position.set(0, HOUSE_BOUNDS.wallHeight - 0.11, bz);
+    beam.castShadow = true;
+    group.add(beam);
+  }
+
   // Walls & solid furniture from shared mapLayout
   for (const w of HOUSE_WALLS) {
     const sx = w.maxX - w.minX;
@@ -144,119 +331,145 @@ export function buildVictorianHouse(): BuiltHouse {
     group.add(mesh);
   }
 
-  // Interactive doors
-  const doorMeshes = new Map<string, THREE.Mesh>();
+  // Detailed Victorian doors with recessed panel + brass doorknob
+  const doorMeshes = new Map<string, THREE.Group>();
   for (const d of HOUSE_DOORS) {
-    const geo =
-      d.axis === 'x'
-        ? new THREE.BoxGeometry(d.width, d.height, 0.18)
-        : new THREE.BoxGeometry(0.18, d.height, d.width);
-    const mesh = new THREE.Mesh(geo, doorMat);
-    mesh.position.set(d.x, d.height / 2, d.z);
-    mesh.userData = { closedX: d.x, closedZ: d.z, axis: d.axis };
-    group.add(mesh);
-    doorMeshes.set(d.id, mesh);
+    const dg = new THREE.Group();
+    const isX = d.axis === 'x';
+    const leafGeo = isX
+      ? new THREE.BoxGeometry(d.width, d.height, 0.16)
+      : new THREE.BoxGeometry(0.16, d.height, d.width);
+    const leaf = new THREE.Mesh(leafGeo, doorMat);
+    leaf.castShadow = true;
+    leaf.receiveShadow = true;
+    dg.add(leaf);
+
+    const knobOffset = isX ? [d.width * 0.34, -0.15, 0.13] : [0.13, -0.15, d.width * 0.34];
+    const knob1 = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), brassMat);
+    knob1.position.set(knobOffset[0], knobOffset[1], knobOffset[2]);
+    const knob2 = knob1.clone();
+    if (isX) knob2.position.z = -0.13;
+    else knob2.position.x = -0.13;
+    dg.add(knob1, knob2);
+
+    dg.position.set(d.x, d.height / 2, d.z);
+    dg.userData = { closedX: d.x, closedZ: d.z, axis: d.axis };
+    group.add(dg);
+    doorMeshes.set(d.id, dg);
   }
 
-  // Seance Circle in Seance Chamber
+  // Painted occult chalk Seance Circle
   const seanceRing = new THREE.Mesh(
-    new THREE.RingGeometry(1.5, 2.05, 48),
+    new THREE.PlaneGeometry(4.4, 4.4),
     new THREE.MeshBasicMaterial({
-      color: 0xd94646,
-      side: THREE.DoubleSide,
+      map: createSeanceChalkTexture(),
       transparent: true,
-      opacity: 0.72,
+      depthWrite: false,
     }),
   );
   seanceRing.rotation.x = -Math.PI / 2;
-  seanceRing.position.set(SEANCE_CIRCLE.x, 0.03, SEANCE_CIRCLE.z);
+  seanceRing.position.set(SEANCE_CIRCLE.x, 0.025, SEANCE_CIRCLE.z);
   group.add(seanceRing);
 
-  const circleGlow = new THREE.PointLight(0xd94646, 3.0, 9);
-  circleGlow.position.set(SEANCE_CIRCLE.x, 1.2, SEANCE_CIRCLE.z);
+  const circleGlow = new THREE.PointLight(0xd94646, 2.8, 10);
+  circleGlow.position.set(SEANCE_CIRCLE.x, 1.15, SEANCE_CIRCLE.z);
   group.add(circleGlow);
 
-  // Small ritual candles around circle
+  // Wax candles with flickering flames around the Seance Circle
+  const candleFlames: THREE.Mesh[] = [];
+  const candleLights: THREE.PointLight[] = [];
   for (let i = 0; i < 6; i++) {
     const angle = (i / 6) * Math.PI * 2;
+    const cx = SEANCE_CIRCLE.x + Math.cos(angle) * 2.15;
+    const cz = SEANCE_CIRCLE.z + Math.sin(angle) * 2.15;
     const candle = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.06, 0.07, 0.28, 8),
-      new THREE.MeshStandardMaterial({ color: 0xe6dac3 }),
+      new THREE.CylinderGeometry(0.055, 0.072, 0.3 + (i % 2) * 0.08, 10),
+      new THREE.MeshStandardMaterial({ color: 0xe6dac3, roughness: 0.7 }),
     );
-    candle.position.set(
-      SEANCE_CIRCLE.x + Math.cos(angle) * 2.1,
-      0.14,
-      SEANCE_CIRCLE.z + Math.sin(angle) * 2.1,
-    );
+    candle.position.set(cx, 0.16, cz);
     group.add(candle);
+
+    const flame = new THREE.Mesh(
+      new THREE.ConeGeometry(0.032, 0.11, 6),
+      new THREE.MeshBasicMaterial({ color: 0xffc668 }),
+    );
+    flame.position.set(cx, 0.39 + (i % 2) * 0.04, cz);
+    group.add(flame);
+    candleFlames.push(flame);
+
+    if (i % 2 === 0) {
+      const fl = new THREE.PointLight(0xffaa44, 0.9, 5.2);
+      fl.position.set(cx, 0.55, cz);
+      group.add(fl);
+      candleLights.push(fl);
+    }
   }
 
   // Recall Bell pedestal
   const bellMesh = new THREE.Group();
   const stand = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.24, 0.3, 1.05, 12),
-    new THREE.MeshStandardMaterial({ color: 0x3b2820 }),
+    new THREE.CylinderGeometry(0.22, 0.32, 1.08, 12),
+    trimMat,
   );
-  stand.position.y = 0.52;
+  stand.position.y = 0.54;
+  stand.castShadow = true;
   bellMesh.add(stand);
 
   const bell = new THREE.Mesh(
-    new THREE.ConeGeometry(0.22, 0.32, 16),
-    new THREE.MeshStandardMaterial({
-      color: 0xd4a942,
-      metalness: 0.85,
-      roughness: 0.25,
-      emissive: 0x3b2a08,
-    }),
+    new THREE.ConeGeometry(0.22, 0.34, 18),
+    brassMat,
   );
-  bell.position.y = 1.22;
+  bell.position.y = 1.24;
+  bell.castShadow = true;
   bellMesh.add(bell);
   bellMesh.position.set(RECALL_BELL_POS.x, 0, RECALL_BELL_POS.z);
   group.add(bellMesh);
 
-  // Warm dim foyer ceiling light
-  const foyerLight = new THREE.PointLight(0xffb677, 1.8, 16);
+  // Warm dim foyer ceiling light + pale cold moonlight spill
+  const foyerLight = new THREE.PointLight(0xffb677, 1.7, 16);
   foyerLight.position.set(0, 3.1, 9.5);
   group.add(foyerLight);
 
-  // Red carpet runner leading from Foyer toward Seance Chamber (visual signposting)
+  const moonLight = new THREE.PointLight(0x7aa0e8, 0.75, 14);
+  moonLight.position.set(0, 2.7, 13.4);
+  group.add(moonLight);
+
+  // Red carpet runner leading from Foyer toward Seance Chamber
   const carpet = new THREE.Mesh(
     new THREE.PlaneGeometry(1.75, 19.5),
-    new THREE.MeshStandardMaterial({ color: 0x4b1518, roughness: 0.96 }),
+    new THREE.MeshStandardMaterial({ color: 0x451215, roughness: 0.98 }),
   );
   carpet.rotation.x = -Math.PI / 2;
-  carpet.position.set(0, 0.015, 3.2);
+  carpet.position.set(0, 0.014, 3.2);
+  carpet.receiveShadow = true;
   group.add(carpet);
 
   // Swinging overhead chandelier in Central Corridor
   const chandelier = new THREE.Group();
   const chain = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.03, 0.03, 0.95, 6),
-    new THREE.MeshStandardMaterial({ color: 0x222022, metalness: 0.8 }),
+    new THREE.CylinderGeometry(0.025, 0.025, 0.95, 6),
+    new THREE.MeshStandardMaterial({ color: 0x1a181a, metalness: 0.85 }),
   );
   chain.position.y = -0.45;
   chandelier.add(chain);
-  const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(0.52, 0.04, 8, 20),
-    new THREE.MeshStandardMaterial({ color: 0x8f6b32, metalness: 0.85, roughness: 0.35 }),
-  );
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.04, 10, 24), brassMat);
   ring.rotation.x = Math.PI / 2;
   ring.position.y = -0.95;
   chandelier.add(ring);
-  const cLight = new THREE.PointLight(0xffcc88, 1.5, 13);
+  const cLight = new THREE.PointLight(0xffca80, 1.7, 14);
   cLight.position.y = -1.1;
   chandelier.add(cLight);
   chandelier.position.set(0, HOUSE_BOUNDS.wallHeight, 0.5);
   group.add(chandelier);
 
   // Parlor fireplace warm ember glow
-  const emberGlow = new THREE.PointLight(0xff5a22, 1.9, 10);
-  emberGlow.position.set(-15.1, 0.7, 7.0);
+  const emberGlow = new THREE.PointLight(0xff5a22, 2.2, 11);
+  emberGlow.position.set(-15.1, 0.75, 7.0);
   group.add(emberGlow);
+  candleLights.push(emberGlow);
 
   // Framed vintage portraits along Central Corridor
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x5c4223, metalness: 0.4, roughness: 0.5 });
-  const canvasMat = new THREE.MeshStandardMaterial({ color: 0x272022, roughness: 0.9 });
+  const canvasMat = new THREE.MeshStandardMaterial({ color: 0x241c1d, roughness: 0.88 });
   for (const [px, pz, ry] of [
     [-5.78, 1.5, Math.PI / 2],
     [5.78, 1.5, -Math.PI / 2],
@@ -264,8 +477,8 @@ export function buildVictorianHouse(): BuiltHouse {
     [5.78, -1.5, -Math.PI / 2],
   ] as const) {
     const pGroup = new THREE.Group();
-    pGroup.add(new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.25, 0.08), frameMat));
-    const art = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 1.02), canvasMat);
+    pGroup.add(new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.25, 0.08), brassMat));
+    const art = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 1.04), canvasMat);
     art.position.z = 0.045;
     pGroup.add(art);
     pGroup.position.set(px, 1.95, pz);
@@ -273,17 +486,15 @@ export function buildVictorianHouse(): BuiltHouse {
     group.add(pGroup);
   }
 
-  // Three Relic Pedestal Sockets around the Seance Circle (glow as relics are anchored)
+  // Three Relic Pedestal Sockets around the Seance Circle
   const relicSockets: THREE.Mesh[] = [];
   for (let i = 0; i < 3; i++) {
     const ang = -Math.PI / 2 + (i - 1) * 1.15;
     const sx = SEANCE_CIRCLE.x + Math.cos(ang) * 2.55;
     const sz = SEANCE_CIRCLE.z + Math.sin(ang) * 2.55;
-    const ped = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.22, 0.28, 0.85, 8),
-      new THREE.MeshStandardMaterial({ color: 0x2b242a, roughness: 0.8 }),
-    );
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.85, 10), trimMat);
     ped.position.set(sx, 0.42, sz);
+    ped.castShadow = true;
     group.add(ped);
 
     const orb = new THREE.Mesh(
@@ -299,7 +510,7 @@ export function buildVictorianHouse(): BuiltHouse {
     relicSockets.push(orb);
   }
 
-  // Collectible glowing parchment lore notes inside the house
+  // Collectible glowing parchment lore notes
   const loreMeshes = new Map<string, THREE.Mesh>();
   const noteMat = new THREE.MeshStandardMaterial({
     color: 0xf4e3c1,
@@ -315,45 +526,39 @@ export function buildVictorianHouse(): BuiltHouse {
     loreMeshes.set(spot.id, page);
   }
 
-  // Tall wooden hiding wardrobes in corners of the 4 main wings
-  const wardrobeMat = new THREE.MeshStandardMaterial({ color: 0x2e1f18, roughness: 0.85 });
+  // Tall wooden hiding wardrobes with front double-door trim
   for (const h of HIDING_SPOTS) {
-    const cab = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.25, 0.85), wardrobeMat);
-    cab.position.set(h.x, 1.12, h.z);
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.3, 0.88), furnitureMat);
+    cab.position.set(h.x, 1.15, h.z);
+    cab.castShadow = true;
+    cab.receiveShadow = true;
     group.add(cab);
   }
 
-  // Cellar Breaker Box (toggleable power switch)
+  // Cellar Breaker Box
   const breakerBox = new THREE.Mesh(
     new THREE.BoxGeometry(0.45, 0.72, 0.25),
-    new THREE.MeshStandardMaterial({ color: 0x3b4248, metalness: 0.7, roughness: 0.35 }),
+    new THREE.MeshStandardMaterial({ color: 0x3b4248, metalness: 0.75, roughness: 0.32 }),
   );
   breakerBox.position.set(BREAKER_BOX_POS.x, 1.4, BREAKER_BOX_POS.z);
   group.add(breakerBox);
-  const breakerLed = new THREE.PointLight(0x4eff7a, 1.1, 4.5);
+  const breakerLed = new THREE.PointLight(0x4eff7a, 1.2, 4.5);
   breakerLed.position.set(BREAKER_BOX_POS.x - 0.3, 1.45, BREAKER_BOX_POS.z);
   group.add(breakerLed);
 
-  return { group, doorMeshes, seanceRing, bellMesh, relicSockets, loreMeshes, chandelier, wallMat, floorMat };
-}
-
-export function syncHouseVisuals(
-  house: BuiltHouse,
-  relicsDeposited: number,
-  elapsed: number,
-  entityHunting: boolean,
-): void {
-  const swayAmp = entityHunting ? 0.16 : 0.035;
-  house.chandelier.rotation.z = Math.sin(elapsed * (entityHunting ? 3.2 : 1.1)) * swayAmp;
-
-  house.relicSockets.forEach((orb, idx) => {
-    const lit = idx < relicsDeposited;
-    const mat = orb.material as THREE.MeshStandardMaterial;
-    mat.color.setHex(lit ? 0x8cc4ff : 0x33405a);
-    mat.emissive.setHex(lit ? 0x3b86ff : 0x102040);
-    mat.emissiveIntensity = lit ? 1.8 : 0.15;
-    orb.rotation.y = elapsed * (lit ? 2.2 : 0.4);
-  });
+  return {
+    group,
+    doorMeshes,
+    seanceRing,
+    bellMesh,
+    relicSockets,
+    loreMeshes,
+    candleFlames,
+    candleLights,
+    chandelier,
+    wallMat,
+    floorMat,
+  };
 }
 
 export function syncDoorMeshes(house: BuiltHouse, doors: DoorState[], dt: number): void {
@@ -370,4 +575,32 @@ export function syncDoorMeshes(house: BuiltHouse, doors: DoorState[], dt: number
     mesh.position.x += (targetX - mesh.position.x) * Math.min(1, dt * 8);
     mesh.position.z += (targetZ - mesh.position.z) * Math.min(1, dt * 8);
   }
+}
+
+export function syncHouseVisuals(
+  house: BuiltHouse,
+  relicsDeposited: number,
+  elapsed: number,
+  entityHunting: boolean,
+): void {
+  const swayAmp = entityHunting ? 0.16 : 0.035;
+  house.chandelier.rotation.z = Math.sin(elapsed * (entityHunting ? 3.2 : 1.1)) * swayAmp;
+
+  // Flicker candle flames & lights organically
+  house.candleFlames.forEach((f, idx) => {
+    const flicker = 0.9 + Math.sin(elapsed * 14 + idx * 2.1) * 0.18;
+    f.scale.set(1, flicker, 1);
+  });
+  house.candleLights.forEach((l, idx) => {
+    l.intensity = 0.85 + Math.sin(elapsed * 11 + idx * 3.7) * 0.22;
+  });
+
+  house.relicSockets.forEach((orb, idx) => {
+    const lit = idx < relicsDeposited;
+    const mat = orb.material as THREE.MeshStandardMaterial;
+    mat.color.setHex(lit ? 0x8cc4ff : 0x33405a);
+    mat.emissive.setHex(lit ? 0x3b86ff : 0x102040);
+    mat.emissiveIntensity = lit ? 1.8 : 0.15;
+    orb.rotation.y = elapsed * (lit ? 2.2 : 0.4);
+  });
 }

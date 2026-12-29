@@ -60,6 +60,7 @@ let isPaused = false;
 let spectateIndex = 0;
 let lastFrame = performance.now();
 let lastInputSend = 0;
+let isMovingLocally = false;
 
 // Persistent Pause overlay (with live Sensitivity, Volume & Brightness sliders)
 const pauseOverlay = document.createElement('div');
@@ -438,8 +439,9 @@ function animate(now: number): void {
       if (now - lastInputSend >= 48) {
         lastInputSend = now;
         const inp = controller.sampleInput();
+        isMovingLocally = Math.hypot(inp.forward, inp.right) > 0.1;
         socket?.emit('player:input', inp);
-        if (Math.hypot(inp.forward, inp.right) > 0.1) {
+        if (isMovingLocally) {
           audio.playFootstep(inp.sprint, me.realm === 'veil');
         }
       }
@@ -459,7 +461,10 @@ function animate(now: number): void {
         ? aliveTeammates[spectateIndex % aliveTeammates.length]
         : me;
 
-      const eyeY = camTarget.crouching ? 1.05 : 1.62;
+      const bob = me.alive && isMovingLocally
+        ? Math.sin(now * (me.sprinting ? 0.015 : 0.01)) * (me.sprinting ? 0.065 : 0.032)
+        : Math.sin(now * 0.0022) * 0.012;
+      const eyeY = (camTarget.crouching ? 1.05 : 1.62) + bob;
       sceneManager.camera.position.x += (camTarget.x - sceneManager.camera.position.x) * Math.min(1, dt * 14);
       sceneManager.camera.position.y += (eyeY - sceneManager.camera.position.y) * Math.min(1, dt * 10);
       sceneManager.camera.position.z += (camTarget.z - sceneManager.camera.position.z) * Math.min(1, dt * 14);

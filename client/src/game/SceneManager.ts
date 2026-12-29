@@ -9,6 +9,7 @@ export class SceneManager {
   public readonly house: BuiltHouse;
   public readonly lanternLight: THREE.SpotLight;
   public readonly ambientLight: THREE.HemisphereLight;
+  private readonly beamCone: THREE.Mesh;
   private readonly dustPoints: THREE.Points;
   private readonly fog: THREE.FogExp2;
   private currentRealm: Realm = 'house';
@@ -30,18 +31,41 @@ export class SceneManager {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
 
-    this.ambientLight = new THREE.HemisphereLight(0x524648, 0x161012, 0.52);
+    this.ambientLight = new THREE.HemisphereLight(0x524648, 0x161012, 0.46);
     this.scene.add(this.ambientLight);
 
-    // Player-attached flickering lantern flashlight
-    this.lanternLight = new THREE.SpotLight(0xffe1b5, 4.2, 24, Math.PI / 5.2, 0.65, 1.2);
-    this.lanternLight.position.set(0, 0, 0);
-    this.lanternLight.target.position.set(0, -0.08, -4);
+    // Player-attached flickering lantern flashlight with real shadows
+    this.lanternLight = new THREE.SpotLight(0xffe1b5, 5.2, 26, Math.PI / 5.0, 0.7, 1.15);
+    this.lanternLight.position.set(0.18, -0.1, 0);
+    this.lanternLight.target.position.set(0, -0.12, -5);
+    this.lanternLight.castShadow = true;
+    this.lanternLight.shadow.mapSize.set(1024, 1024);
+    this.lanternLight.shadow.bias = -0.0005;
     this.camera.add(this.lanternLight);
     this.camera.add(this.lanternLight.target);
+
+    // Subtle volumetric dust beam cone attached to lantern
+    const beamGeo = new THREE.ConeGeometry(1.75, 6.8, 20, 1, true);
+    beamGeo.translate(0, -3.4, 0);
+    beamGeo.rotateX(Math.PI / 2);
+    this.beamCone = new THREE.Mesh(
+      beamGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xffdfad,
+        transparent: true,
+        opacity: 0.038,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    );
+    this.beamCone.position.set(0.18, -0.12, -0.35);
+    this.camera.add(this.beamCone);
     this.scene.add(this.camera);
 
     this.house = buildVictorianHouse();
@@ -107,11 +131,15 @@ export class SceneManager {
     this.dustPoints.rotation.y = elapsed * 0.025;
     this.house.seanceRing.rotation.z = elapsed * 0.35;
 
-    // Lantern flicker when entity approaches
+    // Lantern & volumetric beam flicker when entity approaches
     const danger = Math.max(0, Math.min(1, 1 - entityDist / 12));
     const flicker =
       danger > 0.2 && Math.sin(elapsed * 37) * Math.cos(elapsed * 19) > 0.45 ? 0.35 : 1.0;
-    this.lanternLight.intensity = lanternOn ? (4.2 + Math.sin(elapsed * 7) * 0.18) * flicker : 0.0;
+    this.lanternLight.intensity = lanternOn ? (5.2 + Math.sin(elapsed * 7) * 0.2) * flicker : 0.0;
+    this.beamCone.visible = lanternOn && flicker > 0.5;
+    (this.beamCone.material as THREE.MeshBasicMaterial).color.setHex(
+      this.currentRealm === 'veil' ? 0x8fb8ff : 0xffdfad,
+    );
   }
 
   public render(): void {
