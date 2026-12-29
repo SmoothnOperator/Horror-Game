@@ -29,6 +29,7 @@ export interface ClientToServerEvents {
   'room:set_role': (payload: { role: 'investigator' | 'watcher' }) => void;
   'room:kick': (payload: { targetUserId: string }) => void;
   'room:set_mutators': (payload: { mutators: { pitchBlack?: boolean; noRecallBell?: boolean; oneLife?: boolean } }) => void;
+  'room:rematch': () => void;
   'room:start': (ack: (res: AckResult) => void) => void;
 
   'player:input': (input: PlayerInput) => void;
@@ -50,7 +51,7 @@ export interface ServerToClientEvents {
   'room:state': (snapshot: RoomSnapshot) => void;
   'realm:switch': (payload: { realm: Realm; reason: string }) => void;
   'world:alert': (payload: {
-    kind: 'whisper' | 'door_slam' | 'bell' | 'relic_picked' | 'relic_deposited' | 'entity_hunt' | 'player_down' | 'tether_rescued';
+    kind: 'whisper' | 'door_slam' | 'bell' | 'relic_picked' | 'relic_deposited' | 'entity_hunt' | 'player_down' | 'tether_rescued' | 'shadow_runner' | 'lightning_flash';
     message: string;
     x?: number;
     y?: number;

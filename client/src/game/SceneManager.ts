@@ -12,7 +12,12 @@ export class SceneManager {
   private readonly beamCone: THREE.Mesh;
   private readonly dustPoints: THREE.Points;
   private readonly fog: THREE.FogExp2;
+  private lightningTimer = 0;
   private currentRealm: Realm = 'house';
+
+  public triggerLightningFlash(): void {
+    this.lightningTimer = 0.42;
+  }
 
   constructor(canvas: HTMLCanvasElement) {
     this.scene = new THREE.Scene();
@@ -130,6 +135,14 @@ export class SceneManager {
     // Subtle dust drift
     this.dustPoints.rotation.y = elapsed * 0.025;
     this.house.seanceRing.rotation.z = elapsed * 0.35;
+
+    // Brief pale-blue lightning flash across the manor
+    if (this.lightningTimer > 0) {
+      this.lightningTimer = Math.max(0, this.lightningTimer - 0.016);
+      const pulse = Math.sin(this.lightningTimer * 35) > 0 ? 2.6 : 0.9;
+      this.ambientLight.intensity = pulse;
+      this.ambientLight.color.setHex(0xbcd8ff);
+    }
 
     // Lantern & volumetric beam flicker when entity approaches
     const danger = Math.max(0, Math.min(1, 1 - entityDist / 12));

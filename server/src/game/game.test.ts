@@ -357,4 +357,28 @@ describe('The Tether Core Systems', () => {
     assert.equal(room.powerOn, true);
     room.stopLoop();
   });
+
+  it('supports second-chance revive and Play Again rematch keeping party together', () => {
+    const a = createGuestUser('Reviver');
+    const b = createGuestUser('Downed');
+    const room = new GameRoom('REV001', a.user.id, 'normal', null);
+    room.addPlayer(a.user.id, a.user.username);
+    room.addPlayer(b.user.id, b.user.username);
+    room.startMatch();
+
+    const pa = room.players.get(a.user.id)!;
+    const pb = room.players.get(b.user.id)!;
+    pb.alive = false;
+    pb.x = pa.x + 1.0;
+    pb.z = pa.z;
+
+    room.handleInteract(a.user.id);
+    assert.equal(pb.alive, true);
+    assert.equal(pa.rescues, 1);
+
+    room.returnToLobby();
+    assert.equal(room.status, 'lobby');
+    assert.equal(room.players.size, 2);
+    room.stopLoop();
+  });
 });

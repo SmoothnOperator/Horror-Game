@@ -246,6 +246,28 @@ export class GameRoom {
     this.broadcastSnapshot();
   }
 
+  public returnToLobby(): { ok: boolean } {
+    this.stopLoop();
+    this.status = 'lobby';
+    this.outcome = null;
+    this.matchId = null;
+    this.resetWorldEntities();
+    for (const p of this.players.values()) {
+      p.alive = true;
+      p.realm = 'house';
+      p.hidingSpotId = null;
+      p.carryingRelicId = null;
+      p.ready = p.id === this.hostId;
+      p.sanity = 100;
+      p.tetherIntegrity = 100;
+      p.stamina = 100;
+      p.battery = 100;
+      p.saltCharges = 2;
+    }
+    this.broadcastSnapshot();
+    return { ok: true };
+  }
+
   public startMatch(): { ok: boolean; error?: string } {
     if (this.status === 'playing') return { ok: false, error: 'Match already in progress.' };
 
@@ -326,6 +348,33 @@ export class GameRoom {
     if (this.status !== 'playing') return;
     const p = this.players.get(userId);
     if (!p || !p.alive) return;
+
+    // 0. Second-Chance Revive: if One Life mutator is OFF, revive a nearby downed teammate
+    if (!this.mutators.oneLife && p.role === 'investigator') {
+      const downed = [...this.players.values()].find(
+        (other) =>
+          other.id !== p.id &&
+          !other.alive &&
+          other.role === 'investigator' &&
+          Math.hypot(other.x - p.x, other.z - p.z) <= GAME_CONSTANTS.INTERACT_RADIUS,
+      );
+      if (downed) {
+        downed.alive = true;
+        downed.realm = 'house';
+        downed.sanity = 45;
+        downed.tetherIntegrity = 65;
+        p.rescues += 1;
+        this.emitAlert(
+          'tether_rescued',
+          `${p.username} revived ${downed.username} from the dark!`,
+          downed.x,
+          0,
+          downed.z,
+        );
+        this.broadcastSnapshot();
+        return;
+      }
+    }
 
     // 1. Check nearby relic pickup (in The Veil)
     if (!p.carryingRelicId && p.realm === 'veil') {

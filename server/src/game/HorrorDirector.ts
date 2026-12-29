@@ -1,7 +1,7 @@
 import { HOUSE_DOORS, type DoorState, type PlayerState } from '@tether/shared';
 
 export interface ScareEvent {
-  kind: 'whisper' | 'door_slam';
+  kind: 'whisper' | 'door_slam' | 'shadow_runner' | 'lightning_flash';
   message: string;
   x?: number;
   y?: number;
@@ -60,9 +60,32 @@ export class HorrorDirector {
     this.cooldownSec = nextMin + Math.random() * 10;
     this.scareCount += 1;
 
-    // 35% chance to violently slam an open door as a synced scare
+    // 25% chance: sudden lightning flash illuminating the entire house + thunder
+    const roll = Math.random();
+    if (roll < 0.25) {
+      return {
+        kind: 'lightning_flash',
+        message: 'Lightning cracks above the manor...',
+        x: 0,
+        y: 3,
+        z: 0,
+      };
+    }
+
+    // 25% chance: eerie shadow runner darts across the central corridor
+    if (roll < 0.5) {
+      return {
+        kind: 'shadow_runner',
+        message: 'A shadow darted across the corridor!',
+        x: 0,
+        y: 0,
+        z: 1.5,
+      };
+    }
+
+    // 25% chance to violently slam an open door as a synced scare
     const openDoors = doors.filter((d) => d.isOpen && d.id !== 'door_seance');
-    if (openDoors.length > 0 && Math.random() < 0.35) {
+    if (openDoors.length > 0 && roll < 0.75) {
       const door = openDoors[Math.floor(Math.random() * openDoors.length)];
       const def = HOUSE_DOORS.find((d) => d.id === door.id);
       if (def) {

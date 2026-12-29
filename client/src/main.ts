@@ -326,6 +326,14 @@ function initSocket(): void {
     showAlert(alert.message, 4200);
     if (alert.kind === 'bell') audio.playBell();
     if (alert.kind === 'entity_hunt' || alert.kind === 'player_down') audio.playStinger();
+    if (alert.kind === 'lightning_flash') {
+      sceneManager.triggerLightningFlash();
+      audio.playThunder();
+    }
+    if (alert.kind === 'shadow_runner') {
+      remoteEntities.triggerShadowRunner();
+      audio.playStinger();
+    }
   });
 
   socket.on('error:notice', ({ message }) => {
@@ -396,12 +404,21 @@ function renderUI(): void {
 
   if (snapshot.status === 'ended') {
     vignette.className = '';
-    hudView.renderEnded(uiRoot, snapshot, matchTimeline, () => {
-      socket?.emit('room:leave');
-      snapshot = null;
-      matchTimeline = [];
-      renderUI();
-    });
+    hudView.renderEnded(
+      uiRoot,
+      snapshot,
+      matchTimeline,
+      () => {
+        matchTimeline = [];
+        socket?.emit('room:rematch');
+      },
+      () => {
+        socket?.emit('room:leave');
+        snapshot = null;
+        matchTimeline = [];
+        renderUI();
+      },
+    );
     return;
   }
 }

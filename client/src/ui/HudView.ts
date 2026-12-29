@@ -69,6 +69,11 @@ export class HudView {
         (r) => !r.deposited && !r.carrierId && Math.hypot(r.x - me.x, r.z - me.z) <= GAME_CONSTANTS.INTERACT_RADIUS,
       );
       if (nearRelic) prompt = `[E] Take ${nearRelic.label}`;
+    } else if (!snapshot.mutators.oneLife && me.role === 'investigator') {
+      const downed = snapshot.players.find(
+        (p) => p.userId !== me.userId && !p.alive && p.role === 'investigator' && Math.hypot(p.x - me.x, p.z - me.z) <= GAME_CONSTANTS.INTERACT_RADIUS,
+      );
+      if (downed) prompt = `[E] Revive ${downed.username}`;
     } else if (!prompt) {
       const nearHide = HIDING_SPOTS.find(
         (h) => Math.hypot(h.x - me.x, h.z - me.z) <= GAME_CONSTANTS.INTERACT_RADIUS,
@@ -189,6 +194,7 @@ export class HudView {
     root: HTMLElement,
     snapshot: RoomSnapshot,
     timeline: MatchTimelineEvent[],
+    onRematch: () => void,
     onReturnLobby: () => void,
   ): void {
     this.lastHtml = '';
@@ -215,10 +221,14 @@ export class HudView {
             Relics Anchored: ${snapshot.relicsDeposited}/${snapshot.relicsRequired} · Time: ${Math.round(snapshot.elapsedSec)}s
           </div>
           ${timelineHtml}
-          <button id="return-btn" class="primary">Back to Lobby</button>
+          <div class="row" style="justify-content:center;">
+            <button id="rematch-btn" class="primary">Play Again</button>
+            <button id="return-btn">Back to Lobby</button>
+          </div>
         </div>
       </div>
     `;
+    root.querySelector('#rematch-btn')?.addEventListener('click', onRematch);
     root.querySelector('#return-btn')?.addEventListener('click', onReturnLobby);
   }
 }

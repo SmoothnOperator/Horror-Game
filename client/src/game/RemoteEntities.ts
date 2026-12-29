@@ -9,7 +9,15 @@ export class RemoteEntities {
   private readonly pingMeshes = new Map<string, THREE.Mesh>();
   private readonly saltMeshes = new Map<string, THREE.Mesh>();
   private readonly tetherLine: THREE.Line;
+  private readonly shadowRunner: THREE.Mesh;
+  private shadowRunnerTimer = 0;
   private readonly watcherMesh: THREE.Group;
+
+  public triggerShadowRunner(): void {
+    this.shadowRunnerTimer = 1.1;
+    this.shadowRunner.position.set(-5.8, 1.15, 1.5);
+    this.shadowRunner.visible = true;
+  }
 
   constructor(scene: THREE.Scene) {
     scene.add(this.group);
@@ -52,6 +60,14 @@ export class RemoteEntities {
     );
     this.tetherLine.visible = false;
     this.group.add(this.tetherLine);
+
+    // Jump-scare shadow runner dashing across the Central Corridor
+    this.shadowRunner = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.42, 2.2, 8),
+      new THREE.MeshBasicMaterial({ color: 0x050508, transparent: true, opacity: 0.92 }),
+    );
+    this.shadowRunner.visible = false;
+    this.group.add(this.shadowRunner);
   }
 
   public sync(snapshot: RoomSnapshot, myUserId: string, myRealm: Realm, dt: number): void {
@@ -216,6 +232,15 @@ export class RemoteEntities {
     this.watcherMesh.position.z += (e.z - this.watcherMesh.position.z) * lerpAlpha;
     this.watcherMesh.rotation.y = e.yaw;
     this.watcherMesh.visible = myRealm === 'veil' || e.aiState === 'hunt';
+
+    // Animate fleeting corridor shadow runner scare
+    if (this.shadowRunnerTimer > 0) {
+      this.shadowRunnerTimer -= dt;
+      this.shadowRunner.position.x += dt * 11.5;
+      if (this.shadowRunnerTimer <= 0) {
+        this.shadowRunner.visible = false;
+      }
+    }
   }
 
   private createPlayerMesh(): THREE.Group {

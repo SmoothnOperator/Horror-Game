@@ -124,6 +124,28 @@ export class AudioEngine {
     osc.stop(now + 0.06);
   }
 
+  public playThunder(): void {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(75, now);
+    osc.frequency.exponentialRampToValueAtTime(24, now + 1.8);
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 180;
+
+    gain.gain.setValueAtTime(0.32, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 2.0);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain ?? this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 2.1);
+  }
+
   public playBell(): void {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;

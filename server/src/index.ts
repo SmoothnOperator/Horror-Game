@@ -221,6 +221,12 @@ io.on('connection', (socket) => {
     if (!res.ok && res.error) socket.emit('error:notice', { message: res.error });
   });
 
+  socket.on('room:rematch', () => {
+    const room = socket.data.roomCode ? roomManager.getRoom(socket.data.roomCode) : undefined;
+    if (!room || room.status !== 'ended') return;
+    room.returnToLobby();
+  });
+
   socket.on('room:start', (ack) => {
     const room = socket.data.roomCode ? roomManager.getRoom(socket.data.roomCode) : undefined;
     if (!room) {
