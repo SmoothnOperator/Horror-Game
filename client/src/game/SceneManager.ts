@@ -1,0 +1,120 @@
+import * as THREE from 'three';
+import type { Realm } from '@tether/shared';
+import { buildVictorianHouse, type BuiltHouse } from './HouseBuilder.js';
+
+export class SceneManager {
+  public readonly scene: THREE.Scene;
+  public readonly camera: THREE.PerspectiveCamera;
+  public readonly renderer: THREE.WebGLRenderer;
+  public readonly house: BuiltHouse;
+  public readonly lanternLight: THREE.SpotLight;
+  public readonly ambientLight: THREE.HemisphereLight;
+  private readonly dustPoints: THREE.Points;
+  private readonly fog: THREE.FogExp2;
+  private currentRealm: Realm = 'house';
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x0c090a);
+    this.fog = new THREE.FogExp2(0x100c0d, 0.085);
+    this.scene.fog = this.fog;
+
+    this.camera = new THREE.PerspectiveCamera(
+      72,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      80,
+    );
+    this.camera.position.set(0, 1.6, 10.5);
+
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
+
+    this.ambientLight = new THREE.HemisphereLight(0x524648, 0x161012, 0.52);
+    this.scene.add(this.ambientLight);
+
+    // Player-attached flickering lantern flashlight
+    this.lanternLight = new THREE.SpotLight(0xffe1b5, 4.2, 24, Math.PI / 5.2, 0.65, 1.2);
+    this.lanternLight.position.set(0, 0, 0);
+    this.lanternLight.target.position.set(0, -0.08, -4);
+    this.camera.add(this.lanternLight);
+    this.camera.add(this.lanternLight.target);
+    this.scene.add(this.camera);
+
+    this.house = buildVictorianHouse();
+    this.scene.add(this.house.group);
+
+    // Floating dust / ash particles
+    const count = 420;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      positions[i * 3] = (Math.random() - 0.5) * 30;
+      positions[i * 3 + 1] = Math.random() * 3.4;
+      positions[i * 3 + 2] = (Math.random() - 0.5) * 26;
+    }
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    this.dustPoints = new THREE.Points(
+      pGeo,
+      new THREE.PointsMaterial({
+        color: 0xd9cbb8,
+        size: 0.045,
+        transparent: true,
+        opacity: 0.35,
+      }),
+    );
+    this.scene.add(this.dustPoints);
+
+    window.addEventListener('resize', () => {
+      this.camera.aspect = window.innerWidth / window.innerHeight;
+      this.camera.updateProjectionMatrix();
+      this.renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  }
+
+  public setRealmVisuals(realm: Realm): void {
+    if (this.currentRealm === realm) return;
+    this.currentRealm = realm;
+
+    if (realm === 'veil') {
+      this.scene.background = new THREE.Color(0x040716);
+      this.fog.color.setHex(0x070d26);
+      this.fog.density = 0.145;
+      this.ambientLight.color.setHex(0x4b74d9);
+      this.ambientLight.intensity = 0.32;
+      this.house.wallMat.color.setHex(0x6e88cc);
+      this.house.floorMat.color.setHex(0x526499);
+      this.lanternLight.color.setHex(0x9fc2ff);
+      (this.house.seanceRing.material as THREE.MeshBasicMaterial).color.setHex(0x5b8cff);
+    } else {
+      this.scene.background = new THREE.Color(0x0c090a);
+      this.fog.color.setHex(0x100c0d);
+      this.fog.density = 0.085;
+      this.ambientLight.color.setHex(0x524648);
+      this.ambientLight.intensity = 0.52;
+      this.house.wallMat.color.setHex(0xffffff);
+      this.house.floorMat.color.setHex(0xffffff);
+      this.lanternLight.color.setHex(0xffe1b5);
+      (this.house.seanceRing.material as THREE.MeshBasicMaterial).color.setHex(0xd94646);
+    }
+  }
+
+  public updateAtmosphere(elapsed: number, lanternOn: boolean, entityDist: number): void {
+    // Subtle dust drift
+    this.dustPoints.rotation.y = elapsed * 0.025;
+    this.house.seanceRing.rotation.z = elapsed * 0.35;
+
+    // Lantern flicker when entity approaches
+    const danger = Math.max(0, Math.min(1, 1 - entityDist / 12));
+    const flicker =
+      danger > 0.2 && Math.sin(elapsed * 37) * Math.cos(elapsed * 19) > 0.45 ? 0.35 : 1.0;
+    this.lanternLight.intensity = lanternOn ? (4.2 + Math.sin(elapsed * 7) * 0.18) * flicker : 0.0;
+  }
+
+  public render(): void {
+    this.renderer.render(this.scene, this.camera);
+  }
+}

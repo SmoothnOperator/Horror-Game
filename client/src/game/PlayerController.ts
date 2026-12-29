@@ -1,0 +1,111 @@
+import type { PlayerInput } from '@tether/shared';
+
+export interface ActionCallbacks {
+  onInteract: () => void;
+  onProjectAstral: () => void;
+  onRingBell: () => void;
+  onDropSalt: () => void;
+  onWatcherAbility: (ability: 'shadow_step' | 'snuff' | 'seal_door') => void;
+  onPing: () => void;
+  onFirstInput: () => void;
+}
+
+export class PlayerController {
+  public yaw = Math.PI;
+  public pitch = 0;
+  public lanternOn = true;
+  private keys = new Set<string>();
+  private seq = 0;
+  private dragging = false;
+  private lastX = 0;
+  private lastY = 0;
+  private active = false;
+  public chatFocused = false;
+  public sensitivity = 0.0024;
+
+  constructor(canvas: HTMLCanvasElement, callbacks: ActionCallbacks) {
+    canvas.addEventListener('click', () => {
+      if (!this.active) return;
+      callbacks.onFirstInput();
+      if (document.pointerLockElement !== canvas) {
+        canvas.requestPointerLock?.();
+      }
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (!this.active) return;
+      this.dragging = true;
+      this.lastX = e.clientX;
+      this.lastY = e.clientY;
+    });
+
+    window.addEventListener('mouseup', () => {
+      this.dragging = false;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!this.active) return;
+      const sensitivity = this.sensitivity;
+      if (document.pointerLockElement === canvas) {
+        this.yaw -= e.movementX * sensitivity;
+        this.pitch = Math.max(-1.25, Math.min(1.25, this.pitch - e.movementY * sensitivity));
+      } else if (this.dragging) {
+        const dx = e.clientX - this.lastX;
+        const dy = e.clientY - this.lastY;
+        this.lastX = e.clientX;
+        this.lastY = e.clientY;
+        this.yaw -= dx * sensitivity * 1.4;
+        this.pitch = Math.max(-1.25, Math.min(1.25, this.pitch - dy * sensitivity * 1.4));
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (!this.active || this.chatFocused) return;
+      const code = e.code;
+      this.keys.add(code);
+
+      if (e.repeat) return;
+      if (code === 'KeyF') this.lanternOn = !this.lanternOn;
+      if (code === 'KeyE') callbacks.onInteract();
+      if (code === 'KeyQ') callbacks.onProjectAstral();
+      if (code === 'KeyR') callbacks.onRingBell();
+      if (code === 'KeyZ') callbacks.onDropSalt();
+      if (code === 'KeyG') callbacks.onPing();
+      if (code === 'Digit1') callbacks.onWatcherAbility('shadow_step');
+      if (code === 'Digit2') callbacks.onWatcherAbility('snuff');
+      if (code === 'Digit3') callbacks.onWatcherAbility('seal_door');
+    });
+
+    window.addEventListener('keyup', (e) => {
+      this.keys.delete(e.code);
+    });
+  }
+
+  public setActive(active: boolean): void {
+    this.active = active;
+    if (!active) {
+      this.keys.clear();
+      if (document.pointerLockElement) document.exitPointerLock?.();
+    }
+  }
+
+  public sampleInput(): PlayerInput {
+    let forward = 0;
+    let right = 0;
+    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) forward += 1;
+    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) forward -= 1;
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) right += 1;
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) right -= 1;
+
+    return {
+      seq: ++this.seq,
+      forward,
+      right,
+      yaw: this.yaw,
+      pitch: this.pitch,
+      sprint: this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'),
+      crouch: this.keys.has('KeyC'),
+      lanternOn: this.lanternOn,
+    };
+  }
+}

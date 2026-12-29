@@ -1,0 +1,321 @@
+:root {
+  --bg: #07070b;
+  --panel: rgba(14, 14, 22, 0.88);
+  --border: rgba(190, 62, 62, 0.35);
+  --accent: #d94646;
+  --accent-veil: #5b8cff;
+  --text: #e8e6e3;
+  --muted: #9893a3;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+#game-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at center, transparent 42%, rgba(0, 0, 0, 0.78) 100%);
+  transition: background 0.5s ease;
+  z-index: 2;
+}
+
+#vignette.veil {
+  background: radial-gradient(circle at center, rgba(16, 30, 80, 0.14) 30%, rgba(2, 4, 18, 0.92) 100%);
+}
+
+#vignette.danger {
+  background: radial-gradient(circle at center, rgba(160, 12, 12, 0.12) 28%, rgba(45, 0, 0, 0.92) 100%);
+}
+
+#ui-root {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.screen {
+  pointer-events: auto;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 35%, rgba(65, 16, 22, 0.38), rgba(5, 5, 8, 0.95));
+  padding: 20px;
+}
+
+.card {
+  width: min(560px, 100%);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 28px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(8px);
+}
+
+.title {
+  font-size: 2.35rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  font-weight: 700;
+  text-align: center;
+  color: #f3ecec;
+  text-shadow: 0 0 28px rgba(217, 70, 70, 0.65);
+}
+
+.subtitle {
+  text-align: center;
+  color: var(--muted);
+  margin: 6px 0 22px;
+  font-size: 0.92rem;
+  letter-spacing: 0.06em;
+}
+
+.row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+input, select {
+  flex: 1;
+  background: rgba(8, 8, 13, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 0.95rem;
+  outline: none;
+}
+
+input:focus, select:focus {
+  border-color: var(--accent);
+}
+
+button {
+  background: #23161a;
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+button:hover {
+  background: #361b22;
+  border-color: var(--accent);
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: #ff6a6a;
+  color: #fff;
+}
+
+button.primary:hover {
+  background: #c53636;
+}
+
+.room-code-badge {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: rgba(217, 70, 70, 0.16);
+  border: 1px solid var(--accent);
+  font-family: monospace;
+  font-size: 1.35rem;
+  letter-spacing: 0.18em;
+  color: #ffd5d5;
+}
+
+.player-list {
+  list-style: none;
+  margin: 14px 0;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.player-list li {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(0, 0, 0, 0.25);
+  font-size: 0.92rem;
+}
+
+.player-list li:last-child {
+  border-bottom: none;
+}
+
+.error-msg {
+  color: #ff8e8e;
+  font-size: 0.88rem;
+  min-height: 20px;
+  margin-top: 6px;
+  text-align: center;
+}
+
+.leaderboard-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+  margin-top: 12px;
+}
+
+.leaderboard-table th, .leaderboard-table td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* HUD */
+.hud {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  pointer-events: none;
+}
+
+.hud-top-left {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hud-pill {
+  background: rgba(10, 10, 16, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-size: 0.86rem;
+  letter-spacing: 0.04em;
+}
+
+.hud-pill.veil {
+  border-color: var(--accent-veil);
+  color: #b7cdff;
+}
+
+.hud-top-right {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hud-bars {
+  position: absolute;
+  bottom: 20px;
+  left: 20px;
+  width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bar-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.76rem;
+  color: var(--muted);
+  margin-bottom: 3px;
+}
+
+.bar-track {
+  height: 8px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.2s linear;
+}
+
+.hud-crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.65);
+  transform: translate(-50%, -50%);
+}
+
+.hud-prompt {
+  position: absolute;
+  bottom: 28%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(8, 8, 12, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+  padding: 7px 14px;
+  font-size: 0.9rem;
+  color: #f4e3c1;
+}
+
+.hud-alert {
+  position: absolute;
+  top: 14%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(32, 10, 14, 0.88);
+  border: 1px solid rgba(217, 70, 70, 0.6);
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-size: 0.92rem;
+  color: #ffd5d5;
+  text-align: center;
+  max-width: 72vw;
+}
+
+.hud-controls {
+  position: absolute;
+  bottom: 20px;
+  right: 20px;
+  font-size: 0.74rem;
+  color: var(--muted);
+  background: rgba(10, 10, 16, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 8px 12px;
+  line-height: 1.5;
+}

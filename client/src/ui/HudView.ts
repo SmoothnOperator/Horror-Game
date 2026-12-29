@@ -1,0 +1,210 @@
+import {
+  GAME_CONSTANTS,
+  HIDING_SPOTS,
+  RECALL_BELL_POS,
+  SEANCE_CIRCLE,
+  getRoomName,
+  type ChatMessage,
+  type RoomSnapshot,
+} from '@tether/shared';
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (c) => {
+    const map: Record<string, string> = {
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;',
+    };
+    return map[c] ?? c;
+  });
+}
+
+function distortVeilText(text: string): string {
+  return text
+    .split('')
+    .map((ch, i) => (ch === ' ' ? ' ' : i % 4 === 1 ? '·' : ch))
+    .join('');
+}
+
+import type { MatchTimelineEvent } from '../net/socket.js';
+
+export class HudView {
+  private lastHtml = '';
+
+  public renderPlaying(
+    root: HTMLElement,
+    snapshot: RoomSnapshot,
+    myUserId: string,
+    alertText: string,
+    rttMs: number | null,
+    chatMessages: ChatMessage[],
+    emfLevel: number,
+  ): void {
+    const me = snapshot.players.find((p) => p.userId === myUserId);
+    if (!me) return;
+
+    const roomName = getRoomName(me.x, me.z);
+    const distCircle = Math.hypot(SEANCE_CIRCLE.x - me.x, SEANCE_CIRCLE.z - me.z);
+    const distBell = Math.hypot(RECALL_BELL_POS.x - me.x, RECALL_BELL_POS.z - me.z);
+
+    let prompt = '';
+    if (me.role === 'watcher') {
+      prompt = '[1] Shadow Step · [2] Snuff Out Lanterns · [3] Seal Door';
+    } else if (!me.alive) {
+      prompt = 'Your tether has snapped. Arrow keys cycle spectators.';
+    } else if (me.hidingSpotId) {
+      prompt = 'HIDDEN — Press [E] to step out of the wardrobe';
+    } else if (me.carryingRelicId && distCircle <= GAME_CONSTANTS.SEANCE_RADIUS + 0.8) {
+      prompt = '[E] Anchor Relic at the Seance Circle';
+    } else if (distCircle <= GAME_CONSTANTS.SEANCE_RADIUS) {
+      prompt = me.realm === 'house'
+        ? '[Q] Enter The Veil (leave physical body behind)'
+        : '[Q] Return to physical body';
+    } else if (me.realm === 'house' && distBell <= GAME_CONSTANTS.BELL_RESCUE_RADIUS) {
+      prompt = '[R] Ring Recall Bell to pull teammates back';
+    } else if (me.realm === 'veil' && !me.carryingRelicId) {
+      const nearRelic = snapshot.relics.find(
+        (r) => !r.deposited && !r.carrierId && Math.hypot(r.x - me.x, r.z - me.z) <= GAME_CONSTANTS.INTERACT_RADIUS,
+      );
+      if (nearRelic) prompt = `[E] Take ${nearRelic.label}`;
+    } else if (!prompt) {
+      const nearHide = HIDING_SPOTS.find(
+        (h) => Math.hypot(h.x - me.x, h.z - me.z) <= GAME_CONSTANTS.INTERACT_RADIUS,
+      );
+      if (nearHide) prompt = `[E] Hide inside ${nearHide.label}`;
+    }
+
+    const realmClass = me.role === 'watcher' ? '' : me.realm === 'veil' ? 'veil' : '';
+    const realmLabel =
+      me.role === 'watcher'
+        ? 'THE WATCHER (1v4)'
+        : me.realm === 'veil'
+          ? 'THE VEIL'
+          : 'PHYSICAL HOUSE';
+
+    const mins = Math.floor(snapshot.elapsedSec / 60);
+    const secs = Math.floor(snapshot.elapsedSec % 60);
+    const timerStr = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+    const teamStripHtml = snapshot.players
+      .filter((p) => p.userId !== myUserId)
+      .map((p) => {
+        const dot = !p.alive ? '#ff5555' : p.realm === 'veil' ? '#5b8cff' : '#6ce08e';
+        const tag = !p.alive ? 'DOWN' : p.realm === 'veil' ? 'VEIL' : 'HOUSE';
+        return `<div class="hud-pill" style="padding:4px 9px; font-size:0.75rem; display:flex; align-items:center; gap:6px;">
+          <span style="width:7px; height:7px; border-radius:50%; background:${dot}; display:inline-block;"></span>
+          ${escapeHtml(p.username)} <span style="color:#9893a3">${tag}</span>
+        </div>`;
+      })
+      .join('');
+
+    const html = `
+      <div class="hud">
+        <div class="hud-top-left">
+          <div class="hud-pill ${realmClass}">${realmLabel}</div>
+          <div class="hud-pill">${escapeHtml(roomName)}</div>
+          ${teamStripHtml}
+        </div>
+
+        <div class="hud-top-right">
+          <div class="hud-pill">Time: <strong>${timerStr}</strong> · Relics: <strong>${snapshot.relicsDeposited}/${snapshot.relicsRequired}</strong></div>
+          <div class="hud-pill">Room: <strong>${escapeHtml(snapshot.roomCode)}</strong>${rttMs !== null ? ` · ${rttMs}ms` : ''}</div>
+          <div class="hud-pill" style="border-color:${emfLevel >= 4 ? '#ff3b3b' : emfLevel >= 2 ? '#e6b85c' : 'rgba(255,255,255,0.14)'}">
+            EMF: <strong>${emfLevel}/5</strong> · Salt: <strong>${me.saltCharges}</strong> · Batt: <strong>${me.battery}%</strong>
+          </div>
+          ${me.carryingRelicId ? '<div class="hud-pill veil">Carrying Relic</div>' : ''}
+        </div>
+
+        ${
+          chatMessages.length > 0
+            ? `<div style="position:absolute; bottom:105px; left:20px; width:260px; display:flex; flex-direction:column; gap:4px; font-size:0.78rem;">
+                ${chatMessages
+                  .slice(-4)
+                  .map((m) => {
+                    const crossRealm = m.realm !== me.realm;
+                    const displayText = crossRealm ? distortVeilText(m.text) : m.text;
+                    return `<div class="hud-pill" style="padding:4px 8px; opacity:${crossRealm ? 0.65 : 0.9};">
+                      <strong>${escapeHtml(m.username)}:</strong> ${escapeHtml(displayText)}
+                    </div>`;
+                  })
+                  .join('')}
+              </div>`
+            : ''
+        }
+
+        ${alertText ? `<div class="hud-alert">${escapeHtml(alertText)}</div>` : ''}
+        ${prompt ? `<div class="hud-prompt">${escapeHtml(prompt)}</div>` : ''}
+        <div class="hud-crosshair"></div>
+
+        <div class="hud-bars">
+          ${
+            me.stamina < 99
+              ? `<div>
+                  <div class="bar-label"><span>Stamina</span><span>${me.stamina}%</span></div>
+                  <div class="bar-track"><div class="bar-fill" style="width:${me.stamina}%; background:#e6b85c;"></div></div>
+                </div>`
+              : ''
+          }
+          <div>
+            <div class="bar-label"><span>Tether</span><span>${me.tetherIntegrity}%</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${me.tetherIntegrity}%; background:#5b8cff;"></div></div>
+          </div>
+          <div>
+            <div class="bar-label"><span>Sanity</span><span>${me.sanity}%</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${me.sanity}%; background:#d94646;"></div></div>
+          </div>
+        </div>
+
+        <div class="hud-controls">
+          WASD Move · Shift Sprint · C Crouch · Z Salt<br/>
+          Click Lock Mouse · F Lantern · E Interact<br/>
+          Q Astral Project · R Recall Bell · G Ping · Enter Chat · M Mute · Esc Pause
+        </div>
+      </div>
+    `;
+    // DOM diffing: only rewrite innerHTML when HUD state actually changes
+    if (html !== this.lastHtml) {
+      this.lastHtml = html;
+      root.innerHTML = html;
+    }
+  }
+
+  public renderEnded(
+    root: HTMLElement,
+    snapshot: RoomSnapshot,
+    timeline: MatchTimelineEvent[],
+    onReturnLobby: () => void,
+  ): void {
+    this.lastHtml = '';
+    const won = snapshot.outcome === 'escaped';
+    const timelineHtml = timeline.length
+      ? `<ul class="player-list" style="max-height:170px; overflow-y:auto; text-align:left; margin:14px 0;">
+          ${timeline
+            .map((e) => {
+              const mm = String(Math.floor(e.elapsedSec / 60)).padStart(2, '0');
+              const ss = String(Math.floor(e.elapsedSec % 60)).padStart(2, '0');
+              return `<li><span><strong>${mm}:${ss}</strong> · ${escapeHtml(e.message)}</span></li>`;
+            })
+            .join('')}
+        </ul>`
+      : '';
+
+    root.innerHTML = `
+      <div class="screen">
+        <div class="card" style="text-align:center;">
+          <div class="title" style="color:${won ? '#7be69b' : '#ff6b6b'}">
+            ${won ? 'Escaped' : 'Claimed'}
+          </div>
+          <div class="subtitle">
+            Relics Anchored: ${snapshot.relicsDeposited}/${snapshot.relicsRequired} · Time: ${Math.round(snapshot.elapsedSec)}s
+          </div>
+          ${timelineHtml}
+          <button id="return-btn" class="primary">Back to Lobby</button>
+        </div>
+      </div>
+    `;
+    root.querySelector('#return-btn')?.addEventListener('click', onReturnLobby);
+  }
+}
