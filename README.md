@@ -1,6 +1,9 @@
 # THE TETHER
 
-Original *Insidious*-inspired **2–4 player co-op 3D horror game** built with:
+**Play Live:** https://smoothnoperator.github.io/Horror-Game/  
+**Multiplayer Server:** https://the-tether-server.onrender.com/healthz
+
+Original *Insidious*-inspired **2–4 player co-op & 1v4 3D horror game** built with:
 - **Client:** Vite + TypeScript + Three.js + Procedural Web Audio
 - **Server:** Node.js + Express + Socket.IO (20 Hz authoritative simulation)
 - **Shared:** `packages/shared` (single source of truth for map layout, collisions & typed events)
