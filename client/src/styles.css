@@ -319,6 +319,8 @@ html, body {
 
 input, select {
   flex: 1;
+  min-width: 0;
+  width: 100%;
   background: rgba(6, 6, 10, 0.82);
   border: 1px solid var(--hairline);
   color: var(--text);
@@ -334,6 +336,7 @@ input:focus, select:focus {
 }
 
 button {
+  flex-shrink: 0;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid var(--hairline);
   color: var(--text);
