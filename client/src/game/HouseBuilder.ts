@@ -720,6 +720,42 @@ export function buildVictorianHouse(): BuiltHouse {
   group.add(emberGlow);
   candleLights.push(emberGlow);
 
+  // Scattered flickering hallway floor candles & hanging iron chains for haunted dread
+  const chainMat = new THREE.MeshStandardMaterial({ color: 0x262426, metalness: 0.85, roughness: 0.4 });
+  const hallCandles: Array<[number, number]> = [
+    [-2.4, 9.6],
+    [2.8, 8.8],
+    [-2.5, 4.2],
+    [2.6, 2.4],
+    [-2.2, -1.8],
+    [2.2, -2.6],
+  ];
+  for (const [hx, hz] of hallCandles) {
+    const c = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.05, 0.065, 0.24, 8),
+      new THREE.MeshStandardMaterial({ color: 0xd9cbb2, roughness: 0.8 }),
+    );
+    c.position.set(hx, 0.12, hz);
+    group.add(c);
+    const fl = new THREE.Mesh(
+      new THREE.ConeGeometry(0.028, 0.095, 6),
+      new THREE.MeshBasicMaterial({ color: 0xffb34d }),
+    );
+    fl.position.set(hx, 0.29, hz);
+    group.add(fl);
+    candleFlames.push(fl);
+  }
+  for (const [chx, chz] of [[-4.2, 3.0], [4.2, 3.0], [-4.2, -2.0], [4.2, -2.0]]) {
+    const ironChain = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.35, 6), chainMat);
+    ironChain.position.set(chx, HOUSE_BOUNDS.wallHeight - 0.68, chz);
+    group.add(ironChain);
+  }
+  // Distant eerie crimson bleed spilling through the Seance archway
+  const archBleed = new THREE.PointLight(0x9e1818, 2.2, 9.5);
+  archBleed.position.set(0, 1.8, -4.6);
+  group.add(archBleed);
+  candleLights.push(archBleed);
+
   // Framed vintage portraits along Central Corridor
   const canvasMat = new THREE.MeshStandardMaterial({ color: 0x241c1d, roughness: 0.88 });
   for (const [px, pz, ry] of [
