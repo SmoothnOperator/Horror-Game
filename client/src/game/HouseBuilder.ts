@@ -26,6 +26,7 @@ export interface BuiltHouse {
   loreMeshes: Map<string, THREE.Mesh>;
   candleFlames: THREE.Mesh[];
   candleLights: THREE.PointLight[];
+  cursedDollHead: THREE.Group;
   chandelier: THREE.Group;
   wallMat: THREE.MeshStandardMaterial;
   floorMat: THREE.MeshStandardMaterial;
@@ -237,6 +238,183 @@ function createSeanceChalkTexture(): THREE.CanvasTexture {
   }
 
   return new THREE.CanvasTexture(c);
+}
+
+function createBloodyDollDressTexture(): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(256, 256);
+  ctx.fillStyle = '#ddd3c4';
+  ctx.fillRect(0, 0, 256, 256);
+  // Vintage lace hem stripe
+  ctx.fillStyle = '#7d1414';
+  ctx.fillRect(0, 145, 256, 18);
+  // Heavy crimson blood splatters & drips
+  for (let i = 0; i < 42; i++) {
+    const x = Math.random() * 256;
+    const y = Math.random() * 256;
+    const r = 4 + Math.random() * 20;
+    ctx.fillStyle = `rgba(${110 + Math.floor(Math.random() * 65)}, 8, 8, ${0.55 + Math.random() * 0.4})`;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    // Vertical drip streak
+    ctx.fillRect(x - 2, y, 4, 14 + Math.random() * 44);
+  }
+  return new THREE.CanvasTexture(c);
+}
+
+function createBloodyDollFaceTexture(): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(256, 256);
+  ctx.fillStyle = '#e8dfd5';
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Blood smears across porcelain cheeks & forehead
+  for (let i = 0; i < 20; i++) {
+    ctx.fillStyle = `rgba(135, 10, 12, ${0.42 + Math.random() * 0.45})`;
+    ctx.beginPath();
+    ctx.arc(Math.random() * 256, Math.random() * 256, 6 + Math.random() * 14, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Hollow dark eyes + eerie pinpoint glint
+  ctx.fillStyle = '#090606';
+  ctx.beginPath();
+  ctx.ellipse(92, 108, 19, 23, 0, 0, Math.PI * 2);
+  ctx.ellipse(164, 108, 19, 23, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ff3333';
+  ctx.beginPath();
+  ctx.arc(92, 108, 4.5, 0, Math.PI * 2);
+  ctx.arc(164, 108, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Blood tears dripping from eyes
+  ctx.fillStyle = '#940a0a';
+  ctx.fillRect(88, 126, 8, 52);
+  ctx.fillRect(160, 126, 8, 46);
+
+  // Creepy wide crimson smiley face
+  ctx.strokeStyle = '#7a0606';
+  ctx.lineWidth = 10;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(128, 148, 54, 0.12 * Math.PI, 0.88 * Math.PI);
+  ctx.stroke();
+
+  // Stitched grin / bloody teeth ticks
+  ctx.strokeStyle = '#240303';
+  ctx.lineWidth = 3;
+  for (let i = -3; i <= 3; i++) {
+    const x = 128 + i * 14;
+    ctx.beginPath();
+    ctx.moveTo(x, 184 - Math.abs(i) * 4);
+    ctx.lineTo(x, 204 - Math.abs(i) * 4);
+    ctx.stroke();
+  }
+
+  // Cracks on porcelain face
+  ctx.strokeStyle = 'rgba(20,12,12,0.55)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(68, 40);
+  ctx.lineTo(90, 82);
+  ctx.lineTo(80, 100);
+  ctx.stroke();
+
+  return new THREE.CanvasTexture(c);
+}
+
+function buildCursedDoll(parent: THREE.Group, trimMat: THREE.MeshStandardMaterial): THREE.Group {
+  const seat = new THREE.Group();
+  seat.position.set(2.35, 0, 5.4); // Right in view along the Grand Hall entrance!
+  seat.rotation.y = -0.35;
+
+  // Small dark wooden parlor chair
+  const chairSeat = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.08, 0.58), trimMat);
+  chairSeat.position.y = 0.48;
+  chairSeat.castShadow = true;
+  seat.add(chairSeat);
+  const chairBack = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.82, 0.07), trimMat);
+  chairBack.position.set(0, 0.9, -0.25);
+  seat.add(chairBack);
+  for (const [lx, lz] of [[-0.25, -0.23], [0.25, -0.23], [-0.25, 0.23], [0.25, 0.23]]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.025, 0.48, 8), trimMat);
+    leg.position.set(lx, 0.24, lz);
+    seat.add(leg);
+  }
+
+  const dressMat = new THREE.MeshStandardMaterial({
+    map: createBloodyDollDressTexture(),
+    roughness: 0.78,
+  });
+  const bloodMat = new THREE.MeshStandardMaterial({
+    color: 0x7c0808,
+    roughness: 0.35,
+    metalness: 0.15,
+  });
+
+  // Blood-soaked Victorian bell dress
+  const skirt = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.62, 16), dressMat);
+  skirt.position.set(0, 0.8, 0.04);
+  skirt.castShadow = true;
+  seat.add(skirt);
+
+  // Arms & blood-stained porcelain hands
+  for (const side of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.36, 8), dressMat);
+    arm.position.set(side * 0.22, 0.92, 0.12);
+    arm.rotation.z = side * 0.38;
+    arm.rotation.x = 0.6;
+    seat.add(arm);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), bloodMat);
+    hand.position.set(side * 0.27, 0.8, 0.26);
+    seat.add(hand);
+  }
+
+  // Head group (tracks the player's camera!)
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 1.24, 0.03);
+
+  const faceMat = new THREE.MeshStandardMaterial({
+    map: createBloodyDollFaceTexture(),
+    roughness: 0.42,
+    metalness: 0.06,
+  });
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 18, 18), faceMat);
+  head.rotation.y = -Math.PI / 2; // Orient painted smiley face toward +Z
+  head.castShadow = true;
+  headGroup.add(head);
+
+  // Braided pigtails + crimson bow ribbons
+  const hairMat = new THREE.MeshStandardMaterial({ color: 0x6e421e, roughness: 0.9 });
+  for (const side of [-1, 1]) {
+    const braid = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.04, 0.42, 8), hairMat);
+    braid.position.set(side * 0.21, -0.05, -0.02);
+    braid.rotation.z = side * 0.16;
+    headGroup.add(braid);
+
+    const bow = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.05), bloodMat);
+    bow.position.set(side * 0.22, 0.12, 0.02);
+    headGroup.add(bow);
+  }
+
+  seat.add(headGroup);
+
+  // Eerie red puddle beneath chair
+  const puddle = new THREE.Mesh(
+    new THREE.CircleGeometry(0.62, 18),
+    new THREE.MeshBasicMaterial({ color: 0x5c0505, transparent: true, opacity: 0.78 }),
+  );
+  puddle.rotation.x = -Math.PI / 2;
+  puddle.position.y = 0.02;
+  seat.add(puddle);
+
+  // Dedicated eerie dim light highlighting the bloody smiley face
+  const dollLight = new THREE.PointLight(0xffb4a2, 1.8, 4.8);
+  dollLight.position.set(0.15, 1.55, 0.85);
+  seat.add(dollLight);
+
+  parent.add(seat);
+  return headGroup;
 }
 
 export function buildVictorianHouse(): BuiltHouse {
@@ -546,6 +724,8 @@ export function buildVictorianHouse(): BuiltHouse {
   breakerLed.position.set(BREAKER_BOX_POS.x - 0.3, 1.45, BREAKER_BOX_POS.z);
   group.add(breakerLed);
 
+  const cursedDollHead = buildCursedDoll(group, trimMat);
+
   return {
     group,
     doorMeshes,
@@ -555,6 +735,7 @@ export function buildVictorianHouse(): BuiltHouse {
     loreMeshes,
     candleFlames,
     candleLights,
+    cursedDollHead,
     chandelier,
     wallMat,
     floorMat,

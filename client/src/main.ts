@@ -488,6 +488,11 @@ function animate(now: number): void {
         now * 0.001,
         snapshot.entity.aiState === 'hunt',
       );
+      // Creepy cursed doll slowly turns her bloody smiley head toward you
+      const dollWorldX = 2.35;
+      const dollWorldZ = 5.4;
+      const lookYaw = Math.atan2(camTarget.x - dollWorldX, camTarget.z - dollWorldZ) + 0.35;
+      sceneManager.house.cursedDollHead.rotation.y += (lookYaw - sceneManager.house.cursedDollHead.rotation.y) * Math.min(1, dt * 4);
       remoteEntities.sync(snapshot, session.user.id, camTarget.realm, dt);
 
       vignette.className = entityDist < 8 ? 'danger' : camTarget.realm === 'veil' ? 'veil' : '';
