@@ -105,6 +105,9 @@ export class GameRoom {
     this.pings = [];
     this.saltBarriers = [];
     this.relicsDeposited = 0;
+    if (this.difficulty === 'insanity') {
+      this.mutators = { pitchBlack: true, noRecallBell: true, oneLife: true };
+    }
     this.powerOn = !this.mutators.pitchBlack;
     this.countdownSec = null;
     this.elapsedSec = 0;
@@ -715,11 +718,23 @@ export class GameRoom {
         }
       }
 
-      // Sanity & tether drain
-      const drainRate = p.realm === 'veil' ? 2.1 : p.lanternOn ? 0.25 : 0.75;
+      // Sanity & tether drain (scaled by difficulty mode)
+      const diffMult =
+        this.difficulty === 'story'
+          ? 0.55
+          : this.difficulty === 'endless'
+            ? 1.75
+            : this.difficulty === 'insanity'
+              ? 1.5
+              : this.difficulty === 'nightmare'
+                ? 1.35
+                : this.difficulty === 'hard'
+                  ? 1.15
+                  : 1.0;
+      const drainRate = (p.realm === 'veil' ? 2.1 : p.lanternOn ? 0.25 : 0.75) * diffMult;
       p.sanity = Math.max(0, p.sanity - drainRate * dt);
       if (p.realm === 'veil') {
-        p.tetherIntegrity = Math.max(0, p.tetherIntegrity - (1.2 + (p.sanity < 25 ? 1.5 : 0)) * dt);
+        p.tetherIntegrity = Math.max(0, p.tetherIntegrity - (1.2 + (p.sanity < 25 ? 1.5 : 0)) * diffMult * dt);
         if (p.tetherIntegrity <= 0) {
           this.downPlayer(p, 'Their tether snapped in The Veil!');
         }

@@ -4,7 +4,7 @@ export type RoomStatus = 'lobby' | 'playing' | 'ended';
 
 export type MatchOutcome = 'escaped' | 'failed' | 'aborted';
 
-export type Difficulty = 'normal' | 'nightmare';
+export type Difficulty = 'story' | 'normal' | 'hard' | 'nightmare' | 'insanity' | 'endless';
 
 export type PlayerRole = 'investigator' | 'watcher';
 

@@ -189,8 +189,12 @@ export class LobbyView {
 
           <div style="border-top:1px solid var(--hairline); padding-top:14px;">
             <select id="diff-select" style="width:100%; margin-bottom:8px;">
-              <option value="normal">Difficulty: Normal</option>
-              <option value="nightmare">Difficulty: Nightmare</option>
+              <option value="story">Mode: Story (Forgiving)</option>
+              <option value="normal" selected>Mode: Normal (Balanced)</option>
+              <option value="hard">Mode: Hard (Faster Hunts)</option>
+              <option value="nightmare">Mode: Nightmare (Relentless)</option>
+              <option value="insanity">Mode: Insanity (Dark + No Bell)</option>
+              <option value="endless">Mode: Endless Haunt (2× Drain)</option>
             </select>
             <button id="create-btn" class="primary" style="width:100%; padding:11px;">Create Room</button>
           </div>

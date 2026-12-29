@@ -27,8 +27,17 @@ export class EntityAI {
   private readonly huntSpeed: number;
 
   constructor(difficulty: Difficulty) {
-    this.patrolSpeed = difficulty === 'nightmare' ? 2.8 : 2.1;
-    this.huntSpeed = difficulty === 'nightmare' ? 5.2 : 4.25;
+    const speedTable: Record<Difficulty, { patrol: number; hunt: number }> = {
+      story: { patrol: 1.5, hunt: 3.1 },
+      normal: { patrol: 2.1, hunt: 4.25 },
+      hard: { patrol: 2.5, hunt: 4.8 },
+      nightmare: { patrol: 2.9, hunt: 5.3 },
+      insanity: { patrol: 3.2, hunt: 5.7 },
+      endless: { patrol: 3.0, hunt: 5.5 },
+    };
+    const cfg = speedTable[difficulty] ?? speedTable.normal;
+    this.patrolSpeed = cfg.patrol;
+    this.huntSpeed = cfg.hunt;
     const start = PATROL_WAYPOINTS[0];
     this.state = {
       x: start.x,

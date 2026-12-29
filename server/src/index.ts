@@ -69,7 +69,7 @@ const io = new Server<ClientToServerEvents, ServerToClientEvents, Record<string,
 const roomManager = new RoomManager(io);
 
 const roomCreateSchema = z.object({
-  difficulty: z.enum(['normal', 'nightmare']).optional(),
+  difficulty: z.enum(['story', 'normal', 'hard', 'nightmare', 'insanity', 'endless']).optional(),
 });
 
 const roomJoinSchema = z.object({
@@ -149,7 +149,7 @@ io.on('connection', (socket) => {
   socket.on('room:create', (payload, ack) => {
     try {
       const parsed = roomCreateSchema.safeParse(payload ?? {});
-      const difficulty = parsed.success && parsed.data.difficulty === 'nightmare' ? 'nightmare' : 'normal';
+      const difficulty = parsed.success && parsed.data.difficulty ? parsed.data.difficulty : 'normal';
       const room = roomManager.createRoom(userId, username, difficulty);
       socket.data.roomCode = room.roomCode;
       socket.join(room.roomCode);
