@@ -41,8 +41,10 @@ import { ToastManager } from './ui/ToastManager.js';
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const uiRoot = document.getElementById('ui-root') as HTMLElement;
 const vignette = document.getElementById('vignette') as HTMLElement;
+const bloodSplatter = document.getElementById('blood-splatter') as HTMLElement;
 const ghostBackdrop = document.getElementById('ghost-backdrop') as HTMLElement;
 const toasts = new ToastManager(document.getElementById('toast-layer') as HTMLElement);
+let lastDollScareAt = 0;
 
 const sceneManager = new SceneManager(canvas);
 const remoteEntities = new RemoteEntities(sceneManager.scene);
@@ -497,19 +499,66 @@ function animate(now: number): void {
         x: camTarget.x,
         z: camTarget.z,
       });
+      // Close encounter blood splatter + FOV snap when stepping near the doll
+      const dollDist = Math.hypot(
+        camTarget.x - sceneManager.house.cursedDollRoot.position.x,
+        camTarget.z - sceneManager.house.cursedDollRoot.position.z,
+      );
+      if (dollDist < 2.4 && now - lastDollScareAt > 6500) {
+        lastDollScareAt = now;
+        bloodSplatter.classList.add('active');
+        audio.playStinger();
+        sceneManager.camera.fov = 56;
+        sceneManager.camera.updateProjectionMatrix();
+        window.setTimeout(() => {
+          bloodSplatter.classList.remove('active');
+          sceneManager.camera.fov = 72;
+          sceneManager.camera.updateProjectionMatrix();
+        }, 1450);
+      }
       remoteEntities.sync(snapshot, session.user.id, camTarget.realm, dt);
 
       vignette.className = entityDist < 8 ? 'danger' : camTarget.realm === 'veil' ? 'veil' : '';
       hudView.renderPlaying(uiRoot, snapshot, session.user.id, alertText, rttMs, chatMessages, emfLevel);
     }
   } else {
-    // Cinematic landing/lobby framing showing the walking & animating 3D doll on the right side
-    const t = now * 0.00028;
-    const sway = Math.sin(t) * 0.3;
-    sceneManager.camera.position.set(1.05 + sway, 1.18, 8.65 + Math.cos(t * 0.7) * 0.2);
-    sceneManager.camera.lookAt(1.85, 0.72, 5.4);
-    sceneManager.updateAtmosphere(now * 0.001, true, 99);
-    updateCursedDollAnimation(sceneManager.house, now * 0.001, dt);
+    // Cinematic doll tracking sequence: follow behind her -> dramatic face zoom + blood screen split
+    const elapsed = now * 0.001;
+    updateCursedDollAnimation(sceneManager.house, elapsed, dt);
+
+    const doll = sceneManager.house.cursedDollRoot;
+    const cycle = elapsed % 9.0; // 9s repeating sequence: 5.5s behind-her follow, 3.5s face zoom + blood
+    const isZoomPhase = cycle >= 5.5;
+
+    const dx = doll.position.x;
+    const dz = doll.position.z;
+    const ry = doll.rotation.y;
+
+    if (isZoomPhase) {
+      // Smooth whip-zoom right into her face with blood splatter split
+      const zoomX = dx + Math.sin(ry) * 1.15;
+      const zoomZ = dz + Math.cos(ry) * 1.15;
+      sceneManager.camera.position.x += (zoomX - sceneManager.camera.position.x) * Math.min(1, dt * 4.5);
+      sceneManager.camera.position.y += (1.02 - sceneManager.camera.position.y) * Math.min(1, dt * 4.5);
+      sceneManager.camera.position.z += (zoomZ - sceneManager.camera.position.z) * Math.min(1, dt * 4.5);
+      sceneManager.camera.lookAt(dx, 0.96, dz);
+      sceneManager.camera.fov += (48 - sceneManager.camera.fov) * Math.min(1, dt * 5);
+      sceneManager.camera.updateProjectionMatrix();
+      bloodSplatter.classList.add('active');
+    } else {
+      // Follow smoothly behind her back & shoulder as she walks through the hall
+      const followX = dx - Math.sin(ry) * 2.65 + Math.sin(elapsed * 1.2) * 0.25;
+      const followZ = dz - Math.cos(ry) * 2.65;
+      sceneManager.camera.position.x += (followX - sceneManager.camera.position.x) * Math.min(1, dt * 3.0);
+      sceneManager.camera.position.y += (1.32 - sceneManager.camera.position.y) * Math.min(1, dt * 3.0);
+      sceneManager.camera.position.z += (followZ - sceneManager.camera.position.z) * Math.min(1, dt * 3.0);
+      sceneManager.camera.lookAt(dx, 0.85, dz);
+      sceneManager.camera.fov += (72 - sceneManager.camera.fov) * Math.min(1, dt * 3.0);
+      sceneManager.camera.updateProjectionMatrix();
+      bloodSplatter.classList.remove('active');
+    }
+
+    sceneManager.updateAtmosphere(elapsed, true, 99);
   }
 
   sceneManager.render();
