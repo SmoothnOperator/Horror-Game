@@ -45,6 +45,9 @@ const bloodSplatter = document.getElementById('blood-splatter') as HTMLElement;
 const ghostBackdrop = document.getElementById('ghost-backdrop') as HTMLElement;
 const toasts = new ToastManager(document.getElementById('toast-layer') as HTMLElement);
 let lastDollScareAt = 0;
+let camLookX = 1.65;
+let camLookY = 0.9;
+let camLookZ = 5.65;
 
 const sceneManager = new SceneManager(canvas);
 const remoteEntities = new RemoteEntities(sceneManager.scene);
@@ -536,26 +539,40 @@ function animate(now: number): void {
 
     if (isZoomPhase) {
       // Smooth whip-zoom right into her face with blood splatter split
-      const zoomX = dx + Math.sin(ry) * 1.15;
-      const zoomZ = dz + Math.cos(ry) * 1.15;
-      sceneManager.camera.position.x += (zoomX - sceneManager.camera.position.x) * Math.min(1, dt * 4.5);
-      sceneManager.camera.position.y += (1.02 - sceneManager.camera.position.y) * Math.min(1, dt * 4.5);
-      sceneManager.camera.position.z += (zoomZ - sceneManager.camera.position.z) * Math.min(1, dt * 4.5);
-      sceneManager.camera.lookAt(dx, 0.96, dz);
-      sceneManager.camera.fov += (48 - sceneManager.camera.fov) * Math.min(1, dt * 5);
-      sceneManager.camera.updateProjectionMatrix();
-      bloodSplatter.classList.add('active');
+      const zoomX = dx + Math.sin(ry) * 1.35;
+      const zoomZ = dz + Math.cos(ry) * 1.35;
+      sceneManager.camera.position.x += (zoomX - sceneManager.camera.position.x) * Math.min(1, dt * 3.2);
+      sceneManager.camera.position.y += (1.02 - sceneManager.camera.position.y) * Math.min(1, dt * 3.2);
+      sceneManager.camera.position.z += (zoomZ - sceneManager.camera.position.z) * Math.min(1, dt * 3.2);
+      camLookX += (dx - camLookX) * Math.min(1, dt * 5);
+      camLookY += (0.95 - camLookY) * Math.min(1, dt * 5);
+      camLookZ += (dz - camLookZ) * Math.min(1, dt * 5);
+      sceneManager.camera.lookAt(camLookX, camLookY, camLookZ);
+
+      const nextFov = sceneManager.camera.fov + (50 - sceneManager.camera.fov) * Math.min(1, dt * 3.5);
+      if (Math.abs(nextFov - sceneManager.camera.fov) > 0.08) {
+        sceneManager.camera.fov = nextFov;
+        sceneManager.camera.updateProjectionMatrix();
+      }
+      if (!bloodSplatter.classList.contains('active')) bloodSplatter.classList.add('active');
     } else {
-      // Follow smoothly behind her back & shoulder as she walks through the hall
-      const followX = dx - Math.sin(ry) * 2.65 + Math.sin(elapsed * 1.2) * 0.25;
-      const followZ = dz - Math.cos(ry) * 2.65;
-      sceneManager.camera.position.x += (followX - sceneManager.camera.position.x) * Math.min(1, dt * 3.0);
-      sceneManager.camera.position.y += (1.32 - sceneManager.camera.position.y) * Math.min(1, dt * 3.0);
-      sceneManager.camera.position.z += (followZ - sceneManager.camera.position.z) * Math.min(1, dt * 3.0);
-      sceneManager.camera.lookAt(dx, 0.85, dz);
-      sceneManager.camera.fov += (72 - sceneManager.camera.fov) * Math.min(1, dt * 3.0);
-      sceneManager.camera.updateProjectionMatrix();
-      bloodSplatter.classList.remove('active');
+      // Smooth behind-the-back tracking shot as she walks through the hall
+      const followX = dx - Math.sin(ry) * 2.85;
+      const followZ = dz - Math.cos(ry) * 2.85;
+      sceneManager.camera.position.x += (followX - sceneManager.camera.position.x) * Math.min(1, dt * 2.2);
+      sceneManager.camera.position.y += (1.35 - sceneManager.camera.position.y) * Math.min(1, dt * 2.2);
+      sceneManager.camera.position.z += (followZ - sceneManager.camera.position.z) * Math.min(1, dt * 2.2);
+      camLookX += (dx - camLookX) * Math.min(1, dt * 3.8);
+      camLookY += (0.88 - camLookY) * Math.min(1, dt * 3.8);
+      camLookZ += (dz - camLookZ) * Math.min(1, dt * 3.8);
+      sceneManager.camera.lookAt(camLookX, camLookY, camLookZ);
+
+      const nextFov = sceneManager.camera.fov + (72 - sceneManager.camera.fov) * Math.min(1, dt * 2.5);
+      if (Math.abs(nextFov - sceneManager.camera.fov) > 0.08) {
+        sceneManager.camera.fov = nextFov;
+        sceneManager.camera.updateProjectionMatrix();
+      }
+      if (bloodSplatter.classList.contains('active')) bloodSplatter.classList.remove('active');
     }
 
     sceneManager.updateAtmosphere(elapsed, true, 99);

@@ -47,8 +47,11 @@ export class PlayerController {
       if (!this.active) return;
       const sensitivity = this.sensitivity;
       if (document.pointerLockElement === canvas) {
-        this.yaw -= e.movementX * sensitivity;
-        this.pitch = Math.max(-1.25, Math.min(1.25, this.pitch - e.movementY * sensitivity));
+        // Guard against Chromium pointer-lock spike glitch (±800px single-frame jumps)
+        const mx = Math.max(-80, Math.min(80, e.movementX));
+        const my = Math.max(-80, Math.min(80, e.movementY));
+        this.yaw -= mx * sensitivity;
+        this.pitch = Math.max(-1.25, Math.min(1.25, this.pitch - my * sensitivity));
       } else if (this.dragging) {
         const dx = e.clientX - this.lastX;
         const dy = e.clientY - this.lastY;

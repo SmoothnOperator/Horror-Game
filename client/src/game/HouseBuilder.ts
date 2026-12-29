@@ -867,9 +867,16 @@ export function syncHouseVisuals(
   });
 }
 
+function angleDelta(from: number, to: number): number {
+  let d = (to - from) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
 /**
- * Animates the cursed doll walking along a creepy Foyer patrol with limping step bob,
- * eerie head tilt/twitches, and freezing to stare when the player steps close.
+ * Animates the cursed doll walking along a creepy Foyer patrol with smooth angle wrapping,
+ * limping step bob, eerie head tilt/twitches, and freezing to stare when the player steps close.
  */
 export function updateCursedDollAnimation(
   house: BuiltHouse,
@@ -889,31 +896,30 @@ export function updateCursedDollAnimation(
   // Sudden eerie freeze-and-stare when player gets within 4.5m
   if (playerPos && distToPlayer < 4.5) {
     const lookYaw = Math.atan2(playerPos.x - root.position.x, playerPos.z - root.position.z);
-    root.rotation.y += (lookYaw - root.rotation.y) * Math.min(1, dt * 6);
+    root.rotation.y += angleDelta(root.rotation.y, lookYaw) * Math.min(1, dt * 5);
     head.position.y = 0.02 + Math.sin(elapsed * 2.4) * 0.015;
-    // Occasional sharp horror head twitch
-    const twitch = Math.sin(elapsed * 19) * Math.cos(elapsed * 7.3) > 0.92 ? 0.24 : 0.08;
-    head.rotation.z += (twitch - head.rotation.z) * Math.min(1, dt * 10);
+    const twitch = Math.sin(elapsed * 19) * Math.cos(elapsed * 7.3) > 0.92 ? 0.16 : 0.04;
+    head.rotation.z += (twitch - head.rotation.z) * Math.min(1, dt * 6);
     return;
   }
 
   // Slow haunted walking patrol across the Foyer carpet
-  const walkSpeed = 0.42;
-  const targetX = 1.65 + Math.sin(elapsed * walkSpeed) * 1.45;
-  const targetZ = 5.65 + Math.sin(elapsed * walkSpeed * 2) * 0.85;
+  const walkSpeed = 0.34;
+  const targetX = 1.65 + Math.sin(elapsed * walkSpeed) * 1.4;
+  const targetZ = 5.65 + Math.sin(elapsed * walkSpeed * 2) * 0.8;
   const dx = targetX - root.position.x;
   const dz = targetZ - root.position.z;
 
-  root.position.x += dx * Math.min(1, dt * 2.2);
-  root.position.z += dz * Math.min(1, dt * 2.2);
+  root.position.x += dx * Math.min(1, dt * 2.0);
+  root.position.z += dz * Math.min(1, dt * 2.0);
 
-  if (Math.hypot(dx, dz) > 0.02) {
+  if (Math.hypot(dx, dz) > 0.05) {
     const moveYaw = Math.atan2(dx, dz);
-    root.rotation.y += (moveYaw - root.rotation.y) * Math.min(1, dt * 4);
+    root.rotation.y += angleDelta(root.rotation.y, moveYaw) * Math.min(1, dt * 3.2);
   }
 
-  // Uneven limping walk bob & creepy side-to-side sway
-  head.position.y = 0.02 + Math.abs(Math.sin(elapsed * 4.4)) * 0.06;
-  head.rotation.z = Math.sin(elapsed * 2.2) * 0.075 + (Math.sin(elapsed * 17) > 0.95 ? 0.16 : 0);
-  head.rotation.x = Math.sin(elapsed * 4.4) * 0.04;
+  // Smooth limping walk bob & subtle side-to-side sway
+  head.position.y = 0.02 + Math.abs(Math.sin(elapsed * 4.0)) * 0.045;
+  head.rotation.z += (Math.sin(elapsed * 2.0) * 0.055 - head.rotation.z) * Math.min(1, dt * 6);
+  head.rotation.x += (Math.sin(elapsed * 4.0) * 0.03 - head.rotation.x) * Math.min(1, dt * 6);
 }
