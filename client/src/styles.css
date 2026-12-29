@@ -282,7 +282,7 @@ html, body {
   margin-bottom: 10px;
 }
 
-input, select {
+input:not([type="checkbox"]), select {
   flex: 1;
   min-width: 0;
   width: 100%;
@@ -294,6 +294,21 @@ input, select {
   font-size: 0.9rem;
   font-family: var(--font-ui);
   outline: none;
+}
+
+input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  accent-color: var(--accent);
+  vertical-align: middle;
+  margin-right: 5px;
+  cursor: pointer;
+}
+
+label:has(input[type="checkbox"]) {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
 }
 
 input:focus, select:focus {

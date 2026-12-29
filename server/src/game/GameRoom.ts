@@ -169,7 +169,7 @@ export class GameRoom {
       x: spawn.x,
       y: 0,
       z: spawn.z,
-      yaw: Math.PI, // face north into the house
+      yaw: 0, // face -Z (north, straight into the house)
       pitch: 0,
       realm: 'house',
       lanternOn: true,
@@ -283,7 +283,7 @@ export class GameRoom {
       p.x = spawn.x;
       p.z = spawn.z;
       p.y = 0;
-      p.yaw = Math.PI;
+      p.yaw = 0;
       p.pitch = 0;
       p.realm = 'house';
       p.lanternOn = true;
@@ -584,8 +584,8 @@ export class GameRoom {
 
     if (ability === 'shadow_step') {
       const blinkDist = 4.2;
-      const nx = p.x + Math.sin(p.yaw) * blinkDist;
-      const nz = p.z + Math.cos(p.yaw) * blinkDist;
+      const nx = p.x - Math.sin(p.yaw) * blinkDist;
+      const nz = p.z - Math.cos(p.yaw) * blinkDist;
       const resolved = resolveCollision(nx, nz, GAME_CONSTANTS.PLAYER_RADIUS, this.getClosedDoorIds());
       p.x = resolved.x;
       p.z = resolved.z;
@@ -727,8 +727,9 @@ export class GameRoom {
 
         const sin = Math.sin(p.yaw);
         const cos = Math.cos(p.yaw);
-        const vx = (sin * f + cos * r) * speed;
-        const vz = (cos * f - sin * r) * speed;
+        // Match Three.js camera forward (-sin, -cos) and right (cos, -sin)
+        const vx = (-sin * f + cos * r) * speed;
+        const vz = (-cos * f - sin * r) * speed;
 
         const next = resolveCollision(
           p.x + vx * dt,

@@ -37,16 +37,7 @@ const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const uiRoot = document.getElementById('ui-root') as HTMLElement;
 const vignette = document.getElementById('vignette') as HTMLElement;
 const ghostBackdrop = document.getElementById('ghost-backdrop') as HTMLElement;
-const ghostEyes = document.getElementById('ghost-eyes');
 const toasts = new ToastManager(document.getElementById('toast-layer') as HTMLElement);
-
-// Subtle creepy eye-tracking on the ghost person in the landing/lobby interface
-window.addEventListener('mousemove', (e) => {
-  if (!ghostEyes || !ghostBackdrop.classList.contains('visible')) return;
-  const nx = (e.clientX / window.innerWidth - 0.65) * 4.2;
-  const ny = (e.clientY / window.innerHeight - 0.35) * 3.0;
-  ghostEyes.setAttribute('transform', `translate(${nx.toFixed(1)}, ${ny.toFixed(1)})`);
-});
 
 const sceneManager = new SceneManager(canvas);
 const remoteEntities = new RemoteEntities(sceneManager.scene);

@@ -11,7 +11,7 @@ export interface ActionCallbacks {
 }
 
 export class PlayerController {
-  public yaw = Math.PI;
+  public yaw = 0; // face -Z (north, straight down the Grand Hall toward the Seance Chamber)
   public pitch = 0;
   public lanternOn = true;
   private keys = new Set<string>();
