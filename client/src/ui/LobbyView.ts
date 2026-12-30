@@ -53,7 +53,7 @@ export class LobbyView {
     root.innerHTML = `
       <div class="auth-screen">
         <div class="auth-panel">
-          <div class="hero-title">The Tether</div>
+          <div class="hero-title" data-text="THE TETHER">The Tether</div>
           <div class="hero-sub">Astral Projection Horror</div>
 
           <div class="row" style="margin-bottom:14px;">
