@@ -6,7 +6,6 @@ import {
   GAME_CONSTANTS,
   HIDING_SPOTS,
   HOUSE_DOORS,
-  JULIAN_VOICE_LINES,
   PLAYER_SPAWNS,
   RECALL_BELL_POS,
   RELIC_SPAWNS,
@@ -15,6 +14,7 @@ import {
   clampRayToWalls,
   distanceSegmentToPoint,
   getCharacterDef,
+  getCharacterVoiceLines,
   resolveCollision,
   type BodyState,
   type CharacterId,
@@ -601,7 +601,7 @@ export class GameRoom {
         p.relicsCollected += 1;
         this.entityAI.notifyNoise({ x: p.x, z: p.z, radius: 18, intensity: 1 });
         this.emitAlert('relic_picked', `${p.username} seized the ${relic.label}!`, p.x, 0, p.z);
-        this.emitCallout(p, JULIAN_VOICE_LINES.pickupRelic);
+        this.emitCallout(p, getCharacterVoiceLines(p.characterId).pickupRelic);
         this.broadcastSnapshot();
         return;
       }
@@ -636,7 +636,7 @@ export class GameRoom {
           0,
           SEANCE_CIRCLE.z,
         );
-        this.emitCallout(p, JULIAN_VOICE_LINES.anchorRelic);
+        this.emitCallout(p, getCharacterVoiceLines(p.characterId).anchorRelic);
 
         if (this.relicsDeposited >= GAME_CONSTANTS.RELICS_REQUIRED) {
           this.endMatch('escaped');
@@ -725,7 +725,7 @@ export class GameRoom {
         reason: `${p.username} crossed into The Veil.`,
       });
       this.emitAlert('whisper', `${p.username} left their body in the Seance Chamber.`, p.x, 0, p.z);
-      this.emitCallout(p, JULIAN_VOICE_LINES.enterVeil);
+      this.emitCallout(p, getCharacterVoiceLines(p.characterId).enterVeil);
       this.broadcastSnapshot();
       return { ok: true };
     }
@@ -753,7 +753,7 @@ export class GameRoom {
 
     this.entityAI.notifyNoise({ x: RECALL_BELL_POS.x, z: RECALL_BELL_POS.z, radius: 22, intensity: 1 });
     this.emitAlert('bell', `${ringer.username} rang the Recall Bell!`, RECALL_BELL_POS.x, 0, RECALL_BELL_POS.z);
-    this.emitCallout(ringer, JULIAN_VOICE_LINES.ringBell);
+    this.emitCallout(ringer, getCharacterVoiceLines(ringer.characterId).ringBell);
 
     let rescuedCount = 0;
     for (const target of this.players.values()) {
@@ -786,7 +786,7 @@ export class GameRoom {
       broken: false,
     });
     this.emitAlert('whisper', `${p.username} poured a salt barrier.`, p.x, 0, p.z);
-    this.emitCallout(p, JULIAN_VOICE_LINES.pourSalt);
+    this.emitCallout(p, getCharacterVoiceLines(p.characterId).pourSalt);
     this.broadcastSnapshot();
     return { ok: true };
   }
@@ -804,13 +804,13 @@ export class GameRoom {
       return { ok: false, error: 'Cylinder is already full.' };
     }
     if (p.ammoReserve <= 0) {
-      this.emitCallout(p, JULIAN_VOICE_LINES.dryFire);
+      this.emitCallout(p, getCharacterVoiceLines(p.characterId).dryFire);
       return { ok: false, error: 'No reserve silver-salt rounds remaining.' };
     }
     p.reloadingUntilSec =
       Math.round((this.elapsedSec + REVOLVER_CONFIG.RELOAD_DURATION_SEC) * 100) / 100;
     p.aiming = false;
-    this.emitCallout(p, JULIAN_VOICE_LINES.reloading);
+    this.emitCallout(p, getCharacterVoiceLines(p.characterId).reloading);
     this.broadcastSnapshot();
     return { ok: true };
   }
@@ -842,7 +842,7 @@ export class GameRoom {
         this.handleReload(userId);
         return { ok: false, error: 'Cylinder empty — reloading!' };
       }
-      this.emitCallout(p, JULIAN_VOICE_LINES.dryFire);
+      this.emitCallout(p, getCharacterVoiceLines(p.characterId).dryFire);
       return { ok: false, error: 'Out of silver-salt rounds!' };
     }
 
@@ -916,7 +916,7 @@ export class GameRoom {
           0,
           hitZ,
         );
-        this.emitCallout(p, JULIAN_VOICE_LINES.staggerWatcher);
+        this.emitCallout(p, getCharacterVoiceLines(p.characterId).staggerWatcher);
       }
     }
 
@@ -1020,7 +1020,9 @@ export class GameRoom {
     if (p.role === 'investigator' && p.alive) {
       this.emitCallout(
         p,
-        type === 'danger' ? JULIAN_VOICE_LINES.pingDanger : JULIAN_VOICE_LINES.pingDefault,
+        type === 'danger'
+          ? getCharacterVoiceLines(p.characterId).pingDanger
+          : getCharacterVoiceLines(p.characterId).pingDefault,
       );
     }
   }
@@ -1048,7 +1050,7 @@ export class GameRoom {
       if (bonus > 0) {
         p.tetherIntegrity = Math.min(100, p.tetherIntegrity + bonus);
       }
-      this.emitCallout(p, JULIAN_VOICE_LINES.returnBody);
+      this.emitCallout(p, getCharacterVoiceLines(p.characterId).returnBody);
     }
     this.emitAlert('tether_rescued', `${p.username}: ${reason}`, p.x, 0, p.z);
     this.io?.to(this.roomCode).emit('realm:switch', { realm: 'house', reason });

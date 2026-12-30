@@ -1,7 +1,9 @@
 import {
+  CHARACTER_LIST,
   DEFAULT_CHARACTER_ID,
   getCharacterDef,
   type AuthUserSummary,
+  type CharacterId,
   type ChatMessage,
   type Difficulty,
   type LeaderboardEntry,
@@ -56,6 +58,7 @@ export interface LobbyHandlers {
   onJoinRoom: (code: string) => void;
   onToggleReady: (ready: boolean) => void;
   onToggleRole: (role: 'investigator' | 'watcher') => void;
+  onSelectCharacter: (characterId: CharacterId) => void;
   onKickPlayer: (targetUserId: string) => void;
   onSetMutators: (mutators: Partial<MatchMutators>) => void;
   onSendLobbyChat: (text: string) => void;
@@ -261,11 +264,13 @@ export class LobbyView {
     achievements: AchievementItem[],
     serverHealth: ServerHealth | null,
     activeTab: 'lobbies' | 'journal' | 'achievements',
+    selectedCharacterId: CharacterId,
     error: string,
     handlers: LobbyHandlers,
   ): void {
     const unlockedAch = new Set(achievements.map((a) => a.achievementId));
-    const charDef = getCharacterDef(DEFAULT_CHARACTER_ID);
+    const charDef = getCharacterDef(selectedCharacterId ?? DEFAULT_CHARACTER_ID);
+    const pickerHtml = renderCharacterPicker(charDef.id);
     const dossierHtml = renderCharacterDossierCard(charDef);
     const myStats = user.isGuest ? null : profileStats ?? leaderboard.find((e) => e.userId === user.id) ?? null;
     const estLevel = myStats && !user.isGuest ? (profileStats?.level ?? 1 + Math.floor(((myStats.matchesWon ?? 0) * 160 + (myStats.totalRelics ?? 0) * 35) / 250)) : 1;
@@ -380,6 +385,7 @@ export class LobbyView {
             <div class="title" style="font-size:1.55rem;">The Tether</div>
             <div class="subtitle" style="margin-bottom:8px;">Investigator: <strong style="color:#fff;">${escapeHtml(user.username)}</strong></div>
             ${saveStatusBadge}
+            ${pickerHtml}
             ${dossierHtml}
           </div>
 
@@ -537,6 +543,12 @@ export class LobbyView {
       if (match) raw = match[1];
       handlers.onJoinRoom(raw);
     });
+    root.querySelectorAll('[data-select-char]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const cid = (el as HTMLElement).dataset.selectChar as CharacterId | undefined;
+        if (cid) handlers.onSelectCharacter(cid);
+      });
+    });
     root.querySelectorAll('[data-join-code]').forEach((el) => {
       el.addEventListener('click', () => {
         const code = (el as HTMLElement).dataset.joinCode || '';
@@ -623,14 +635,17 @@ export class LobbyView {
 
           ${
             me?.role !== 'watcher'
-              ? `<div class="char-lobby-strip">
-                   <div>
-                     <strong style="color:#efeae0;">${escapeHtml(myChar.name)} (Age ${myChar.age})</strong>
-                     <span style="color:var(--accent-veil); font-family:var(--font-mono); font-size:0.68rem; margin-left:6px;">${escapeHtml(myChar.title.toUpperCase())}</span>
-                     <div style="font-size:0.72rem; color:var(--muted); margin-top:2px;">
-                       Gear: <strong>${escapeHtml(myChar.weaponName)}</strong> [LMB/Space] + Storm Lantern [F] &nbsp;·&nbsp; Perk: <strong style="color:#b8d3f0;">${escapeHtml(myChar.perkName)}</strong> (${escapeHtml(myChar.perkDescription)})
+              ? `<div class="char-lobby-strip" style="--char-accent:${myChar.accentHex};">
+                   <div class="char-lobby-strip-head">
+                     <div>
+                       <strong style="color:#efeae0;">${escapeHtml(myChar.name)} (Age ${myChar.age})</strong>
+                       <span style="color:var(--char-accent); font-family:var(--font-mono); font-size:0.68rem; margin-left:6px;">${escapeHtml(myChar.title.toUpperCase())}</span>
+                       <div style="font-size:0.72rem; color:var(--muted); margin-top:2px;">
+                         Gear: <strong>${escapeHtml(myChar.weaponName)}</strong> [LMB/Space] + Storm Lantern [F] &nbsp;·&nbsp; Perk: <strong style="color:var(--char-accent);">${escapeHtml(myChar.perkName)}</strong> (${escapeHtml(myChar.perkDescription)})
+                       </div>
                      </div>
                    </div>
+                   ${renderCharacterPicker(myChar.id, true)}
                  </div>`
               : ''
           }
@@ -662,6 +677,12 @@ export class LobbyView {
       </div>
     `;
 
+    root.querySelectorAll('[data-select-char]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cid = (btn as HTMLElement).dataset.selectChar as CharacterId | undefined;
+        if (cid) handlers.onSelectCharacter(cid);
+      });
+    });
     root.querySelectorAll('[data-kick]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const uid = (btn as HTMLElement).dataset.kick;
@@ -715,9 +736,37 @@ export class LobbyView {
   }
 }
 
+function renderCharacterPicker(selectedId: CharacterId, compact = false): string {
+  const buttons = CHARACTER_LIST.map((c) => {
+    const active = c.id === selectedId;
+    return `
+      <button
+        type="button"
+        class="char-picker-btn ${active ? 'active' : ''}"
+        data-select-char="${escapeHtml(c.id)}"
+        aria-pressed="${active ? 'true' : 'false'}"
+        style="--char-accent:${c.accentHex};"
+        title="${escapeHtml(c.name)} (${c.age} YRS) — ${escapeHtml(c.title)}"
+      >
+        <img
+          src="${import.meta.env.BASE_URL}${c.portraitUrl}"
+          alt="${escapeHtml(c.name)}"
+          class="char-picker-thumb"
+          loading="lazy"
+        />
+        <span class="char-picker-meta">
+          <span class="char-picker-name">${escapeHtml(c.name)}</span>
+          <span class="char-picker-age">${c.age} YRS</span>
+        </span>
+      </button>`;
+  }).join('');
+
+  return `<div class="char-picker-row ${compact ? 'compact' : ''}" role="group" aria-label="Select Investigator">${buttons}</div>`;
+}
+
 function renderCharacterDossierCard(charDef: ReturnType<typeof getCharacterDef>): string {
   return `
-    <div class="char-dossier-card">
+    <div class="char-dossier-card" style="--char-accent:${charDef.accentHex};">
       <div class="char-dossier-head">
         <div class="char-portrait-badge">
           <img
@@ -728,14 +777,14 @@ function renderCharacterDossierCard(charDef: ReturnType<typeof getCharacterDef>)
           />
         </div>
         <div>
-          <div class="char-dossier-name">${escapeHtml(charDef.name)} <span class="char-age-pill">20 YRS</span></div>
+          <div class="char-dossier-name">${escapeHtml(charDef.name)} <span class="char-age-pill">${charDef.age} YRS</span></div>
           <div class="char-dossier-title">${escapeHtml(charDef.title)}</div>
         </div>
       </div>
       <div class="char-dossier-bio">${escapeHtml(charDef.bio)}</div>
       <div class="char-perk-tag">
         <span>PERK · ${escapeHtml(charDef.perkName.toUpperCase())}</span>
-        <small>-20% Veil Drain · +5 Recall · ${escapeHtml(charDef.weaponName)}</small>
+        <small>${escapeHtml(charDef.perkShortSummary)} · ${escapeHtml(charDef.weaponName)}</small>
       </div>
     </div>
   `;

@@ -1,6 +1,9 @@
 import {
-  JULIAN_VOICE_LINES,
+  DEFAULT_CHARACTER_ID,
   clampRayToWalls,
+  getCharacterDef,
+  getCharacterVoiceLines,
+  type CharacterId,
   type ChatMessage,
   type Difficulty,
   type LeaderboardEntry,
@@ -175,6 +178,19 @@ let settingsSaveTimer: number | null = null;
 let serverHealth: ServerHealth | null = null;
 let matchTimeline: MatchTimelineEvent[] = [];
 let activeTab: 'lobbies' | 'journal' | 'achievements' = 'lobbies';
+let selectedCharacterId: CharacterId = (() => {
+  try {
+    const saved = window.localStorage.getItem('tether_character_id');
+    return getCharacterDef(saved).id;
+  } catch {
+    return DEFAULT_CHARACTER_ID;
+  }
+})();
+
+function getActiveCharacterDef() {
+  const me = session ? snapshot?.players.find((p) => p.userId === session!.user.id) : null;
+  return getCharacterDef(me?.characterId ?? selectedCharacterId);
+}
 let uiError = '';
 let alertText = '';
 let alertTimer: number | null = null;
@@ -389,7 +405,8 @@ const controller = new PlayerController(canvas, {
                   4200,
                 );
                 if (spot.id === 'note_parlor_02') {
-                  showSubtitle('Julian Vance', JULIAN_VOICE_LINES.grandmotherNote, 5200, true);
+                  const charDef = getActiveCharacterDef();
+                  showSubtitle(charDef.name, getCharacterVoiceLines(charDef.id).grandmotherNote, 5200, true);
                 }
                 const mesh = sceneManager.house.loreMeshes.get(spot.id);
                 if (mesh) mesh.visible = false;
@@ -423,7 +440,10 @@ const controller = new PlayerController(canvas, {
     if (me.reloadingUntilSec > snapshot.elapsedSec) return;
     if (me.ammoInClip <= 0 && me.ammoReserve <= 0) {
       audio.playDryFire();
-      showSubtitle('Julian Vance', JULIAN_VOICE_LINES.dryFire, 3200, true);
+      {
+        const charDef = getActiveCharacterDef();
+        showSubtitle(charDef.name, getCharacterVoiceLines(charDef.id).dryFire, 3200, true);
+      }
       return;
     }
     socket?.emit('action:shoot', { yaw: controller.yaw, pitch: controller.pitch });
@@ -440,7 +460,7 @@ const controller = new PlayerController(canvas, {
     scheduleSettingsSave({ cameraMode });
     showAlert(
       cameraMode === 'third'
-        ? '3rd-Person View — Julian Vance [V]'
+        ? `3rd-Person View — ${getActiveCharacterDef().name} [V]`
         : '1st-Person View [V]',
       1800,
     );
@@ -549,6 +569,7 @@ const lobbyHandlers: LobbyHandlers = {
     try {
       uiError = '';
       await createRoomAsync(socket, difficulty);
+      socket.emit('room:set_character', { characterId: selectedCharacterId });
     } catch (err) {
       uiError = err instanceof Error ? err.message : 'Could not create room.';
       renderUI();
@@ -584,6 +605,7 @@ const lobbyHandlers: LobbyHandlers = {
       } else {
         await createRoomAsync(socket, difficulty);
       }
+      socket.emit('room:set_character', { characterId: selectedCharacterId });
     } catch (err) {
       uiError = err instanceof Error ? err.message : 'Quick Play failed.';
       renderUI();
@@ -594,6 +616,7 @@ const lobbyHandlers: LobbyHandlers = {
     try {
       uiError = '';
       await joinRoomAsync(socket, code);
+      socket.emit('room:set_character', { characterId: selectedCharacterId });
     } catch (err) {
       uiError = err instanceof Error ? err.message : 'Could not join room.';
       renderUI();
@@ -604,6 +627,19 @@ const lobbyHandlers: LobbyHandlers = {
   },
   onToggleRole: (role: 'investigator' | 'watcher') => {
     socket?.emit('room:set_role', { role });
+  },
+  onSelectCharacter: (characterId: CharacterId) => {
+    const validId = getCharacterDef(characterId).id;
+    selectedCharacterId = validId;
+    try {
+      window.localStorage.setItem('tether_character_id', validId);
+    } catch {
+      // ignore storage errors in private/restricted browsers
+    }
+    if (socket && snapshot?.status === 'lobby') {
+      socket.emit('room:set_character', { characterId: validId });
+    }
+    renderUI();
   },
   onKickPlayer: (targetUserId: string) => {
     socket?.emit('room:kick', { targetUserId });
@@ -721,7 +757,8 @@ function initSocket(): void {
       controller.setActive(true);
       if (meNow?.role === 'investigator' && next.matchId !== lastAnnouncedMatchId) {
         lastAnnouncedMatchId = next.matchId;
-        showSubtitle('Julian Vance', JULIAN_VOICE_LINES.enterHouse, 4600, true);
+        const charDef = getActiveCharacterDef();
+        showSubtitle(charDef.name, getCharacterVoiceLines(charDef.id).enterHouse, 4600, true);
       }
     } else if (next.status !== 'playing') {
       document.body.classList.remove('in-game');
@@ -793,7 +830,7 @@ function initSocket(): void {
           .map((ch, idx) => (ch === ' ' ? ' ' : idx % 5 === 2 ? '·' : ch))
           .join('')
       : text;
-    showSubtitle(isMe ? 'Julian Vance' : username, displayLine, 3900, isMe);
+    showSubtitle(isMe ? getActiveCharacterDef().name : username, displayLine, 3900, isMe);
   });
 
   socket.on('match:ended', async ({ matchId }) => {
@@ -858,6 +895,7 @@ function renderUI(): void {
       achievements,
       serverHealth,
       activeTab,
+      selectedCharacterId,
       uiError,
       lobbyHandlers,
     );
@@ -952,7 +990,8 @@ function animate(now: number): void {
         now - lastLowSanityVoiceAt > 28000
       ) {
         lastLowSanityVoiceAt = now;
-        showSubtitle('Julian Vance', JULIAN_VOICE_LINES.lowSanity, 4200, true);
+        const charDef = getActiveCharacterDef();
+        showSubtitle(charDef.name, getCharacterVoiceLines(charDef.id).lowSanity, 4200, true);
       }
 
       // Spectator camera when downed (cycles alive teammates with Arrow keys)
