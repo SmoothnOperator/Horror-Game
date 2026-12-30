@@ -25,7 +25,10 @@ export class TouchControls {
         <div class="touch-stick"></div>
       </div>
       <div class="touch-actions">
+        <button type="button" class="touch-btn touch-fire" data-code="Space">FIRE<span>Shoot</span></button>
+        <button type="button" class="touch-btn" data-code="KeyT">T<span>Load</span></button>
         <button type="button" class="touch-btn" data-code="KeyE">E<span>Use</span></button>
+        <button type="button" class="touch-btn" data-code="KeyV">V<span>View</span></button>
         <button type="button" class="touch-btn" data-code="KeyF">F<span>Light</span></button>
         <button type="button" class="touch-btn" data-code="KeyQ">Q<span>Veil</span></button>
         <button type="button" class="touch-btn" data-code="KeyR">R<span>Bell</span></button>

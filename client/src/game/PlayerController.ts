@@ -5,6 +5,9 @@ export interface ActionCallbacks {
   onProjectAstral: () => void;
   onRingBell: () => void;
   onDropSalt: () => void;
+  onShoot: () => void;
+  onReload: () => void;
+  onToggleCamera: () => void;
   onWatcherAbility: (ability: 'shadow_step' | 'snuff' | 'seal_door') => void;
   onPing: () => void;
   onFirstInput: () => void;
@@ -14,6 +17,7 @@ export class PlayerController {
   public yaw = 0; // face -Z (north, straight down the Grand Hall toward the Seance Chamber)
   public pitch = 0;
   public lanternOn = true;
+  public aiming = false;
   private keys = new Set<string>();
   private seq = 0;
   private dragging = false;
@@ -37,15 +41,34 @@ export class PlayerController {
       }
     });
 
-    canvas.addEventListener('mousedown', (e) => {
-      if (!this.active) return;
-      this.dragging = true;
-      this.lastX = e.clientX;
-      this.lastY = e.clientY;
+    canvas.addEventListener('contextmenu', (e) => {
+      if (this.active) e.preventDefault();
     });
 
-    window.addEventListener('mouseup', () => {
-      this.dragging = false;
+    canvas.addEventListener('mousedown', (e) => {
+      if (!this.active || this.chatFocused) return;
+      if (e.button === 2) {
+        e.preventDefault();
+        this.aiming = true;
+        return;
+      }
+      if (e.button === 0) {
+        if (document.pointerLockElement === canvas) {
+          callbacks.onShoot();
+          return;
+        }
+        this.dragging = true;
+        this.lastX = e.clientX;
+        this.lastY = e.clientY;
+      }
+    });
+
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 2) {
+        this.aiming = false;
+      } else if (e.button === 0) {
+        this.dragging = false;
+      }
     });
 
     // Touch-drag camera look for phones & tablets
@@ -120,6 +143,12 @@ export class PlayerController {
       if (code === 'KeyR') callbacks.onRingBell();
       if (code === 'KeyZ') callbacks.onDropSalt();
       if (code === 'KeyG') callbacks.onPing();
+      if (code === 'KeyT') callbacks.onReload();
+      if (code === 'KeyV') callbacks.onToggleCamera();
+      if (code === 'Space') {
+        e.preventDefault();
+        callbacks.onShoot();
+      }
       if (code === 'Digit1') callbacks.onWatcherAbility('shadow_step');
       if (code === 'Digit2') callbacks.onWatcherAbility('snuff');
       if (code === 'Digit3') callbacks.onWatcherAbility('seal_door');
@@ -134,6 +163,7 @@ export class PlayerController {
     this.active = active;
     if (!active) {
       this.keys.clear();
+      this.aiming = false;
       if (document.pointerLockElement) document.exitPointerLock?.();
     }
   }
@@ -155,6 +185,7 @@ export class PlayerController {
       sprint: this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'),
       crouch: this.keys.has('KeyC'),
       lanternOn: this.lanternOn,
+      aiming: this.aiming,
     };
   }
 }

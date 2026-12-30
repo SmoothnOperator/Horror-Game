@@ -1,3 +1,5 @@
+import type { CharacterId } from './characters.js';
+
 export type Realm = 'house' | 'veil';
 
 export type RoomStatus = 'lobby' | 'playing' | 'ended';
@@ -38,12 +40,14 @@ export interface PlayerInput {
   sprint: boolean;
   crouch: boolean;
   lanternOn: boolean;
+  aiming?: boolean;
 }
 
 export interface PlayerState {
   id: string;
   userId: string;
   username: string;
+  characterId: CharacterId;
   role: PlayerRole;
   x: number;
   y: number;
@@ -54,10 +58,14 @@ export interface PlayerState {
   lanternOn: boolean;
   crouching: boolean;
   sprinting: boolean;
+  aiming: boolean;
   hidingSpotId: string | null;
   stamina: number;         // 0..100
   battery: number;         // 0..100
   saltCharges: number;     // remaining salt pouches
+  ammoInClip: number;      // loaded silver-salt rounds (0..6)
+  ammoReserve: number;     // reserve silver-salt rounds
+  reloadingUntilSec: number; // match elapsedSec when active reload finishes (0 if idle)
   sanity: number;          // 0..100
   tetherIntegrity: number; // 0..100
   alive: boolean;
@@ -72,6 +80,7 @@ export interface PlayerState {
 export interface BodyState {
   playerId: string;
   username: string;
+  characterId: CharacterId;
   x: number;
   y: number;
   z: number;
@@ -174,6 +183,7 @@ export interface PlayerSettings {
   brightness: number;
   muted: boolean;
   quality?: 'auto' | 'smooth' | 'balanced' | 'high';
+  cameraMode?: 'first' | 'third';
 }
 
 export interface PlayerSavedRun {
@@ -185,6 +195,7 @@ export interface PlayerSavedRun {
   elapsedSec: number;
   relicsDeposited: number;
   player: {
+    characterId?: CharacterId;
     x: number;
     y: number;
     z: number;
@@ -197,6 +208,8 @@ export interface PlayerSavedRun {
     stamina: number;
     battery: number;
     saltCharges: number;
+    ammoInClip?: number;
+    ammoReserve?: number;
     sanity: number;
     tetherIntegrity: number;
     carryingRelicId: string | null;

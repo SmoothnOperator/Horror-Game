@@ -89,6 +89,10 @@ const roomRoleSchema = z.object({
   role: z.enum(['investigator', 'watcher']),
 });
 
+const roomCharacterSchema = z.object({
+  characterId: z.enum(['julian_vance']),
+});
+
 const roomReadySchema = z.object({
   ready: z.boolean(),
 });
@@ -102,6 +106,12 @@ const inputSchema = z.object({
   sprint: z.boolean(),
   crouch: z.boolean(),
   lanternOn: z.boolean(),
+  aiming: z.boolean().optional(),
+});
+
+const shootSchema = z.object({
+  yaw: z.number().finite().min(-1000).max(1000),
+  pitch: z.number().finite().min(-2).max(2),
 });
 
 const watcherAbilitySchema = z.object({
@@ -215,6 +225,15 @@ io.on('connection', (socket) => {
     if (!res.ok && res.error) socket.emit('error:notice', { message: res.error });
   });
 
+  socket.on('room:set_character', (payload) => {
+    const parsed = roomCharacterSchema.safeParse(payload);
+    if (!parsed.success) return;
+    const room = socket.data.roomCode ? roomManager.getRoom(socket.data.roomCode) : undefined;
+    if (!room) return;
+    const res = room.setCharacter(userId, parsed.data.characterId);
+    if (!res.ok && res.error) socket.emit('error:notice', { message: res.error });
+  });
+
   socket.on('room:kick', (payload) => {
     const code = socket.data.roomCode;
     if (!code || !payload?.targetUserId) return;
@@ -315,6 +334,24 @@ io.on('connection', (socket) => {
     const room = socket.data.roomCode ? roomManager.getRoom(socket.data.roomCode) : undefined;
     if (!room) return;
     const res = room.handleDropSalt(userId);
+    if (!res.ok && res.error) socket.emit('error:notice', { message: res.error });
+  });
+
+  socket.on('action:shoot', (payload) => {
+    const parsed = shootSchema.safeParse(payload);
+    if (!parsed.success) return;
+    const room = socket.data.roomCode ? roomManager.getRoom(socket.data.roomCode) : undefined;
+    if (!room) return;
+    const res = room.handleShoot(userId, parsed.data.yaw, parsed.data.pitch);
+    if (!res.ok && res.error && res.error !== 'Cycling revolver hammer...') {
+      socket.emit('error:notice', { message: res.error });
+    }
+  });
+
+  socket.on('action:reload', () => {
+    const room = socket.data.roomCode ? roomManager.getRoom(socket.data.roomCode) : undefined;
+    if (!room) return;
+    const res = room.handleReload(userId);
     if (!res.ok && res.error) socket.emit('error:notice', { message: res.error });
   });
 

@@ -3,7 +3,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
-import { BREAKER_BOX_POS, HIDING_SPOTS, RECALL_BELL_POS, SEANCE_CIRCLE } from '@tether/shared';
+import {
+  BREAKER_BOX_POS,
+  HIDING_SPOTS,
+  RECALL_BELL_POS,
+  REVOLVER_CONFIG,
+  SEANCE_CIRCLE,
+  clampRayToWalls,
+  getCharacterDef,
+} from '@tether/shared';
 import { closeDb, getDb } from '../db/index.js';
 import {
   clearPlayerRun,
@@ -508,5 +516,108 @@ describe('The Tether Core Systems', () => {
     assert.equal(room.status, 'lobby');
     assert.equal(room.players.size, 2);
     room.stopLoop();
+  });
+
+  it('assigns Julian Vance (20) with Bloodline Tether Veil resistance and recall bonus', () => {
+    const julianDef = getCharacterDef('julian_vance');
+    assert.equal(julianDef.name, 'Julian Vance');
+    assert.equal(julianDef.age, 20);
+    assert.equal(julianDef.modifiers.veilTetherDrainMult, 0.8);
+
+    const p = createGuestUser('JulianPlayer');
+    const room = new GameRoom('JUL001', p.user.id, 'normal', null);
+    room.addPlayer(p.user.id, p.user.username);
+    room.startMatch();
+
+    const state = room.players.get(p.user.id)!;
+    assert.equal(state.characterId, 'julian_vance');
+    assert.equal(state.ammoInClip, REVOLVER_CONFIG.CLIP_SIZE);
+    assert.equal(state.ammoReserve, REVOLVER_CONFIG.STARTING_RESERVE);
+
+    // Project into The Veil at Seance Circle
+    state.x = SEANCE_CIRCLE.x;
+    state.z = SEANCE_CIRCLE.z;
+    assert.equal(room.handleProjectAstral(p.user.id).ok, true);
+    assert.equal(room.bodies.get(p.user.id)?.characterId, 'julian_vance');
+
+    // Place entity far away so body is undisturbed; step 10s in Normal (1.0x diff)
+    // Baseline drain without perk would be 1.2 * 10 = 12.0 (88 left); Julian (0.8x) loses 9.6 (90.4 left)
+    room.entityAI.state.x = 14;
+    room.entityAI.state.z = 12;
+    room.stepSimulation(10.0);
+    assert.ok(
+      state.tetherIntegrity > 90 && state.tetherIntegrity < 91,
+      `Expected ~90.4 tether integrity with Bloodline Tether 0.8x drain, got ${state.tetherIntegrity}`,
+    );
+
+    // Return to physical body at Seance Circle -> receives +5 recallTetherBonus
+    const beforeReturn = state.tetherIntegrity;
+    assert.equal(room.handleProjectAstral(p.user.id).ok, true);
+    assert.equal(state.realm, 'house');
+    assert.ok(state.tetherIntegrity >= Math.min(100, beforeReturn + 4.9));
+    room.stopLoop();
+  });
+
+  it('fires Silver-Salt Revolver, blocks shots on closed doors, staggers Watcher, and reloads', () => {
+    const p = createGuestUser('Sharpshooter');
+    const room = new GameRoom('GUN001', p.user.id, 'normal', null);
+    room.addPlayer(p.user.id, p.user.username);
+    room.startMatch();
+
+    const state = room.players.get(p.user.id)!;
+    // Stand in Central Corridor facing straight north (-Z, yaw = 0)
+    state.x = 0;
+    state.z = 2.0;
+    state.yaw = 0;
+
+    // Place hunting Watcher directly ahead in Seance Chamber (0, -6.5)
+    room.entityAI.state.x = 0;
+    room.entityAI.state.z = -6.5;
+    room.entityAI.state.aiState = 'hunt';
+
+    // 1. Close the Seance archway door at (0, -4) -> shot must be blocked by closed door!
+    const seanceDoor = room.doors.find((d) => d.id === 'door_seance')!;
+    seanceDoor.isOpen = false;
+    const blockedShot = room.handleShoot(p.user.id, 0, 0);
+    assert.equal(blockedShot.ok, true);
+    assert.equal(blockedShot.hitEntity, false);
+    assert.equal(state.ammoInClip, 5);
+    assert.equal(room.entityAI.state.aiState, 'hunt');
+
+    // 2. Advance past fire cooldown, open door, and fire again -> staggers & knocks back Watcher!
+    room.stepSimulation(0.5);
+    seanceDoor.isOpen = true;
+    room.entityAI.state.x = 0;
+    room.entityAI.state.z = -6.5;
+    room.entityAI.state.aiState = 'hunt';
+
+    const directHit = room.handleShoot(p.user.id, 0, 0);
+    assert.equal(directHit.ok, true);
+    assert.equal(directHit.hitEntity, true);
+    assert.equal(state.ammoInClip, 4);
+    assert.equal(room.entityAI.state.aiState, 'cooldown');
+    assert.ok(room.entityAI.state.z < -6.5, 'Expected Watcher knockback along shot vector');
+
+    // 3. Reload cylinder (1.6s) -> refills clip to 6 from reserve (12 -> 10)
+    const reloadRes = room.handleReload(p.user.id);
+    assert.equal(reloadRes.ok, true);
+    assert.equal(room.handleShoot(p.user.id, 0, 0).ok, false, 'Cannot shoot mid-reload');
+    room.stepSimulation(1.7);
+    assert.equal(state.ammoInClip, 6);
+    assert.equal(state.ammoReserve, 10);
+    room.stopLoop();
+  });
+
+  it('clamps 3rd-person camera ray against solid manor walls and closed doors', () => {
+    const closedDoors = new Set<string>(['door_seance']);
+    // Ray from Corridor (0, -2) through closed Seance door at z = -4 toward (0, -7)
+    const blocked = clampRayToWalls(0, -2, 0, -7, closedDoors, 0.24);
+    assert.equal(blocked.hitWall, true);
+    assert.ok(blocked.z > -3.7, `Expected camera to clamp before z=-4 door, got z=${blocked.z}`);
+
+    // When Seance door is open, ray passes cleanly into Seance Chamber
+    const open = clampRayToWalls(0, -2, 0, -7, new Set<string>(), 0.24);
+    assert.equal(open.hitWall, false);
+    assert.equal(open.z, -7);
   });
 });

@@ -1,3 +1,4 @@
+import type { CharacterId } from './characters.js';
 import type {
   ChatMessage,
   Difficulty,
@@ -27,6 +28,7 @@ export interface ClientToServerEvents {
   'room:leave': () => void;
   'room:ready': (payload: { ready: boolean }) => void;
   'room:set_role': (payload: { role: 'investigator' | 'watcher' }) => void;
+  'room:set_character': (payload: { characterId: CharacterId }) => void;
   'room:kick': (payload: { targetUserId: string }) => void;
   'room:set_mutators': (payload: { mutators: { pitchBlack?: boolean; noRecallBell?: boolean; oneLife?: boolean } }) => void;
   'room:rematch': () => void;
@@ -39,6 +41,8 @@ export interface ClientToServerEvents {
   'action:project_astral': () => void;
   'action:ring_bell': () => void;
   'action:drop_salt': () => void;
+  'action:shoot': (payload: { yaw: number; pitch: number }) => void;
+  'action:reload': () => void;
   'action:watcher_ability': (payload: { ability: 'shadow_step' | 'snuff' | 'seal_door' }) => void;
   'action:ping': (payload: { type: PingType; x: number; y: number; z: number }) => void;
   'chat:send': (payload: { text: string }) => void;
@@ -53,11 +57,38 @@ export interface ServerToClientEvents {
   'room:state': (snapshot: RoomSnapshot) => void;
   'realm:switch': (payload: { realm: Realm; reason: string }) => void;
   'world:alert': (payload: {
-    kind: 'whisper' | 'door_slam' | 'bell' | 'relic_picked' | 'relic_deposited' | 'entity_hunt' | 'player_down' | 'tether_rescued' | 'shadow_runner' | 'lightning_flash';
+    kind:
+      | 'whisper'
+      | 'door_slam'
+      | 'bell'
+      | 'relic_picked'
+      | 'relic_deposited'
+      | 'entity_hunt'
+      | 'player_down'
+      | 'tether_rescued'
+      | 'shadow_runner'
+      | 'lightning_flash'
+      | 'gunshot'
+      | 'entity_staggered';
     message: string;
     x?: number;
     y?: number;
     z?: number;
+  }) => void;
+  'player:shot': (payload: {
+    playerId: string;
+    username: string;
+    originX: number;
+    originZ: number;
+    hitX: number;
+    hitZ: number;
+    hitEntity: boolean;
+  }) => void;
+  'player:callout': (payload: {
+    playerId: string;
+    username: string;
+    text: string;
+    realm: Realm;
   }) => void;
   'chat:message': (message: ChatMessage) => void;
   'ping:created': (ping: WorldPing) => void;

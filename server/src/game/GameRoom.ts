@@ -2,15 +2,22 @@ import crypto from 'node:crypto';
 import type { Server } from 'socket.io';
 import {
   BREAKER_BOX_POS,
+  DEFAULT_CHARACTER_ID,
   GAME_CONSTANTS,
   HIDING_SPOTS,
   HOUSE_DOORS,
+  JULIAN_VOICE_LINES,
   PLAYER_SPAWNS,
   RECALL_BELL_POS,
   RELIC_SPAWNS,
+  REVOLVER_CONFIG,
   SEANCE_CIRCLE,
+  clampRayToWalls,
+  distanceSegmentToPoint,
+  getCharacterDef,
   resolveCollision,
   type BodyState,
+  type CharacterId,
   type ClientToServerEvents,
   type Difficulty,
   type DoorState,
@@ -76,6 +83,7 @@ export class GameRoom {
   private io: TypedIO | null;
   private disconnectTimers = new Map<string, NodeJS.Timeout>();
   private watcherCooldowns = new Map<string, number>();
+  private shootCooldowns = new Map<string, number>();
   private lastAutoSaveSec = 0;
 
   constructor(roomCode: string, hostId: string, difficulty: Difficulty, io: TypedIO | null) {
@@ -111,6 +119,7 @@ export class GameRoom {
 
   public resetWorldEntities(): void {
     this.bodies.clear();
+    this.shootCooldowns.clear();
     this.pings = [];
     this.saltBarriers = [];
     this.relicsDeposited = 0;
@@ -170,10 +179,12 @@ export class GameRoom {
 
     const idx = this.players.size % PLAYER_SPAWNS.length;
     const spawn = PLAYER_SPAWNS[idx];
+    const charDef = getCharacterDef(DEFAULT_CHARACTER_ID);
     const player: PlayerState = {
       id: userId,
       userId,
       username,
+      characterId: charDef.id,
       role: 'investigator',
       x: spawn.x,
       y: 0,
@@ -184,10 +195,14 @@ export class GameRoom {
       lanternOn: true,
       crouching: false,
       sprinting: false,
+      aiming: false,
       hidingSpotId: null,
       stamina: 100,
       battery: 100,
-      saltCharges: 2,
+      saltCharges: charDef.modifiers.startingSaltCharges,
+      ammoInClip: REVOLVER_CONFIG.CLIP_SIZE,
+      ammoReserve: REVOLVER_CONFIG.STARTING_RESERVE,
+      reloadingUntilSec: 0,
       sanity: 100,
       tetherIntegrity: 100,
       alive: true,
@@ -268,8 +283,10 @@ export class GameRoom {
     this.matchId = null;
     this.resetWorldEntities();
     for (const p of this.players.values()) {
+      const charDef = getCharacterDef(p.characterId);
       p.alive = true;
       p.realm = 'house';
+      p.aiming = false;
       p.hidingSpotId = null;
       p.carryingRelicId = null;
       p.ready = p.id === this.hostId;
@@ -277,7 +294,10 @@ export class GameRoom {
       p.tetherIntegrity = 100;
       p.stamina = 100;
       p.battery = 100;
-      p.saltCharges = 2;
+      p.saltCharges = charDef.modifiers.startingSaltCharges;
+      p.ammoInClip = REVOLVER_CONFIG.CLIP_SIZE;
+      p.ammoReserve = REVOLVER_CONFIG.STARTING_RESERVE;
+      p.reloadingUntilSec = 0;
     }
     this.broadcastSnapshot();
     return { ok: true };
@@ -294,6 +314,7 @@ export class GameRoom {
     let i = 0;
     for (const p of this.players.values()) {
       const spawn = PLAYER_SPAWNS[i % PLAYER_SPAWNS.length];
+      const charDef = getCharacterDef(p.characterId);
       i++;
       p.x = spawn.x;
       p.z = spawn.z;
@@ -304,10 +325,14 @@ export class GameRoom {
       p.lanternOn = true;
       p.crouching = false;
       p.sprinting = false;
+      p.aiming = false;
       p.hidingSpotId = null;
       p.stamina = 100;
       p.battery = 100;
-      p.saltCharges = 2;
+      p.saltCharges = charDef.modifiers.startingSaltCharges;
+      p.ammoInClip = REVOLVER_CONFIG.CLIP_SIZE;
+      p.ammoReserve = REVOLVER_CONFIG.STARTING_RESERVE;
+      p.reloadingUntilSec = 0;
       p.sanity = 100;
       p.tetherIntegrity = 100;
       p.alive = true;
@@ -351,6 +376,7 @@ export class GameRoom {
       elapsedSec: Math.round(this.elapsedSec * 10) / 10,
       relicsDeposited: this.relicsDeposited,
       player: {
+        characterId: p.characterId,
         x: Math.round(p.x * 100) / 100,
         y: p.y,
         z: Math.round(p.z * 100) / 100,
@@ -363,6 +389,8 @@ export class GameRoom {
         stamina: Math.round(p.stamina * 10) / 10,
         battery: Math.round(p.battery * 10) / 10,
         saltCharges: p.saltCharges,
+        ammoInClip: p.ammoInClip,
+        ammoReserve: p.ammoReserve,
         sanity: Math.round(p.sanity * 10) / 10,
         tetherIntegrity: Math.round(p.tetherIntegrity * 10) / 10,
         carryingRelicId: p.carryingRelicId,
@@ -430,6 +458,7 @@ export class GameRoom {
     this.director = new HorrorDirector();
 
     const p = this.addPlayer(userId, username);
+    p.characterId = getCharacterDef(saved.player.characterId).id;
     p.x = saved.player.x;
     p.y = saved.player.y;
     p.z = saved.player.z;
@@ -438,10 +467,20 @@ export class GameRoom {
     p.realm = saved.player.realm;
     p.lanternOn = saved.player.lanternOn;
     p.crouching = saved.player.crouching;
+    p.aiming = false;
     p.hidingSpotId = saved.player.hidingSpotId;
     p.stamina = saved.player.stamina;
     p.battery = saved.player.battery;
     p.saltCharges = saved.player.saltCharges;
+    p.ammoInClip =
+      typeof saved.player.ammoInClip === 'number'
+        ? saved.player.ammoInClip
+        : REVOLVER_CONFIG.CLIP_SIZE;
+    p.ammoReserve =
+      typeof saved.player.ammoReserve === 'number'
+        ? saved.player.ammoReserve
+        : REVOLVER_CONFIG.STARTING_RESERVE;
+    p.reloadingUntilSec = 0;
     p.sanity = saved.player.sanity;
     p.tetherIntegrity = saved.player.tetherIntegrity;
     p.carryingRelicId = saved.player.carryingRelicId;
@@ -453,7 +492,12 @@ export class GameRoom {
 
     this.bodies.clear();
     if (saved.body && p.realm === 'veil') {
-      this.bodies.set(userId, { ...saved.body, playerId: userId, username });
+      this.bodies.set(userId, {
+        ...saved.body,
+        playerId: userId,
+        username,
+        characterId: saved.body.characterId ?? p.characterId,
+      });
     }
 
     if (!isGuestUserId(userId)) {
@@ -491,6 +535,17 @@ export class GameRoom {
       }
     }
     p.role = role;
+    this.broadcastSnapshot();
+    return { ok: true };
+  }
+
+  public setCharacter(userId: string, characterId: CharacterId): { ok: boolean; error?: string } {
+    if (this.status !== 'lobby') return { ok: false, error: 'Cannot change character mid-match.' };
+    const p = this.players.get(userId);
+    if (!p) return { ok: false, error: 'Player not found.' };
+    const def = getCharacterDef(characterId);
+    p.characterId = def.id;
+    p.saltCharges = def.modifiers.startingSaltCharges;
     this.broadcastSnapshot();
     return { ok: true };
   }
@@ -546,6 +601,7 @@ export class GameRoom {
         p.relicsCollected += 1;
         this.entityAI.notifyNoise({ x: p.x, z: p.z, radius: 18, intensity: 1 });
         this.emitAlert('relic_picked', `${p.username} seized the ${relic.label}!`, p.x, 0, p.z);
+        this.emitCallout(p, JULIAN_VOICE_LINES.pickupRelic);
         this.broadcastSnapshot();
         return;
       }
@@ -564,6 +620,15 @@ export class GameRoom {
         relic.z = SEANCE_CIRCLE.z;
         p.carryingRelicId = null;
         this.relicsDeposited += 1;
+        // Reward alive investigators with silver-salt revolver reserve ammo on anchor
+        for (const inv of this.players.values()) {
+          if (inv.alive && inv.role === 'investigator') {
+            inv.ammoReserve = Math.min(
+              REVOLVER_CONFIG.MAX_RESERVE,
+              inv.ammoReserve + REVOLVER_CONFIG.RELIC_AMMO_BONUS,
+            );
+          }
+        }
         this.emitAlert(
           'relic_deposited',
           `${p.username} anchored a relic (${this.relicsDeposited}/${GAME_CONSTANTS.RELICS_REQUIRED})!`,
@@ -571,6 +636,7 @@ export class GameRoom {
           0,
           SEANCE_CIRCLE.z,
         );
+        this.emitCallout(p, JULIAN_VOICE_LINES.anchorRelic);
 
         if (this.relicsDeposited >= GAME_CONSTANTS.RELICS_REQUIRED) {
           this.endMatch('escaped');
@@ -647,6 +713,7 @@ export class GameRoom {
       this.bodies.set(p.id, {
         playerId: p.id,
         username: p.username,
+        characterId: p.characterId,
         x: p.x,
         y: 0,
         z: p.z,
@@ -658,6 +725,7 @@ export class GameRoom {
         reason: `${p.username} crossed into The Veil.`,
       });
       this.emitAlert('whisper', `${p.username} left their body in the Seance Chamber.`, p.x, 0, p.z);
+      this.emitCallout(p, JULIAN_VOICE_LINES.enterVeil);
       this.broadcastSnapshot();
       return { ok: true };
     }
@@ -685,6 +753,7 @@ export class GameRoom {
 
     this.entityAI.notifyNoise({ x: RECALL_BELL_POS.x, z: RECALL_BELL_POS.z, radius: 22, intensity: 1 });
     this.emitAlert('bell', `${ringer.username} rang the Recall Bell!`, RECALL_BELL_POS.x, 0, RECALL_BELL_POS.z);
+    this.emitCallout(ringer, JULIAN_VOICE_LINES.ringBell);
 
     let rescuedCount = 0;
     for (const target of this.players.values()) {
@@ -717,8 +786,158 @@ export class GameRoom {
       broken: false,
     });
     this.emitAlert('whisper', `${p.username} poured a salt barrier.`, p.x, 0, p.z);
+    this.emitCallout(p, JULIAN_VOICE_LINES.pourSalt);
     this.broadcastSnapshot();
     return { ok: true };
+  }
+
+  public handleReload(userId: string): { ok: boolean; error?: string } {
+    if (this.status !== 'playing') return { ok: false, error: 'Match not active.' };
+    const p = this.players.get(userId);
+    if (!p || !p.alive || p.role !== 'investigator') {
+      return { ok: false, error: 'Unavailable.' };
+    }
+    if (p.reloadingUntilSec > this.elapsedSec) {
+      return { ok: false, error: 'Already reloading cylinder...' };
+    }
+    if (p.ammoInClip >= REVOLVER_CONFIG.CLIP_SIZE) {
+      return { ok: false, error: 'Cylinder is already full.' };
+    }
+    if (p.ammoReserve <= 0) {
+      this.emitCallout(p, JULIAN_VOICE_LINES.dryFire);
+      return { ok: false, error: 'No reserve silver-salt rounds remaining.' };
+    }
+    p.reloadingUntilSec =
+      Math.round((this.elapsedSec + REVOLVER_CONFIG.RELOAD_DURATION_SEC) * 100) / 100;
+    p.aiming = false;
+    this.emitCallout(p, JULIAN_VOICE_LINES.reloading);
+    this.broadcastSnapshot();
+    return { ok: true };
+  }
+
+  public handleShoot(
+    userId: string,
+    yaw?: number,
+    pitch?: number,
+  ): { ok: boolean; hitEntity?: boolean; error?: string } {
+    if (this.status !== 'playing') return { ok: false, error: 'Match not active.' };
+    const p = this.players.get(userId);
+    if (!p || !p.alive || p.role !== 'investigator') {
+      return { ok: false, error: 'Unavailable.' };
+    }
+    if (p.hidingSpotId) {
+      return { ok: false, error: 'Step out of hiding before firing.' };
+    }
+    if (p.reloadingUntilSec > this.elapsedSec) {
+      return { ok: false, error: 'Reloading cylinder...' };
+    }
+
+    const lastShotSec = this.shootCooldowns.get(userId) ?? -99;
+    if (this.elapsedSec - lastShotSec < REVOLVER_CONFIG.FIRE_COOLDOWN_MS / 1000) {
+      return { ok: false, error: 'Cycling revolver hammer...' };
+    }
+
+    if (p.ammoInClip <= 0) {
+      if (p.ammoReserve > 0) {
+        this.handleReload(userId);
+        return { ok: false, error: 'Cylinder empty — reloading!' };
+      }
+      this.emitCallout(p, JULIAN_VOICE_LINES.dryFire);
+      return { ok: false, error: 'Out of silver-salt rounds!' };
+    }
+
+    if (typeof yaw === 'number' && Number.isFinite(yaw)) p.yaw = yaw;
+    if (typeof pitch === 'number' && Number.isFinite(pitch)) {
+      p.pitch = Math.max(-1.35, Math.min(1.35, pitch));
+    }
+
+    p.ammoInClip -= 1;
+    this.shootCooldowns.set(userId, this.elapsedSec);
+
+    // Loud gunshot report attracts The Watcher if it misses
+    this.entityAI.notifyNoise({
+      x: p.x,
+      z: p.z,
+      radius: REVOLVER_CONFIG.GUNSHOT_NOISE_RADIUS,
+      intensity: 1.0,
+    });
+
+    const dirX = -Math.sin(p.yaw);
+    const dirZ = -Math.cos(p.yaw);
+    const rawEndX = p.x + dirX * REVOLVER_CONFIG.RANGE;
+    const rawEndZ = p.z + dirZ * REVOLVER_CONFIG.RANGE;
+    const closedDoors = this.getClosedDoorIds();
+    const wallClamp = clampRayToWalls(p.x, p.z, rawEndX, rawEndZ, closedDoors, 0.02);
+
+    let hitX = wallClamp.x;
+    let hitZ = wallClamp.z;
+    let hitEntity = false;
+
+    const watcherManifested =
+      p.realm === 'veil' ||
+      this.entityAI.state.aiState === 'hunt' ||
+      [...this.players.values()].some((pl) => pl.role === 'watcher' && pl.alive);
+
+    if (watcherManifested) {
+      const seg = distanceSegmentToPoint(
+        p.x,
+        p.z,
+        wallClamp.x,
+        wallClamp.z,
+        this.entityAI.state.x,
+        this.entityAI.state.z,
+      );
+      if (seg.t > 0.01 && seg.dist <= REVOLVER_CONFIG.HIT_RADIUS) {
+        hitEntity = true;
+        hitX = Math.round(seg.closestX * 100) / 100;
+        hitZ = Math.round(seg.closestZ * 100) / 100;
+        this.entityAI.triggerCooldown(REVOLVER_CONFIG.STAGGER_COOLDOWN_SEC);
+
+        const pushed = resolveCollision(
+          this.entityAI.state.x + dirX * REVOLVER_CONFIG.KNOCKBACK_DIST,
+          this.entityAI.state.z + dirZ * REVOLVER_CONFIG.KNOCKBACK_DIST,
+          0.5,
+          closedDoors,
+        );
+        this.entityAI.state.x = pushed.x;
+        this.entityAI.state.z = pushed.z;
+
+        for (const watcherPlayer of this.players.values()) {
+          if (watcherPlayer.role === 'watcher' && watcherPlayer.alive) {
+            watcherPlayer.x = pushed.x;
+            watcherPlayer.z = pushed.z;
+          }
+        }
+
+        this.emitAlert(
+          'entity_staggered',
+          `${p.username} staggered The Watcher with a silver-salt shot!`,
+          hitX,
+          0,
+          hitZ,
+        );
+        this.emitCallout(p, JULIAN_VOICE_LINES.staggerWatcher);
+      }
+    }
+
+    this.io?.to(this.roomCode).emit('player:shot', {
+      playerId: p.id,
+      username: p.username,
+      originX: Math.round(p.x * 100) / 100,
+      originZ: Math.round(p.z * 100) / 100,
+      hitX: Math.round(hitX * 100) / 100,
+      hitZ: Math.round(hitZ * 100) / 100,
+      hitEntity,
+    });
+
+    // Auto-start reload when emptying the final chamber if reserve rounds exist
+    if (p.ammoInClip === 0 && p.ammoReserve > 0) {
+      p.reloadingUntilSec =
+        Math.round((this.elapsedSec + REVOLVER_CONFIG.RELOAD_DURATION_SEC) * 100) / 100;
+    }
+
+    this.broadcastSnapshot();
+    return { ok: true, hitEntity };
   }
 
   public handleWatcherAbility(
@@ -798,6 +1017,21 @@ export class GameRoom {
     };
     this.pings.push(ping);
     this.io?.to(this.roomCode).emit('ping:created', ping);
+    if (p.role === 'investigator' && p.alive) {
+      this.emitCallout(
+        p,
+        type === 'danger' ? JULIAN_VOICE_LINES.pingDanger : JULIAN_VOICE_LINES.pingDefault,
+      );
+    }
+  }
+
+  private emitCallout(p: PlayerState, text: string): void {
+    this.io?.to(this.roomCode).emit('player:callout', {
+      playerId: p.id,
+      username: p.username,
+      text,
+      realm: p.realm,
+    });
   }
 
   private recallPlayerToBody(p: PlayerState, reason: string): void {
@@ -809,6 +1043,13 @@ export class GameRoom {
       this.bodies.delete(p.id);
     }
     p.realm = 'house';
+    if (p.role === 'investigator') {
+      const bonus = getCharacterDef(p.characterId).modifiers.recallTetherBonus;
+      if (bonus > 0) {
+        p.tetherIntegrity = Math.min(100, p.tetherIntegrity + bonus);
+      }
+      this.emitCallout(p, JULIAN_VOICE_LINES.returnBody);
+    }
     this.emitAlert('tether_rescued', `${p.username}: ${reason}`, p.x, 0, p.z);
     this.io?.to(this.roomCode).emit('realm:switch', { realm: 'house', reason });
     this.broadcastSnapshot();
@@ -845,6 +1086,18 @@ export class GameRoom {
     for (const p of this.players.values()) {
       if (!p.alive) continue;
 
+      const charMod =
+        p.role === 'investigator' ? getCharacterDef(p.characterId).modifiers : null;
+
+      // Complete cylinder reload when timer elapses
+      if (p.reloadingUntilSec > 0 && this.elapsedSec >= p.reloadingUntilSec) {
+        p.reloadingUntilSec = 0;
+        const needed = Math.max(0, REVOLVER_CONFIG.CLIP_SIZE - p.ammoInClip);
+        const loaded = Math.min(needed, p.ammoReserve);
+        p.ammoInClip += loaded;
+        p.ammoReserve -= loaded;
+      }
+
       const pending = this.pendingInputs.get(p.id);
       if (pending) {
         const inp = pending.input;
@@ -857,16 +1110,25 @@ export class GameRoom {
         // Battery drains slowly when lantern is on, recharges dimly when off
         p.lanternOn = Boolean(inp.lanternOn) && p.battery > 0.5;
         if (p.lanternOn) {
-          p.battery = Math.max(0, p.battery - 0.55 * dt);
+          p.battery = Math.max(0, p.battery - 0.55 * (charMod?.batteryDrainMult ?? 1) * dt);
         } else {
           p.battery = Math.min(100, p.battery + 0.9 * dt);
         }
         p.crouching = Boolean(inp.crouch);
-        const wantsSprint = Boolean(inp.sprint) && !p.crouching && mag > 0.1;
+        const wantsSprint = Boolean(inp.sprint) && !p.crouching && !inp.aiming && mag > 0.1;
         p.sprinting = wantsSprint && p.stamina > 2;
+        p.aiming =
+          Boolean(inp.aiming) &&
+          !p.sprinting &&
+          !p.hidingSpotId &&
+          p.role === 'investigator' &&
+          p.reloadingUntilSec <= this.elapsedSec;
 
         if (p.sprinting) {
-          p.stamina = Math.max(0, p.stamina - 24 * dt);
+          p.stamina = Math.max(
+            0,
+            p.stamina - 24 * (charMod?.sprintStaminaDrainMult ?? 1) * dt,
+          );
         } else {
           p.stamina = Math.min(100, p.stamina + (mag < 0.1 ? 22 : 11) * dt);
         }
@@ -876,10 +1138,12 @@ export class GameRoom {
           : p.role === 'watcher'
             ? 5.0
             : p.crouching
-              ? GAME_CONSTANTS.CROUCH_SPEED
+              ? GAME_CONSTANTS.CROUCH_SPEED * (charMod?.crouchSpeedMult ?? 1)
               : p.sprinting
                 ? GAME_CONSTANTS.SPRINT_SPEED
-                : GAME_CONSTANTS.WALK_SPEED;
+                : p.aiming
+                  ? GAME_CONSTANTS.WALK_SPEED * 0.8
+                  : GAME_CONSTANTS.WALK_SPEED;
 
         const sin = Math.sin(p.yaw);
         const cos = Math.cos(p.yaw);
@@ -937,10 +1201,18 @@ export class GameRoom {
                 : this.difficulty === 'hard'
                   ? 1.15
                   : 1.0;
-      const drainRate = (p.realm === 'veil' ? 2.1 : p.lanternOn ? 0.25 : 0.75) * diffMult;
+      const drainRate =
+        (p.realm === 'veil' ? 2.1 : p.lanternOn ? 0.25 : 0.75) *
+        diffMult *
+        (charMod?.sanityDrainMult ?? 1);
       p.sanity = Math.max(0, p.sanity - drainRate * dt);
       if (p.realm === 'veil') {
-        p.tetherIntegrity = Math.max(0, p.tetherIntegrity - (1.2 + (p.sanity < 25 ? 1.5 : 0)) * diffMult * dt);
+        const veilTetherMult = charMod?.veilTetherDrainMult ?? 1.0;
+        p.tetherIntegrity = Math.max(
+          0,
+          p.tetherIntegrity -
+            (1.2 + (p.sanity < 25 ? 1.5 : 0)) * diffMult * veilTetherMult * dt,
+        );
         if (p.tetherIntegrity <= 0) {
           this.downPlayer(p, 'Their tether snapped in The Veil!');
         }
@@ -1148,7 +1420,15 @@ export class GameRoom {
     y?: number,
     z?: number,
   ): void {
-    if (this.matchId && (kind === 'relic_picked' || kind === 'relic_deposited' || kind === 'tether_rescued' || kind === 'player_down' || kind === 'entity_hunt')) {
+    if (
+      this.matchId &&
+      (kind === 'relic_picked' ||
+        kind === 'relic_deposited' ||
+        kind === 'tether_rescued' ||
+        kind === 'player_down' ||
+        kind === 'entity_hunt' ||
+        kind === 'entity_staggered')
+    ) {
       try {
         recordMatchEvent({ matchId: this.matchId, elapsedSec: this.elapsedSec, eventType: kind, message, x, z });
       } catch {

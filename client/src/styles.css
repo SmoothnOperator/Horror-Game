@@ -614,16 +614,16 @@ body.in-game .hud-top-right {
   right: calc(16px + env(safe-area-inset-right));
   bottom: calc(22px + env(safe-area-inset-bottom));
   display: grid;
-  grid-template-columns: repeat(3, 52px);
-  gap: 8px;
+  grid-template-columns: repeat(4, 48px);
+  gap: 7px;
   pointer-events: auto;
   touch-action: none;
 }
 
 .touch-btn {
-  width: 52px;
-  height: 52px;
-  min-height: 52px;
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
   padding: 0;
   border-radius: 50%;
   display: flex;
@@ -650,6 +650,12 @@ body.in-game .hud-top-right {
   background: var(--accent);
   border-color: var(--accent-bright);
   transform: scale(0.94);
+}
+
+.touch-btn.touch-fire {
+  border-color: rgba(204, 41, 41, 0.72);
+  background: rgba(110, 16, 16, 0.55);
+  font-size: 0.72rem;
 }
 
 /* Resident Evil Title & Auth Screen — clean wide-serif left-aligned menu */
@@ -1608,10 +1614,150 @@ button.primary:hover::after {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 4px;
-  height: 4px;
-  background: rgba(240, 236, 226, 0.65);
+  width: 5px;
+  height: 5px;
+  background: rgba(240, 236, 226, 0.72);
   transform: translate(-50%, -50%);
+  transition: width 0.14s ease, height 0.14s ease, border 0.14s ease, background 0.14s ease;
+}
+
+.hud-crosshair.aiming {
+  width: 16px;
+  height: 16px;
+  background: transparent;
+  border: 1px solid rgba(255, 226, 180, 0.92);
+  box-shadow: 0 0 8px rgba(159, 194, 255, 0.45);
+}
+
+.hud-crosshair.aiming::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 3px;
+  height: 3px;
+  background: #ff6b6b;
+  transform: translate(-50%, -50%);
+}
+
+.hud-subtitle {
+  position: absolute;
+  bottom: 13%;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(560px, 88vw);
+  background: rgba(6, 7, 10, 0.82);
+  border: 1px solid rgba(159, 194, 255, 0.28);
+  border-left: 3px solid var(--accent-veil);
+  padding: 7px 14px;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #eae4d8;
+  text-align: center;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+}
+
+.hud-subtitle .sub-speaker {
+  color: #9fc2ff;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-right: 6px;
+  font-size: 0.72rem;
+}
+
+.speaking-badge {
+  background: rgba(123, 158, 196, 0.24);
+  border: 1px solid rgba(159, 194, 255, 0.55);
+  color: #cde0ff;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  padding: 1px 5px;
+  letter-spacing: 0.1em;
+}
+
+.char-dossier-card {
+  margin-top: 10px;
+  padding: 10px 11px;
+  background: rgba(8, 10, 14, 0.72);
+  border: 1px solid rgba(123, 158, 196, 0.28);
+  border-left: 2px solid var(--accent-veil);
+}
+
+.char-dossier-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.char-portrait-badge {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 35%, rgba(123, 158, 196, 0.25), rgba(8, 9, 12, 0.9));
+  border: 1px solid rgba(159, 194, 255, 0.35);
+}
+
+.char-dossier-name {
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #f0ebe1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.char-age-pill {
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.1em;
+  padding: 1px 5px;
+  border: 1px solid rgba(230, 224, 212, 0.25);
+  color: #c8c2b8;
+}
+
+.char-dossier-title {
+  font-size: 0.64rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-veil);
+}
+
+.char-dossier-bio {
+  margin-top: 6px;
+  font-size: 0.68rem;
+  line-height: 1.4;
+  color: #bdb7ad;
+}
+
+.char-perk-tag {
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(230, 224, 212, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: #b8d3f0;
+}
+
+.char-perk-tag small {
+  color: var(--muted);
+  font-size: 0.6rem;
+}
+
+.char-lobby-strip {
+  border: 1px solid rgba(123, 158, 196, 0.28);
+  border-left: 3px solid var(--accent-veil);
+  background: rgba(12, 16, 22, 0.55);
+  padding: 8px 12px;
+  margin-bottom: 12px;
 }
 
 .hud-prompt {

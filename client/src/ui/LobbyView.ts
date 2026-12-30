@@ -1,11 +1,13 @@
-import type {
-  AuthUserSummary,
-  ChatMessage,
-  Difficulty,
-  LeaderboardEntry,
-  MatchMutators,
-  PlayerSavedRun,
-  RoomSnapshot,
+import {
+  DEFAULT_CHARACTER_ID,
+  getCharacterDef,
+  type AuthUserSummary,
+  type ChatMessage,
+  type Difficulty,
+  type LeaderboardEntry,
+  type MatchMutators,
+  type PlayerSavedRun,
+  type RoomSnapshot,
 } from '@tether/shared';
 import type {
   AchievementItem,
@@ -263,6 +265,8 @@ export class LobbyView {
     handlers: LobbyHandlers,
   ): void {
     const unlockedAch = new Set(achievements.map((a) => a.achievementId));
+    const charDef = getCharacterDef(DEFAULT_CHARACTER_ID);
+    const dossierHtml = renderCharacterDossierCard(charDef);
     const myStats = user.isGuest ? null : profileStats ?? leaderboard.find((e) => e.userId === user.id) ?? null;
     const estLevel = myStats && !user.isGuest ? (profileStats?.level ?? 1 + Math.floor(((myStats.matchesWon ?? 0) * 160 + (myStats.totalRelics ?? 0) * 35) / 250)) : 1;
 
@@ -376,6 +380,7 @@ export class LobbyView {
             <div class="title" style="font-size:1.55rem;">The Tether</div>
             <div class="subtitle" style="margin-bottom:8px;">Investigator: <strong style="color:#fff;">${escapeHtml(user.username)}</strong></div>
             ${saveStatusBadge}
+            ${dossierHtml}
           </div>
 
           <div style="border-top:1px solid var(--line); padding-top:14px;">
@@ -482,7 +487,7 @@ export class LobbyView {
                 <div class="challenge-card">
                   <div>
                     <div style="font-size:0.64rem; color:var(--accent-bright); letter-spacing:0.14em; text-transform:uppercase;">How To Play</div>
-                    <div style="margin-top:3px; color:#d8d2c8;"><strong>1.</strong> Stand in Seance Circle &amp; press <strong>[Q]</strong> &nbsp;→&nbsp; <strong>2.</strong> Grab 3 relics <strong>[E]</strong> &nbsp;→&nbsp; <strong>3.</strong> Teammate rings Recall Bell <strong>[R]</strong></div>
+                    <div style="margin-top:3px; color:#d8d2c8;"><strong>1.</strong> Project in Seance Circle <strong>[Q]</strong> &nbsp;→&nbsp; <strong>2.</strong> Anchor 3 relics <strong>[E]</strong> &nbsp;→&nbsp; <strong>3.</strong> Shoot Silver-Salt Revolver <strong>[LMB/Space]</strong> to stagger The Watcher &nbsp;·&nbsp; <strong>[V]</strong> 1st/3rd View</div>
                   </div>
                 </div>
                 <div class="challenge-card" style="margin-top:8px;">
@@ -571,12 +576,13 @@ export class LobbyView {
       const p = snapshot.players[idx];
       if (!p) return `<div class="slot-card empty">Waiting for Investigator...</div>`;
       const isWatcher = p.role === 'watcher';
+      const pChar = getCharacterDef(p.characterId);
       return `
         <div class="slot-card ${isWatcher ? 'watcher' : ''}">
           <div>
             <div style="font-weight:600;">${escapeHtml(p.username)} ${p.userId === snapshot.hostId ? '👑' : ''}</div>
-            <div style="font-size:0.72rem; font-family:var(--font-mono); color:${isWatcher ? '#ff7c7c' : 'var(--accent-veil)'};">
-              ${isWatcher ? 'THE WATCHER (1v4)' : 'INVESTIGATOR'}
+            <div style="font-size:0.70rem; font-family:var(--font-mono); color:${isWatcher ? '#ff7c7c' : 'var(--accent-veil)'};">
+              ${isWatcher ? 'THE WATCHER (1v4)' : `${escapeHtml(pChar.name.toUpperCase())} (${pChar.age}) · ${escapeHtml(pChar.perkName.toUpperCase())}`}
             </div>
           </div>
           <div style="display:flex; align-items:center; gap:8px;">
@@ -588,6 +594,8 @@ export class LobbyView {
         </div>
       `;
     }).join('');
+
+    const myChar = getCharacterDef(me?.characterId);
 
     const chatHtml = lobbyChat
       .slice(-5)
@@ -612,6 +620,20 @@ export class LobbyView {
           </div>
 
           <div class="slots-grid">${slotsHtml}</div>
+
+          ${
+            me?.role !== 'watcher'
+              ? `<div class="char-lobby-strip">
+                   <div>
+                     <strong style="color:#efeae0;">${escapeHtml(myChar.name)} (Age ${myChar.age})</strong>
+                     <span style="color:var(--accent-veil); font-family:var(--font-mono); font-size:0.68rem; margin-left:6px;">${escapeHtml(myChar.title.toUpperCase())}</span>
+                     <div style="font-size:0.72rem; color:var(--muted); margin-top:2px;">
+                       Gear: <strong>${escapeHtml(myChar.weaponName)}</strong> [LMB/Space] + Storm Lantern [F] &nbsp;·&nbsp; Perk: <strong style="color:#b8d3f0;">${escapeHtml(myChar.perkName)}</strong> (${escapeHtml(myChar.perkDescription)})
+                     </div>
+                   </div>
+                 </div>`
+              : ''
+          }
 
           <div style="display:flex; gap:14px; font-size:0.78rem; margin-bottom:10px; flex-wrap:wrap; color:var(--muted);">
             <label title="Start with house lights off until Breaker Box is flipped"><input type="checkbox" id="mut-pitch" ${m.pitchBlack ? 'checked' : ''} ${isHost ? '' : 'disabled'} /> Pitch Black</label>
@@ -691,6 +713,32 @@ export class LobbyView {
       handlers.onLeaveRoom();
     });
   }
+}
+
+function renderCharacterDossierCard(charDef: ReturnType<typeof getCharacterDef>): string {
+  return `
+    <div class="char-dossier-card">
+      <div class="char-dossier-head">
+        <div class="char-portrait-badge" aria-hidden="true">
+          <svg width="34" height="34" viewBox="0 0 36 36">
+            <circle cx="18" cy="11" r="6" fill="#dec6b2"/>
+            <path d="M11 10 C12 4, 24 4, 25 10 C23 7, 14 7, 11 10 Z" fill="#181312"/>
+            <path d="M6 33 C7 21, 13 18, 18 18 C23 18, 29 21, 30 33 Z" fill="#181c24" stroke="#7b9ec4" stroke-width="0.9"/>
+            <polygon points="18,22 20.5,25 18,28 15.5,25" fill="#9fc2ff"/>
+          </svg>
+        </div>
+        <div>
+          <div class="char-dossier-name">${escapeHtml(charDef.name)} <span class="char-age-pill">20 YRS</span></div>
+          <div class="char-dossier-title">${escapeHtml(charDef.title)}</div>
+        </div>
+      </div>
+      <div class="char-dossier-bio">${escapeHtml(charDef.bio)}</div>
+      <div class="char-perk-tag">
+        <span>PERK · ${escapeHtml(charDef.perkName.toUpperCase())}</span>
+        <small>-20% Veil Drain · +5 Recall · ${escapeHtml(charDef.weaponName)}</small>
+      </div>
+    </div>
+  `;
 }
 
 function escapeHtml(value: string): string {

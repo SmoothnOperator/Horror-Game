@@ -2,7 +2,9 @@ import {
   GAME_CONSTANTS,
   HIDING_SPOTS,
   RECALL_BELL_POS,
+  REVOLVER_CONFIG,
   SEANCE_CIRCLE,
+  getCharacterDef,
   getRoomName,
   type ChatMessage,
   type RoomSnapshot,
@@ -35,6 +37,8 @@ export class HudView {
   private lastRenderAt = 0;
   private lastRealm = '';
   private lastAlive = true;
+  private lastAiming = false;
+  private lastCamMode: 'first' | 'third' = 'first';
 
   public renderPlaying(
     root: HTMLElement,
@@ -46,19 +50,31 @@ export class HudView {
     emfLevel: number,
     isGuest = false,
     lastSavedAt: number | null = null,
+    cameraMode: 'first' | 'third' = 'first',
+    aiming = false,
+    subtitle: { speaker: string; text: string } | null = null,
+    isSpeaking = false,
   ): void {
     const me = snapshot.players.find((p) => p.userId === myUserId);
     if (!me) return;
+    const myChar = getCharacterDef(me.characterId);
+    const isReloading = me.reloadingUntilSec > snapshot.elapsedSec;
 
-    // Throttle string-template HUD rebuilds to ~12 Hz (instant on realm/alive transitions)
+    // Throttle string-template HUD rebuilds to ~12 Hz (instant on realm/alive/aim/view transitions)
     const now = performance.now();
-    const stateFlipped = me.realm !== this.lastRealm || me.alive !== this.lastAlive;
+    const stateFlipped =
+      me.realm !== this.lastRealm ||
+      me.alive !== this.lastAlive ||
+      aiming !== this.lastAiming ||
+      cameraMode !== this.lastCamMode;
     if (!stateFlipped && this.lastHtml !== '' && now - this.lastRenderAt < 85) {
       return;
     }
     this.lastRenderAt = now;
     this.lastRealm = me.realm;
     this.lastAlive = me.alive;
+    this.lastAiming = aiming;
+    this.lastCamMode = cameraMode;
 
     const roomName = getRoomName(me.x, me.z);
     const distCircle = Math.hypot(SEANCE_CIRCLE.x - me.x, SEANCE_CIRCLE.z - me.z);
@@ -151,6 +167,15 @@ export class HudView {
       <div class="hud">
         <div class="hud-top-left">
           <div class="hud-pill ${realmClass}">${realmLabel}</div>
+          ${
+            me.role === 'investigator'
+              ? `<div class="hud-pill" style="border-left-color:#7b9ec4; display:flex; align-items:center; gap:7px;">
+                   <span>${escapeHtml(myChar.name.toUpperCase())} (${myChar.age})</span>
+                   <span style="color:#9893a3;">· ${cameraMode === 'third' ? '3RD [V]' : '1ST [V]'}</span>
+                   ${isSpeaking ? '<span class="speaking-badge">SPEAKING</span>' : ''}
+                 </div>`
+              : ''
+          }
           <div class="hud-pill">${escapeHtml(roomName)}</div>
           <div class="hud-pill" style="border-left-color:#d4a44e; color:#f0e6d2;">${escapeHtml(objective)}</div>
           ${teamStripHtml}
@@ -172,6 +197,17 @@ export class HudView {
             EMF <span class="emf-strip">${emfBars}</span>
             <strong style="margin-left:6px; color:${emfWordColor};">${emfWord}</strong>
           </div>
+          ${
+            me.role === 'investigator'
+              ? `<div class="hud-pill mono" style="color:${isReloading ? '#d4a44e' : me.ammoInClip === 0 ? '#e05858' : '#e6e1d7'}; display:flex; align-items:center; gap:6px;">
+                   ${
+                     isReloading
+                       ? `<span>RELOADING CYLINDER... (${me.ammoReserve} RES)</span>`
+                       : `<span>SILVER [LMB] <strong>${me.ammoInClip}/${REVOLVER_CONFIG.CLIP_SIZE}</strong> · RES <strong>${me.ammoReserve}</strong> [T]</span>`
+                   }
+                 </div>`
+              : ''
+          }
           <div class="hud-pill mono" style="color:${me.battery < 25 ? '#d4a44e' : 'inherit'};">
             SALT [Z] <strong>${me.saltCharges}</strong> · BAT [F] <strong>${me.battery}%</strong>
           </div>
@@ -197,6 +233,14 @@ export class HudView {
 
         ${prompt ? `<div class="hud-prompt">${escapeHtml(prompt)}</div>` : ''}
         ${
+          subtitle
+            ? `<div class="hud-subtitle">
+                 <span class="sub-speaker">${escapeHtml(subtitle.speaker)}:</span>
+                 <span>"${escapeHtml(subtitle.text)}"</span>
+               </div>`
+            : ''
+        }
+        ${
           !me.alive
             ? `<div class="vhs-spectate" aria-hidden="true">
                  <div class="vhs-top">
@@ -211,7 +255,7 @@ export class HudView {
                </div>`
             : ''
         }
-        <div class="hud-crosshair"></div>
+        <div class="hud-crosshair ${aiming ? 'aiming' : ''}"></div>
 
         <div class="hud-bars">
           ${
@@ -233,9 +277,9 @@ export class HudView {
         </div>
 
         <div class="hud-controls">
-          WASD Move · Shift Sprint · C Crouch · Z Salt<br/>
-          Click Lock Mouse · F Lantern · E Interact<br/>
-          Q Astral Project · R Recall Bell · G Ping · Enter Chat · M Mute · Esc Pause
+          WASD Move · Shift Sprint · C Crouch · V 1st/3rd View<br/>
+          LMB/Space Shoot · RMB Aim · T Reload · F Lantern · Z Salt<br/>
+          E Interact · Q Astral Project · R Recall Bell · G Ping/Talk · Enter Chat
         </div>
       </div>
     `;

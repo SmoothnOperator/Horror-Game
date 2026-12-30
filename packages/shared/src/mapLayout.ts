@@ -245,3 +245,144 @@ export function getRoomName(x: number, z: number): string {
   }
   return 'Unknown Hall';
 }
+
+/**
+ * Intersect a 2D ray segment (origin -> target) against all solid manor walls,
+ * closed doors, and outer house bounds expanded by `margin`.
+ * Reused for both 3rd-person camera pullback and authoritative revolver hitscan.
+ */
+export function clampRayToWalls(
+  originX: number,
+  originZ: number,
+  targetX: number,
+  targetZ: number,
+  closedDoorIds: Set<string>,
+  margin = 0.24,
+): { x: number; z: number; hitWall: boolean; t: number } {
+  const dx = targetX - originX;
+  const dz = targetZ - originZ;
+  if (Math.abs(dx) < 1e-7 && Math.abs(dz) < 1e-7) {
+    return { x: originX, z: originZ, hitWall: false, t: 1 };
+  }
+
+  const boxes: WallBox[] = [...HOUSE_WALLS];
+  for (const door of HOUSE_DOORS) {
+    if (closedDoorIds.has(door.id)) {
+      boxes.push(getDoorBox(door));
+    }
+  }
+
+  let bestT = 1.0;
+  let hitWall = false;
+
+  for (const b of boxes) {
+    const minX = b.minX - margin;
+    const maxX = b.maxX + margin;
+    const minZ = b.minZ - margin;
+    const maxZ = b.maxZ + margin;
+
+    // If origin is strictly inside raw unexpanded wall box, stop immediately
+    if (originX > b.minX && originX < b.maxX && originZ > b.minZ && originZ < b.maxZ) {
+      return { x: originX, z: originZ, hitWall: true, t: 0 };
+    }
+
+    let tMin = 0.0;
+    let tMax = bestT;
+
+    if (Math.abs(dx) < 1e-8) {
+      if (originX < minX || originX > maxX) continue;
+    } else {
+      const invDx = 1.0 / dx;
+      let t1 = (minX - originX) * invDx;
+      let t2 = (maxX - originX) * invDx;
+      if (t1 > t2) {
+        const tmp = t1;
+        t1 = t2;
+        t2 = tmp;
+      }
+      tMin = Math.max(tMin, t1);
+      tMax = Math.min(tMax, t2);
+      if (tMin > tMax) continue;
+    }
+
+    if (Math.abs(dz) < 1e-8) {
+      if (originZ < minZ || originZ > maxZ) continue;
+    } else {
+      const invDz = 1.0 / dz;
+      let t1 = (minZ - originZ) * invDz;
+      let t2 = (maxZ - originZ) * invDz;
+      if (t1 > t2) {
+        const tmp = t1;
+        t1 = t2;
+        t2 = tmp;
+      }
+      tMin = Math.max(tMin, t1);
+      tMax = Math.min(tMax, t2);
+      if (tMin > tMax) continue;
+    }
+
+    // Ignore if origin was already slightly inside only the soft margin padding and moving out
+    const insideExpanded =
+      originX > minX && originX < maxX && originZ > minZ && originZ < maxZ;
+    if (insideExpanded) {
+      const cx = (b.minX + b.maxX) * 0.5;
+      const cz = (b.minZ + b.maxZ) * 0.5;
+      const movingTowardBox = dx * (cx - originX) + dz * (cz - originZ) > 0;
+      if (movingTowardBox) {
+        bestT = 0;
+        hitWall = true;
+        break;
+      }
+      continue;
+    }
+
+    if (tMin >= 0 && tMin < bestT) {
+      bestT = Math.max(0, tMin - 0.005);
+      hitWall = true;
+    }
+  }
+
+  let x = originX + dx * bestT;
+  let z = originZ + dz * bestT;
+
+  const boundMinX = HOUSE_BOUNDS.minX + margin + 0.18;
+  const boundMaxX = HOUSE_BOUNDS.maxX - margin - 0.18;
+  const boundMinZ = HOUSE_BOUNDS.minZ + margin + 0.18;
+  const boundMaxZ = HOUSE_BOUNDS.maxZ - margin - 0.18;
+
+  if (x < boundMinX || x > boundMaxX || z < boundMinZ || z > boundMaxZ) {
+    x = Math.max(boundMinX, Math.min(boundMaxX, x));
+    z = Math.max(boundMinZ, Math.min(boundMaxZ, z));
+    hitWall = true;
+  }
+
+  return { x, z, hitWall, t: bestT };
+}
+
+/**
+ * Shortest distance from a 2D segment (ax, az)->(bx, bz) to a circle center (cx, cz).
+ */
+export function distanceSegmentToPoint(
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+  cx: number,
+  cz: number,
+): { dist: number; closestX: number; closestZ: number; t: number } {
+  const vx = bx - ax;
+  const vz = bz - az;
+  const lenSq = vx * vx + vz * vz;
+  if (lenSq < 1e-8) {
+    return { dist: Math.hypot(cx - ax, cz - az), closestX: ax, closestZ: az, t: 0 };
+  }
+  const t = Math.max(0, Math.min(1, ((cx - ax) * vx + (cz - az) * vz) / lenSq));
+  const closestX = ax + vx * t;
+  const closestZ = az + vz * t;
+  return {
+    dist: Math.hypot(cx - closestX, cz - closestZ),
+    closestX,
+    closestZ,
+    t,
+  };
+}

@@ -13,6 +13,7 @@ const settingsSchema = z.object({
   brightness: z.number().finite().min(0.4).max(2.5).optional(),
   muted: z.boolean().optional(),
   quality: z.enum(['auto', 'smooth', 'balanced', 'high']).optional(),
+  cameraMode: z.enum(['first', 'third']).optional(),
 });
 
 function extractToken(authHeader?: string): string | undefined {

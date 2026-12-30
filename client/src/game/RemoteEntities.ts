@@ -1,13 +1,44 @@
 import * as THREE from 'three';
 import type { Realm, RoomSnapshot } from '@tether/shared';
+import {
+  animateJulianRig,
+  createJulianCharacterRig,
+  triggerCharacterActivity,
+  triggerCharacterShotFX,
+  triggerCharacterTalking,
+  type CharacterActivityKind,
+  type JulianCharacterRig,
+} from './CharacterModel.js';
+
+export interface LocalThirdPersonSync {
+  showLocalThirdPerson: boolean;
+  localX: number;
+  localZ: number;
+  localYaw: number;
+  localPitch: number;
+  localForward: number;
+  localRight: number;
+  localAiming: boolean;
+  localSpeaking: boolean;
+  elapsedSec: number;
+}
+
+interface ShotTracerFX {
+  line: THREE.Line;
+  spark: THREE.Mesh;
+  ttl: number;
+  maxTtl: number;
+}
 
 export class RemoteEntities {
   private readonly group = new THREE.Group();
-  private readonly playerMeshes = new Map<string, THREE.Group>();
-  private readonly bodyMeshes = new Map<string, THREE.Group>();
+  private readonly playerRigs = new Map<string, JulianCharacterRig>();
+  private readonly prevPlayerPos = new Map<string, { x: number; z: number }>();
+  private readonly bodyRigs = new Map<string, JulianCharacterRig>();
   private readonly relicMeshes = new Map<string, THREE.Mesh>();
   private readonly pingMeshes = new Map<string, THREE.Mesh>();
   private readonly saltMeshes = new Map<string, THREE.Mesh>();
+  private readonly shotTracers: ShotTracerFX[] = [];
   private readonly tetherLine: THREE.Line;
   private readonly shadowRunner: THREE.Mesh;
   private shadowRunnerTimer = 0;
@@ -17,6 +48,63 @@ export class RemoteEntities {
     this.shadowRunnerTimer = 1.1;
     this.shadowRunner.position.set(-5.8, 1.15, 1.5);
     this.shadowRunner.visible = true;
+  }
+
+  public onPlayerShot(payload: {
+    playerId: string;
+    originX: number;
+    originZ: number;
+    hitX: number;
+    hitZ: number;
+    hitEntity: boolean;
+  }): void {
+    const rig = this.playerRigs.get(payload.playerId);
+    if (rig) {
+      triggerCharacterShotFX(rig);
+    }
+
+    const start = new THREE.Vector3(payload.originX, 1.38, payload.originZ);
+    const end = new THREE.Vector3(payload.hitX, payload.hitEntity ? 1.48 : 1.32, payload.hitZ);
+    const lineGeo = new THREE.BufferGeometry().setFromPoints([start, end]);
+    const lineMat = new THREE.LineBasicMaterial({
+      color: payload.hitEntity ? 0xff9a8b : 0xffe8b8,
+      transparent: true,
+      opacity: 0.92,
+    });
+    const line = new THREE.Line(lineGeo, lineMat);
+    this.group.add(line);
+
+    const spark = new THREE.Mesh(
+      new THREE.OctahedronGeometry(payload.hitEntity ? 0.22 : 0.11, 0),
+      new THREE.MeshBasicMaterial({
+        color: payload.hitEntity ? 0xff4040 : 0xffdf9a,
+        transparent: true,
+        opacity: 0.95,
+      }),
+    );
+    spark.position.copy(end);
+    this.group.add(spark);
+
+    const maxTtl = payload.hitEntity ? 0.26 : 0.17;
+    this.shotTracers.push({ line, spark, ttl: maxTtl, maxTtl });
+  }
+
+  public onPlayerActivity(
+    playerId: string,
+    kind: CharacterActivityKind,
+    durationSec = 0.7,
+  ): void {
+    const rig = this.playerRigs.get(playerId);
+    if (rig) {
+      triggerCharacterActivity(rig, kind, durationSec);
+    }
+  }
+
+  public onPlayerTalking(playerId: string, durationSec = 2.6): void {
+    const rig = this.playerRigs.get(playerId);
+    if (rig) {
+      triggerCharacterTalking(rig, durationSec);
+    }
   }
 
   constructor(scene: THREE.Scene) {
@@ -95,56 +183,189 @@ export class RemoteEntities {
     this.group.add(this.shadowRunner);
   }
 
-  public sync(snapshot: RoomSnapshot, myUserId: string, myRealm: Realm, dt: number): void {
-    const lerpAlpha = Math.min(1, dt * 11);
+  public sync(
+    snapshot: RoomSnapshot,
+    myUserId: string,
+    myRealm: Realm,
+    dt: number,
+    localView?: LocalThirdPersonSync,
+  ): void {
+    const lerpAlpha = Math.min(1, dt * 12);
+    const nowSec = localView?.elapsedSec ?? performance.now() * 0.001;
 
-    // Sync remote teammates
+    // Sync Investigator character rigs (remote teammates + local Julian Vance in 3rd-person)
     const activeIds = new Set<string>();
     for (const p of snapshot.players) {
-      if (p.userId === myUserId || !p.alive) continue;
+      if (!p.alive || p.role === 'watcher') continue;
+      const isLocal = p.userId === myUserId;
+      if (isLocal && !localView?.showLocalThirdPerson) continue;
+
       activeIds.add(p.userId);
-
-      let mesh = this.playerMeshes.get(p.userId);
-      if (!mesh) {
-        mesh = this.createPlayerMesh();
-        this.group.add(mesh);
-        this.playerMeshes.set(p.userId, mesh);
+      let rig = this.playerRigs.get(p.userId);
+      if (!rig) {
+        rig = createJulianCharacterRig({
+          characterId: p.characterId,
+          withLanternLight: !isLocal, // Local player already casts shadow-mapped SceneManager.lanternLight
+        });
+        rig.root.position.set(isLocal && localView ? localView.localX : p.x, 0, isLocal && localView ? localView.localZ : p.z);
+        this.group.add(rig.root);
+        this.playerRigs.set(p.userId, rig);
       }
 
-      mesh.visible = p.realm === myRealm;
-      mesh.position.x += (p.x - mesh.position.x) * lerpAlpha;
-      mesh.position.z += (p.z - mesh.position.z) * lerpAlpha;
-      mesh.rotation.y = p.yaw;
+      if (isLocal && localView) {
+        rig.root.visible = !p.hidingSpotId;
+        rig.root.position.set(localView.localX, 0, localView.localZ);
+        rig.root.rotation.y = localView.localYaw;
+
+        const inputMag = Math.hypot(localView.localForward, localView.localRight);
+        const baseSpd = p.crouching ? 2.0 : p.sprinting ? 6.2 : 3.8;
+        const entityDist = Math.hypot(
+          snapshot.entity.x - localView.localX,
+          snapshot.entity.z - localView.localZ,
+        );
+        animateJulianRig(
+          rig,
+          {
+            moveSpeed: inputMag > 0.1 ? baseSpd : 0,
+            strafeAmount: localView.localRight,
+            movingBackward: localView.localForward < -0.1,
+            sprinting: p.sprinting && inputMag > 0.1,
+            crouching: p.crouching,
+            aiming: localView.localAiming,
+            reloading: p.reloadingUntilSec > snapshot.elapsedSec,
+            lanternOn: p.lanternOn,
+            carryingRelic: Boolean(p.carryingRelicId),
+            realm: p.realm,
+            pitch: localView.localPitch,
+            sanity: p.sanity,
+            entityDist,
+            talking: localView.localSpeaking,
+            activity: 'none',
+          },
+          dt,
+          nowSec,
+        );
+      } else {
+        rig.root.visible = p.realm === myRealm && !p.hidingSpotId;
+        const prevX = rig.root.position.x;
+        const prevZ = rig.root.position.z;
+        rig.root.position.x += (p.x - rig.root.position.x) * lerpAlpha;
+        rig.root.position.z += (p.z - rig.root.position.z) * lerpAlpha;
+        rig.root.rotation.y = p.yaw;
+
+        const vx = dt > 0.0001 ? (rig.root.position.x - prevX) / dt : 0;
+        const vz = dt > 0.0001 ? (rig.root.position.z - prevZ) / dt : 0;
+        const speed = Math.hypot(vx, vz);
+        const fx = -Math.sin(p.yaw);
+        const fz = -Math.cos(p.yaw);
+        const rx = Math.cos(p.yaw);
+        const rz = -Math.sin(p.yaw);
+        const forwardDot = speed > 0.05 ? (vx * fx + vz * fz) / speed : 0;
+        const rightDot = speed > 0.05 ? (vx * rx + vz * rz) / speed : 0;
+        const entityDist = Math.hypot(snapshot.entity.x - p.x, snapshot.entity.z - p.z);
+
+        animateJulianRig(
+          rig,
+          {
+            moveSpeed: speed,
+            strafeAmount: rightDot,
+            movingBackward: forwardDot < -0.25,
+            sprinting: p.sprinting && speed > 0.25,
+            crouching: p.crouching,
+            aiming: p.aiming,
+            reloading: p.reloadingUntilSec > snapshot.elapsedSec,
+            lanternOn: p.lanternOn,
+            carryingRelic: Boolean(p.carryingRelicId),
+            realm: p.realm,
+            pitch: p.pitch,
+            sanity: p.sanity,
+            entityDist,
+            talking: false,
+            activity: 'none',
+          },
+          dt,
+          nowSec,
+        );
+      }
     }
 
-    for (const [id, mesh] of this.playerMeshes.entries()) {
+    for (const [id, rig] of this.playerRigs.entries()) {
       if (!activeIds.has(id)) {
-        this.group.remove(mesh);
-        this.playerMeshes.delete(id);
+        this.group.remove(rig.root);
+        this.playerRigs.delete(id);
+        this.prevPlayerPos.delete(id);
       }
     }
 
-    // Sync kneeling physical bodies left behind in the house
+    // Sync kneeling Julian Vance physical bodies left behind in the Seance Circle
     const bodyIds = new Set<string>();
     for (const b of snapshot.bodies) {
       bodyIds.add(b.playerId);
-      let bm = this.bodyMeshes.get(b.playerId);
-      if (!bm) {
-        bm = this.createBodyMesh();
-        this.group.add(bm);
-        this.bodyMeshes.set(b.playerId, bm);
+      let bodyRig = this.bodyRigs.get(b.playerId);
+      if (!bodyRig) {
+        bodyRig = createJulianCharacterRig({
+          characterId: b.characterId,
+          isKneelingBody: true,
+          withLanternLight: false,
+        });
+        this.group.add(bodyRig.root);
+        this.bodyRigs.set(b.playerId, bodyRig);
       }
-      bm.position.set(b.x, 0, b.z);
-      bm.rotation.y = b.yaw;
+      bodyRig.root.position.set(b.x, 0, b.z);
+      bodyRig.root.rotation.y = b.yaw;
+      animateJulianRig(
+        bodyRig,
+        {
+          moveSpeed: 0,
+          strafeAmount: 0,
+          movingBackward: false,
+          sprinting: false,
+          crouching: false,
+          aiming: false,
+          reloading: false,
+          lanternOn: false,
+          carryingRelic: false,
+          realm: 'house',
+          pitch: -0.35,
+          sanity: 80,
+          entityDist: b.disturbed ? 2.0 : 12.0,
+          disturbed: b.disturbed,
+          talking: false,
+          activity: 'kneeling_trance',
+        },
+        dt,
+        nowSec,
+      );
     }
-    for (const [id, bm] of this.bodyMeshes.entries()) {
+    for (const [id, bodyRig] of this.bodyRigs.entries()) {
       if (!bodyIds.has(id)) {
-        this.group.remove(bm);
-        this.bodyMeshes.delete(id);
+        this.group.remove(bodyRig.root);
+        this.bodyRigs.delete(id);
       }
     }
 
-    // Sync relics (visible strongly in The Veil, faint ghost pulse in house)
+    // Animate fading silver-salt revolver bullet tracers & hit sparks
+    for (let i = this.shotTracers.length - 1; i >= 0; i--) {
+      const fx = this.shotTracers[i];
+      fx.ttl -= dt;
+      if (fx.ttl <= 0) {
+        this.group.remove(fx.line);
+        this.group.remove(fx.spark);
+        fx.line.geometry.dispose();
+        (fx.line.material as THREE.Material).dispose();
+        fx.spark.geometry.dispose();
+        (fx.spark.material as THREE.Material).dispose();
+        this.shotTracers.splice(i, 1);
+      } else {
+        const alpha = fx.ttl / fx.maxTtl;
+        (fx.line.material as THREE.LineBasicMaterial).opacity = alpha * 0.9;
+        (fx.spark.material as THREE.MeshBasicMaterial).opacity = alpha;
+        const sc = 1 + (1 - alpha) * 1.4;
+        fx.spark.scale.set(sc, sc, sc);
+      }
+    }
+
+    // Sync relics (visible strongly in The Veil)
     const relicIds = new Set<string>();
     for (const r of snapshot.relics) {
       if (r.deposited || r.carrierId) continue;
@@ -177,12 +398,14 @@ export class RemoteEntities {
     const myBody = snapshot.bodies.find((b) => b.playerId === myUserId);
     const me = snapshot.players.find((p) => p.userId === myUserId);
     if (myBody && me && myRealm === 'veil') {
+      const endX = localView?.showLocalThirdPerson ? localView.localX : me.x;
+      const endZ = localView?.showLocalThirdPerson ? localView.localZ : me.z;
       const posAttr = this.tetherLine.geometry.getAttribute('position') as THREE.BufferAttribute;
       const segments = 15;
       for (let i = 0; i <= segments; i++) {
         const t = i / segments;
-        const x = myBody.x + (me.x - myBody.x) * t;
-        const z = myBody.z + (me.z - myBody.z) * t;
+        const x = myBody.x + (endX - myBody.x) * t;
+        const z = myBody.z + (endZ - myBody.z) * t;
         const sag = Math.sin(t * Math.PI) * -0.45;
         const y = 0.85 + (1.15 - 0.85) * t + sag;
         posAttr.setXYZ(i, x, y, z);
@@ -266,50 +489,5 @@ export class RemoteEntities {
         this.shadowRunner.visible = false;
       }
     }
-  }
-
-  private createPlayerMesh(): THREE.Group {
-    const g = new THREE.Group();
-    const body = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.28, 1.0, 6, 12),
-      new THREE.MeshStandardMaterial({ color: 0x48566a, roughness: 0.7 }),
-    );
-    body.position.y = 0.85;
-    g.add(body);
-
-    const head = new THREE.Mesh(
-      new THREE.SphereGeometry(0.22, 10, 10),
-      new THREE.MeshStandardMaterial({ color: 0xd6bfa9 }),
-    );
-    head.position.y = 1.62;
-    g.add(head);
-
-    const light = new THREE.PointLight(0xffe1b5, 0.8, 5);
-    light.position.set(0, 1.25, 0.4);
-    g.add(light);
-    return g;
-  }
-
-  private createBodyMesh(): THREE.Group {
-    const g = new THREE.Group();
-    const form = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.28, 0.55, 6, 10),
-      new THREE.MeshStandardMaterial({
-        color: 0x2a3140,
-        emissive: 0x16306e,
-        emissiveIntensity: 0.55,
-      }),
-    );
-    form.position.y = 0.55;
-    g.add(form);
-
-    // Thin vertical astral tether beam
-    const tether = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.025, 0.025, 3.2, 6),
-      new THREE.MeshBasicMaterial({ color: 0x6ea6ff, transparent: true, opacity: 0.55 }),
-    );
-    tether.position.y = 1.6;
-    g.add(tether);
-    return g;
   }
 }

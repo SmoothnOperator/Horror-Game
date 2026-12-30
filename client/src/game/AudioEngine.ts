@@ -10,6 +10,7 @@ export class AudioEngine {
   private lastHeartbeat = 0;
   private lastStep = 0;
   private lastEmfBeep = 0;
+  private lastBreath = 0;
   private masterGain: GainNode | null = null;
   private masterVolume = 0.85;
   private muted = false;
@@ -173,9 +174,134 @@ export class AudioEngine {
     gain.gain.setValueAtTime(0.22, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.masterGain ?? this.ctx.destination);
     osc.start(now);
     osc.stop(now + 0.9);
+  }
+
+  public playGunshot(): void {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const out = this.masterGain ?? this.ctx.destination;
+
+    // Low-end silver-salt chamber punch
+    const punch = this.ctx.createOscillator();
+    const punchGain = this.ctx.createGain();
+    punch.type = 'triangle';
+    punch.frequency.setValueAtTime(165, now);
+    punch.frequency.exponentialRampToValueAtTime(34, now + 0.16);
+    punchGain.gain.setValueAtTime(0.42, now);
+    punchGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    punch.connect(punchGain);
+    punchGain.connect(out);
+    punch.start(now);
+    punch.stop(now + 0.19);
+
+    // Sharp gunpowder crack + Victorian hall decay using filtered noise buffer
+    const sampleCount = Math.floor(this.ctx.sampleRate * 0.38);
+    const noiseBuf = this.ctx.createBuffer(1, sampleCount, this.ctx.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    for (let i = 0; i < sampleCount; i++) {
+      const env = Math.pow(1 - i / sampleCount, 2.4);
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = noiseBuf;
+
+    const bandpass = this.ctx.createBiquadFilter();
+    bandpass.type = 'bandpass';
+    bandpass.frequency.setValueAtTime(1150, now);
+    bandpass.frequency.exponentialRampToValueAtTime(340, now + 0.32);
+    bandpass.Q.value = 0.85;
+
+    const noiseGain = this.ctx.createGain();
+    noiseGain.gain.setValueAtTime(0.38, now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+
+    noise.connect(bandpass);
+    bandpass.connect(noiseGain);
+    noiseGain.connect(out);
+    noise.start(now);
+  }
+
+  public playReloadClick(): void {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const out = this.masterGain ?? this.ctx.destination;
+
+    for (const [offset, freq] of [
+      [0, 960],
+      [0.14, 1280],
+      [0.32, 1120],
+    ] as const) {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + offset);
+      osc.frequency.exponentialRampToValueAtTime(420, now + offset + 0.04);
+      gain.gain.setValueAtTime(0.09, now + offset);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.045);
+      osc.connect(gain);
+      gain.connect(out);
+      osc.start(now + offset);
+      osc.stop(now + offset + 0.05);
+    }
+  }
+
+  public playDryFire(): void {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const out = this.masterGain ?? this.ctx.destination;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(1550, now);
+    osc.frequency.exponentialRampToValueAtTime(540, now + 0.035);
+    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+    osc.connect(gain);
+    gain.connect(out);
+    osc.start(now);
+    osc.stop(now + 0.045);
+  }
+
+  public updateBreathing(stamina: number, sanity: number, sprinting: boolean): void {
+    if (!this.ctx) return;
+    const exhausted = stamina < 24;
+    const terrified = sanity < 30;
+    if (!exhausted && !terrified) return;
+
+    const nowMs = performance.now();
+    const intervalMs = exhausted ? (sprinting ? 680 : 880) : 1350;
+    if (nowMs - this.lastBreath < intervalMs) return;
+    this.lastBreath = nowMs;
+
+    const now = this.ctx.currentTime;
+    const out = this.masterGain ?? this.ctx.destination;
+    const dur = exhausted ? 0.26 : 0.34;
+    const count = Math.floor(this.ctx.sampleRate * dur);
+    const buf = this.ctx.createBuffer(1, count, this.ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < count; i++) {
+      const t = i / count;
+      ch[i] = (Math.random() * 2 - 1) * Math.sin(t * Math.PI);
+    }
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = exhausted ? 620 : 480;
+    filter.Q.value = 2.4;
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(exhausted ? 0.055 : 0.035, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(out);
+    src.start(now);
   }
 
   private playThump(volume: number, freq: number): void {

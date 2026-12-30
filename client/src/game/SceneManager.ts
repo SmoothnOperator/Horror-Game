@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Realm } from '@tether/shared';
+import { createFirstPersonHandsRig, type FirstPersonHandsRig } from './CharacterModel.js';
 import { buildVictorianHouse, type BuiltHouse } from './HouseBuilder.js';
 import { QUALITY_PRESETS, type QualityPreset } from './PerformanceProfile.js';
 
@@ -9,6 +10,7 @@ export class SceneManager {
   public readonly renderer: THREE.WebGLRenderer;
   public readonly house: BuiltHouse;
   public readonly lanternLight: THREE.SpotLight;
+  public readonly fpHands: FirstPersonHandsRig;
   public readonly ambientLight: THREE.HemisphereLight;
   private readonly dustPoints: THREE.Points;
   private readonly fog: THREE.FogExp2;
@@ -53,7 +55,7 @@ export class SceneManager {
 
     // Player-attached flickering lantern flashlight
     this.lanternLight = new THREE.SpotLight(0xffe1b5, 5.6, 26, Math.PI / 5.0, 0.7, 1.15);
-    this.lanternLight.position.set(0.18, -0.1, 0);
+    this.lanternLight.position.set(-0.22, -0.14, -0.12);
     this.lanternLight.target.position.set(0, -0.12, -5);
     this.lanternLight.castShadow = initialPreset.shadows;
     this.lanternLight.shadow.mapSize.set(
@@ -63,6 +65,10 @@ export class SceneManager {
     this.lanternLight.shadow.bias = -0.0005;
     this.camera.add(this.lanternLight);
     this.camera.add(this.lanternLight.target);
+
+    // First-person Julian Vance hands (left storm lantern + right silver-salt revolver)
+    this.fpHands = createFirstPersonHandsRig();
+    this.camera.add(this.fpHands.root);
     this.scene.add(this.camera);
 
     this.house = buildVictorianHouse();
@@ -200,6 +206,18 @@ export class SceneManager {
     const flicker =
       danger > 0.2 && Math.sin(elapsed * 37) * Math.cos(elapsed * 19) > 0.45 ? 0.35 : 1.0;
     this.lanternLight.intensity = lanternOn ? (6.6 + Math.sin(elapsed * 7) * 0.25) * flicker : 0.0;
+  }
+
+  public setLanternCameraOffset(thirdPerson: boolean, cameraBackDist: number): void {
+    if (thirdPerson) {
+      // Project spotlight from just ahead of Julian's held lantern so his 3D body doesn't self-occlude
+      const forwardOffset = -Math.max(0.4, cameraBackDist + 0.28);
+      this.lanternLight.position.set(-0.34, -0.22, forwardOffset);
+      this.lanternLight.target.position.set(0, -0.24, forwardOffset - 6.0);
+    } else {
+      this.lanternLight.position.set(-0.22, -0.14, -0.12);
+      this.lanternLight.target.position.set(0, -0.12, -5.0);
+    }
   }
 
   public render(): void {

@@ -1,14 +1,20 @@
-import type {
-  ChatMessage,
-  Difficulty,
-  LeaderboardEntry,
-  PlayerSavedRun,
-  PlayerSettings,
-  RoomSnapshot,
+import {
+  JULIAN_VOICE_LINES,
+  clampRayToWalls,
+  type ChatMessage,
+  type Difficulty,
+  type LeaderboardEntry,
+  type PlayerSavedRun,
+  type PlayerSettings,
+  type RoomSnapshot,
 } from '@tether/shared';
 import './styles.css';
 import { AudioEngine } from './game/AudioEngine.js';
 import { BgMusic } from './game/BgMusic.js';
+import {
+  triggerFirstPersonShotFX,
+  updateFirstPersonHandsRig,
+} from './game/CharacterModel.js';
 import {
   WORLD_LORE_SPOTS,
   syncDoorMeshes,
@@ -181,6 +187,33 @@ let spectateIndex = 0;
 let lastFrame = performance.now();
 let lastInputSend = 0;
 let isMovingLocally = false;
+let lastSampledForward = 0;
+let lastSampledRight = 0;
+let cameraMode: 'first' | 'third' = 'first';
+let subtitleData: { speaker: string; text: string } | null = null;
+let subtitleTimer: number | null = null;
+let localSpeakingUntil = 0;
+let prevLookYaw = 0;
+let prevLookPitch = 0;
+let smoothLocalX = 0;
+let smoothLocalZ = 0;
+let localPosReady = false;
+let lastLowSanityVoiceAt = 0;
+let lastAnnouncedMatchId: string | null = null;
+let wasReloadingLocally = false;
+let dollScareActive = false;
+
+function showSubtitle(speaker: string, text: string, ms = 4000, isLocalVoice = false): void {
+  subtitleData = { speaker, text };
+  if (isLocalVoice) {
+    localSpeakingUntil = performance.now() + Math.min(ms, 3000);
+    if (session) remoteEntities.onPlayerTalking(session.user.id, 2.8);
+  }
+  if (subtitleTimer) window.clearTimeout(subtitleTimer);
+  subtitleTimer = window.setTimeout(() => {
+    subtitleData = null;
+  }, ms);
+}
 
 function scheduleSettingsSave(patch: Partial<PlayerSettings>): void {
   if (!session || session.user.isGuest) return;
@@ -236,6 +269,9 @@ function applySavedSettings(settings: Partial<PlayerSettings>): void {
   }
   if (settings.quality) {
     setQualityMode(settings.quality, false);
+  }
+  if (settings.cameraMode === 'first' || settings.cameraMode === 'third') {
+    cameraMode = settings.cameraMode;
   }
   pauseModal.setControlValues(settings);
 }
@@ -335,6 +371,7 @@ const controller = new PlayerController(canvas, {
   onInteract: () => {
     const me = snapshot?.players.find((p) => p.userId === session?.user.id);
     if (me && session) {
+      remoteEntities.onPlayerActivity(session.user.id, 'interact', 0.55);
       for (const spot of WORLD_LORE_SPOTS) {
         if (Math.hypot(spot.x - me.x, spot.z - me.z) <= 2.4) {
           const existing = loreNotes.find((n) => n.id === spot.id);
@@ -347,6 +384,9 @@ const controller = new PlayerController(canvas, {
                     : `Lore read: "${spot.title}" (Guest — not saved)`,
                   4200,
                 );
+                if (spot.id === 'note_parlor_02') {
+                  showSubtitle('Julian Vance', JULIAN_VOICE_LINES.grandmotherNote, 5200, true);
+                }
                 const mesh = sceneManager.house.loreMeshes.get(spot.id);
                 if (mesh) mesh.visible = false;
                 if (res.persisted) void refreshHomeData();
@@ -360,8 +400,46 @@ const controller = new PlayerController(canvas, {
     socket?.emit('action:interact');
   },
   onProjectAstral: () => socket?.emit('action:project_astral'),
-  onRingBell: () => socket?.emit('action:ring_bell'),
-  onDropSalt: () => socket?.emit('action:drop_salt'),
+  onRingBell: () => {
+    if (session) remoteEntities.onPlayerActivity(session.user.id, 'ring_bell', 0.85);
+    socket?.emit('action:ring_bell');
+  },
+  onDropSalt: () => {
+    if (session) remoteEntities.onPlayerActivity(session.user.id, 'pour_salt', 0.75);
+    socket?.emit('action:drop_salt');
+  },
+  onShoot: () => {
+    if (!snapshot || snapshot.status !== 'playing' || !session) return;
+    const me = snapshot.players.find((p) => p.userId === session!.user.id);
+    if (!me || !me.alive || me.role !== 'investigator') return;
+    if (me.hidingSpotId) {
+      showAlert('Step out of hiding before firing.', 2000);
+      return;
+    }
+    if (me.reloadingUntilSec > snapshot.elapsedSec) return;
+    if (me.ammoInClip <= 0 && me.ammoReserve <= 0) {
+      audio.playDryFire();
+      showSubtitle('Julian Vance', JULIAN_VOICE_LINES.dryFire, 3200, true);
+      return;
+    }
+    socket?.emit('action:shoot', { yaw: controller.yaw, pitch: controller.pitch });
+  },
+  onReload: () => {
+    if (!snapshot || snapshot.status !== 'playing' || !session) return;
+    const me = snapshot.players.find((p) => p.userId === session!.user.id);
+    if (!me || !me.alive || me.role !== 'investigator') return;
+    socket?.emit('action:reload');
+  },
+  onToggleCamera: () => {
+    cameraMode = cameraMode === 'first' ? 'third' : 'first';
+    scheduleSettingsSave({ cameraMode });
+    showAlert(
+      cameraMode === 'third'
+        ? '3rd-Person View — Julian Vance [V]'
+        : '1st-Person View [V]',
+      1800,
+    );
+  },
   onWatcherAbility: (ability) => socket?.emit('action:watcher_ability', { ability }),
   onPing: () => {
     const me = snapshot?.players.find((p) => p.userId === session?.user.id);
@@ -626,6 +704,8 @@ function initSocket(): void {
     }
     if (next.status === 'playing' && prevStatus !== 'playing') {
       matchChatMessages = [];
+      localPosReady = false;
+      wasReloadingLocally = false;
       ghostBackdrop.classList.remove('visible');
       document.body.classList.add('in-game');
       sceneManager.resize();
@@ -634,6 +714,10 @@ function initSocket(): void {
       touchControls.setVisible(true);
       audio.unlock();
       controller.setActive(true);
+      if (meNow?.role === 'investigator' && next.matchId !== lastAnnouncedMatchId) {
+        lastAnnouncedMatchId = next.matchId;
+        showSubtitle('Julian Vance', JULIAN_VOICE_LINES.enterHouse, 4600, true);
+      }
     } else if (next.status !== 'playing') {
       document.body.classList.remove('in-game');
       controller.setActive(false);
@@ -673,12 +757,38 @@ function initSocket(): void {
   });
 
   socket.on('chat:message', (msg) => {
+    remoteEntities.onPlayerTalking(msg.playerId, 2.5);
+    if (session && msg.playerId === session.user.id) {
+      localSpeakingUntil = performance.now() + 2500;
+    }
     if (snapshot?.status === 'playing') {
       matchChatMessages = [...matchChatMessages.slice(-14), msg];
     } else {
       lobbyChatMessages = [...lobbyChatMessages.slice(-14), msg];
       if (snapshot?.status === 'lobby') renderUI();
     }
+  });
+
+  socket.on('player:shot', (shot) => {
+    audio.playGunshot();
+    remoteEntities.onPlayerShot(shot);
+    if (session && shot.playerId === session.user.id) {
+      triggerFirstPersonShotFX(sceneManager.fpHands);
+    }
+  });
+
+  socket.on('player:callout', ({ playerId, username, text, realm }) => {
+    remoteEntities.onPlayerTalking(playerId, 2.8);
+    const me = snapshot?.players.find((p) => p.userId === session?.user.id);
+    const isMe = Boolean(session && playerId === session.user.id);
+    const crossRealm = Boolean(me && me.realm !== realm);
+    const displayLine = crossRealm
+      ? text
+          .split('')
+          .map((ch, idx) => (ch === ' ' ? ' ' : idx % 5 === 2 ? '·' : ch))
+          .join('')
+      : text;
+    showSubtitle(isMe ? 'Julian Vance' : username, displayLine, 3900, isMe);
   });
 
   socket.on('match:ended', async ({ matchId }) => {
@@ -806,9 +916,11 @@ function animate(now: number): void {
       if (now - lastInputSend >= 48) {
         lastInputSend = now;
         const inp = controller.sampleInput();
+        lastSampledForward = inp.forward;
+        lastSampledRight = inp.right;
         isMovingLocally = Math.hypot(inp.forward, inp.right) > 0.1;
         socket?.emit('player:input', inp);
-        if (isMovingLocally) {
+        if (isMovingLocally && !me.crouching) {
           audio.playFootstep(inp.sprint, me.realm === 'veil');
         }
       }
@@ -822,26 +934,171 @@ function animate(now: number): void {
         });
       }
 
+      const isReloading = me.reloadingUntilSec > snapshot.elapsedSec;
+      if (isReloading && !wasReloadingLocally) {
+        audio.playReloadClick();
+      }
+      wasReloadingLocally = isReloading;
+
+      if (
+        me.alive &&
+        me.role === 'investigator' &&
+        me.sanity < 28 &&
+        now - lastLowSanityVoiceAt > 28000
+      ) {
+        lastLowSanityVoiceAt = now;
+        showSubtitle('Julian Vance', JULIAN_VOICE_LINES.lowSanity, 4200, true);
+      }
+
       // Spectator camera when downed (cycles alive teammates with Arrow keys)
       const aliveTeammates = snapshot.players.filter((p) => p.alive && p.userId !== me.userId);
       const camTarget = !me.alive && aliveTeammates.length > 0
         ? aliveTeammates[spectateIndex % aliveTeammates.length]
         : me;
 
+      if (!localPosReady) {
+        smoothLocalX = camTarget.x;
+        smoothLocalZ = camTarget.z;
+        localPosReady = true;
+      } else {
+        smoothLocalX += (camTarget.x - smoothLocalX) * Math.min(1, dt * 15);
+        smoothLocalZ += (camTarget.z - smoothLocalZ) * Math.min(1, dt * 15);
+      }
+
+      const activeYaw = me.alive ? controller.yaw : camTarget.yaw;
+      const activePitch = me.alive ? controller.pitch : camTarget.pitch;
+      const yawDelta = activeYaw - prevLookYaw;
+      const pitchDelta = activePitch - prevLookPitch;
+      prevLookYaw = activeYaw;
+      prevLookPitch = activePitch;
+
+      const isAimingNow =
+        Boolean(controller.aiming) &&
+        me.alive &&
+        me.role === 'investigator' &&
+        !me.sprinting &&
+        !me.hidingSpotId &&
+        !isReloading;
+
+      const useThirdPerson =
+        cameraMode === 'third' &&
+        me.alive &&
+        me.role === 'investigator' &&
+        !me.hidingSpotId &&
+        camTarget.userId === me.userId;
+
       const bob = me.alive && isMovingLocally
         ? Math.sin(now * (me.sprinting ? 0.015 : 0.01)) * (me.sprinting ? 0.065 : 0.032)
         : Math.sin(now * 0.0022) * 0.012;
       const eyeY = (camTarget.crouching ? 1.05 : 1.62) + bob;
-      sceneManager.camera.position.x += (camTarget.x - sceneManager.camera.position.x) * Math.min(1, dt * 14);
-      sceneManager.camera.position.y += (eyeY - sceneManager.camera.position.y) * Math.min(1, dt * 10);
-      sceneManager.camera.position.z += (camTarget.z - sceneManager.camera.position.z) * Math.min(1, dt * 14);
+
       sceneManager.camera.rotation.order = 'YXZ';
-      sceneManager.camera.rotation.y = me.alive ? controller.yaw : camTarget.yaw;
-      sceneManager.camera.rotation.x = me.alive ? controller.pitch : camTarget.pitch;
+      if (useThirdPerson) {
+        const closedDoors = new Set<string>();
+        for (const d of snapshot.doors) {
+          if (!d.isOpen) closedDoors.add(d.id);
+        }
+        const fx = -Math.sin(activeYaw);
+        const fz = -Math.cos(activeYaw);
+        const rx = Math.cos(activeYaw);
+        const rz = -Math.sin(activeYaw);
+
+        const shoulderRight = isAimingNow ? 0.50 : 0.45;
+        const shoulderTargetX = smoothLocalX + rx * shoulderRight;
+        const shoulderTargetZ = smoothLocalZ + rz * shoulderRight;
+        const clampedShoulder = clampRayToWalls(
+          smoothLocalX,
+          smoothLocalZ,
+          shoulderTargetX,
+          shoulderTargetZ,
+          closedDoors,
+          0.20,
+        );
+
+        const desiredBack = isAimingNow ? 1.38 : 2.12;
+        const desiredCamX = clampedShoulder.x - fx * desiredBack;
+        const desiredCamZ = clampedShoulder.z - fz * desiredBack;
+        const clampedCam = clampRayToWalls(
+          clampedShoulder.x,
+          clampedShoulder.z,
+          desiredCamX,
+          desiredCamZ,
+          closedDoors,
+          0.24,
+        );
+
+        const thirdPersonY =
+          (camTarget.crouching ? 1.18 : 1.72) - activePitch * 0.58 + bob * 0.45;
+        const clampedCamY = Math.max(0.45, Math.min(3.25, thirdPersonY));
+
+        sceneManager.camera.position.x +=
+          (clampedCam.x - sceneManager.camera.position.x) * Math.min(1, dt * 18);
+        sceneManager.camera.position.y +=
+          (clampedCamY - sceneManager.camera.position.y) * Math.min(1, dt * 14);
+        sceneManager.camera.position.z +=
+          (clampedCam.z - sceneManager.camera.position.z) * Math.min(1, dt * 18);
+        sceneManager.camera.rotation.y = activeYaw;
+        sceneManager.camera.rotation.x = activePitch * 0.88 - 0.05;
+
+        const actualBackDist = Math.hypot(
+          clampedCam.x - clampedShoulder.x,
+          clampedCam.z - clampedShoulder.z,
+        );
+        sceneManager.setLanternCameraOffset(true, actualBackDist);
+      } else {
+        sceneManager.camera.position.set(
+          smoothLocalX,
+          sceneManager.camera.position.y + (eyeY - sceneManager.camera.position.y) * Math.min(1, dt * 12),
+          smoothLocalZ,
+        );
+        sceneManager.camera.rotation.y = activeYaw;
+        sceneManager.camera.rotation.x = activePitch;
+        sceneManager.setLanternCameraOffset(false, 0);
+      }
 
       const entityDist = Math.hypot(snapshot.entity.x - camTarget.x, snapshot.entity.z - camTarget.z);
       const emfLevel =
         entityDist < 4 ? 5 : entityDist < 7 ? 4 : entityDist < 11 ? 3 : entityDist < 15 ? 2 : 1;
+
+      // Smooth dynamic FOV for Aim-Down-Sights (58°) and Hunt Panic-Sprint (77°)
+      if (!dollScareActive) {
+        const targetFov = isAimingNow
+          ? 58
+          : me.sprinting && snapshot.entity.aiState === 'hunt' && entityDist < 10.5
+            ? 77
+            : 72;
+        if (Math.abs(sceneManager.camera.fov - targetFov) > 0.08) {
+          sceneManager.camera.fov += (targetFov - sceneManager.camera.fov) * Math.min(1, dt * 12);
+          sceneManager.camera.updateProjectionMatrix();
+        }
+      }
+
+      const showFpHands =
+        !useThirdPerson &&
+        me.alive &&
+        me.role === 'investigator' &&
+        !me.hidingSpotId &&
+        camTarget.userId === me.userId;
+      updateFirstPersonHandsRig(
+        sceneManager.fpHands,
+        {
+          visible: showFpHands,
+          moving: isMovingLocally,
+          sprinting: me.sprinting && isMovingLocally,
+          crouching: me.crouching,
+          aiming: isAimingNow,
+          reloading: isReloading,
+          lanternOn: controller.lanternOn && me.battery > 0.5,
+          carryingRelic: Boolean(me.carryingRelicId),
+          realm: me.realm,
+          sanity: me.sanity,
+          yawDelta,
+          pitchDelta,
+        },
+        dt,
+        now * 0.001,
+      );
+
       sceneManager.setRealmVisuals(camTarget.realm);
       sceneManager.ambientLight.intensity = !snapshot.powerOn
         ? 0.2
@@ -852,6 +1109,9 @@ function animate(now: number): void {
       audio.setRealm(camTarget.realm === 'veil');
       audio.updateHeartbeat(entityDist);
       audio.updateEmfBeep(emfLevel);
+      if (me.alive && me.role === 'investigator') {
+        audio.updateBreathing(me.stamina, me.sanity, me.sprinting);
+      }
       if (voiceClient?.enabled) {
         for (const other of snapshot.players) {
           if (other.userId !== session.user.id) {
@@ -879,17 +1139,31 @@ function animate(now: number): void {
       );
       if (dollDist < 2.4 && now - lastDollScareAt > 6500) {
         lastDollScareAt = now;
+        dollScareActive = true;
         bloodSplatter.classList.add('active');
         audio.playStinger();
         sceneManager.camera.fov = 56;
         sceneManager.camera.updateProjectionMatrix();
         window.setTimeout(() => {
+          dollScareActive = false;
           bloodSplatter.classList.remove('active');
           sceneManager.camera.fov = 72;
           sceneManager.camera.updateProjectionMatrix();
         }, 1450);
       }
-      remoteEntities.sync(snapshot, session.user.id, camTarget.realm, dt);
+      const isLocalSpeaking = now < localSpeakingUntil || Boolean(voiceClient?.enabled);
+      remoteEntities.sync(snapshot, session.user.id, camTarget.realm, dt, {
+        showLocalThirdPerson: useThirdPerson,
+        localX: smoothLocalX,
+        localZ: smoothLocalZ,
+        localYaw: activeYaw,
+        localPitch: activePitch,
+        localForward: isMovingLocally ? lastSampledForward : 0,
+        localRight: isMovingLocally ? lastSampledRight : 0,
+        localAiming: isAimingNow,
+        localSpeaking: now < localSpeakingUntil,
+        elapsedSec: now * 0.001,
+      });
 
       vignette.className = entityDist < 8 ? 'danger' : camTarget.realm === 'veil' ? 'veil' : '';
       hudView.renderPlaying(
@@ -902,6 +1176,10 @@ function animate(now: number): void {
         emfLevel,
         session.user.isGuest,
         lastSavedAt,
+        cameraMode,
+        isAimingNow,
+        subtitleData,
+        isLocalSpeaking && now < localSpeakingUntil,
       );
     }
   } else {
