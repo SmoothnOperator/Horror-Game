@@ -21,16 +21,17 @@ export class PauseModal {
           <div class="title" style="font-size:1.65rem; text-align:center;">Paused</div>
           <div id="pause-save-note" class="subtitle" style="text-align:center;">The house waits for no one.</div>
 
-          <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:16px; font-size:0.82rem; color:#c8c2cc;">
-            <label>Mouse Sensitivity
+          <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:14px; font-size:0.78rem; color:#e6e1d7;">
+            <label>Mouse Sensitivity <strong id="val-sens" style="float:right; color:#d4a44e;">2.4</strong>
               <input id="opt-sens" type="range" min="1" max="5" step="0.2" value="2.4" style="width:100%; margin-top:4px;" />
             </label>
-            <label>Master Volume
+            <label>Master Volume <strong id="val-vol" style="float:right; color:#d4a44e;">85%</strong>
               <input id="opt-vol" type="range" min="0" max="1" step="0.05" value="0.85" style="width:100%; margin-top:4px;" />
             </label>
-            <label>Brightness
+            <label>Brightness <strong id="val-bright" style="float:right; color:#d4a44e;">1.08</strong>
               <input id="opt-bright" type="range" min="0.7" max="1.8" step="0.05" value="1.08" style="width:100%; margin-top:4px;" />
             </label>
+            <button id="opt-reset" style="padding:5px 10px; font-size:0.68rem; align-self:flex-end;">Reset Defaults</button>
           </div>
 
           <div style="display:flex; flex-direction:column; gap:9px;">
@@ -44,14 +45,30 @@ export class PauseModal {
     `;
     document.body.appendChild(this.el);
 
+    const sensVal = this.el.querySelector('#val-sens') as HTMLElement;
+    const volVal = this.el.querySelector('#val-vol') as HTMLElement;
+    const brightVal = this.el.querySelector('#val-bright') as HTMLElement;
+
     (this.el.querySelector('#opt-sens') as HTMLInputElement).addEventListener('input', (e) => {
-      callbacks.onSensitivity(Number((e.target as HTMLInputElement).value));
+      const v = Number((e.target as HTMLInputElement).value);
+      sensVal.textContent = v.toFixed(1);
+      callbacks.onSensitivity(v);
     });
     (this.el.querySelector('#opt-vol') as HTMLInputElement).addEventListener('input', (e) => {
-      callbacks.onVolume(Number((e.target as HTMLInputElement).value));
+      const v = Number((e.target as HTMLInputElement).value);
+      volVal.textContent = `${Math.round(v * 100)}%`;
+      callbacks.onVolume(v);
     });
     (this.el.querySelector('#opt-bright') as HTMLInputElement).addEventListener('input', (e) => {
-      callbacks.onBrightness(Number((e.target as HTMLInputElement).value));
+      const v = Number((e.target as HTMLInputElement).value);
+      brightVal.textContent = v.toFixed(2);
+      callbacks.onBrightness(v);
+    });
+    this.el.querySelector('#opt-reset')?.addEventListener('click', () => {
+      this.setControlValues({ sensitivity: 2.4, volume: 0.85, brightness: 1.08 });
+      callbacks.onSensitivity(2.4);
+      callbacks.onVolume(0.85);
+      callbacks.onBrightness(1.08);
     });
 
     this.el.querySelector('#pause-resume')?.addEventListener('click', () => callbacks.onResume());
@@ -86,12 +103,18 @@ export class PauseModal {
   public setControlValues(vals: { sensitivity?: number; volume?: number; brightness?: number }): void {
     if (typeof vals.sensitivity === 'number') {
       (this.el.querySelector('#opt-sens') as HTMLInputElement).value = String(vals.sensitivity);
+      const sv = this.el.querySelector('#val-sens');
+      if (sv) sv.textContent = vals.sensitivity.toFixed(1);
     }
     if (typeof vals.volume === 'number') {
       (this.el.querySelector('#opt-vol') as HTMLInputElement).value = String(vals.volume);
+      const vv = this.el.querySelector('#val-vol');
+      if (vv) vv.textContent = `${Math.round(vals.volume * 100)}%`;
     }
     if (typeof vals.brightness === 'number') {
       (this.el.querySelector('#opt-bright') as HTMLInputElement).value = String(vals.brightness);
+      const bv = this.el.querySelector('#val-bright');
+      if (bv) bv.textContent = vals.brightness.toFixed(2);
     }
   }
 }

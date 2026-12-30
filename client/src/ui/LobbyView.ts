@@ -344,7 +344,7 @@ export class LobbyView {
           </div>
 
           <div style="border-top:1px solid var(--line); padding-top:14px;">
-            <select id="diff-select" style="width:100%; margin-bottom:8px;">
+            <select id="diff-select" style="width:100%; margin-bottom:4px;">
               <option value="story">Mode: Story (Forgiving)</option>
               <option value="normal" selected>Mode: Normal (Balanced)</option>
               <option value="hard">Mode: Hard (Faster Hunts)</option>
@@ -352,12 +352,13 @@ export class LobbyView {
               <option value="insanity">Mode: Insanity (Dark + No Bell)</option>
               <option value="endless">Mode: Endless Haunt (2× Drain)</option>
             </select>
+            <div id="mode-desc" style="font-size:0.66rem; color:var(--muted); margin-bottom:8px;">Balanced patrol speed &amp; sanity drain.</div>
             <button id="create-btn" class="primary" style="width:100%; padding:11px; margin-bottom:6px;">Create Room</button>
             <button id="quickplay-btn" style="width:100%; padding:9px;">Quick Play</button>
           </div>
 
           <div class="row" style="margin-bottom:0;">
-            <input id="code-input" placeholder="Code" maxlength="6" style="text-transform:uppercase; font-family:var(--font-mono);" />
+            <input id="code-input" placeholder="Code or link" maxlength="120" style="text-transform:uppercase; font-family:var(--font-mono);" />
             <button id="join-btn">Join</button>
           </div>
 
@@ -435,7 +436,13 @@ export class LobbyView {
                 </div>
                 <div class="challenge-card">
                   <div>
-                    <div style="font-size:0.64rem; color:var(--accent-bright); letter-spacing:0.14em; text-transform:uppercase;">Daily Challenge</div>
+                    <div style="font-size:0.64rem; color:var(--accent-bright); letter-spacing:0.14em; text-transform:uppercase;">How To Play</div>
+                    <div style="margin-top:3px; color:#d8d2c8;"><strong>1.</strong> Stand in Seance Circle &amp; press <strong>[Q]</strong> &nbsp;→&nbsp; <strong>2.</strong> Grab 3 relics <strong>[E]</strong> &nbsp;→&nbsp; <strong>3.</strong> Teammate rings Recall Bell <strong>[R]</strong></div>
+                  </div>
+                </div>
+                <div class="challenge-card" style="margin-top:8px;">
+                  <div>
+                    <div style="font-size:0.64rem; color:var(--warn); letter-spacing:0.14em; text-transform:uppercase;">Daily Challenge</div>
                     <div style="margin-top:2px;">Anchor 3 relics inside <em>The Veil</em> and escape alive</div>
                   </div>
                   <span style="font-family:var(--font-mono); color:var(--warn);">+120 XP</span>
@@ -448,17 +455,34 @@ export class LobbyView {
 
     root.querySelector('#resume-run-btn')?.addEventListener('click', () => handlers.onResumeRun());
     root.querySelector('#discard-save-btn')?.addEventListener('click', () => handlers.onDiscardSave());
+    const modeHelp: Record<string, string> = {
+      story: 'Slow entity & 0.55× drain — great for learning.',
+      normal: 'Balanced patrol speed & sanity drain.',
+      hard: 'Faster hunts & 1.15× drain.',
+      nightmare: 'Relentless speed & 1.35× drain.',
+      insanity: 'Starts Pitch Black + No Recall Bell + One Life.',
+      endless: 'Extreme 1.75× tether & sanity drain.',
+    };
+    const diffSel = root.querySelector('#diff-select') as HTMLSelectElement;
+    const modeDesc = root.querySelector('#mode-desc') as HTMLElement;
+    diffSel?.addEventListener('change', () => {
+      if (modeDesc) modeDesc.textContent = modeHelp[diffSel.value] ?? '';
+    });
+
     root.querySelector('#create-btn')?.addEventListener('click', () => {
-      const diff = (root.querySelector('#diff-select') as HTMLSelectElement).value as Difficulty;
+      const diff = diffSel.value as Difficulty;
       handlers.onCreateRoom(diff);
     });
     root.querySelector('#quickplay-btn')?.addEventListener('click', () => {
-      const diff = (root.querySelector('#diff-select') as HTMLSelectElement).value as Difficulty;
+      const diff = diffSel.value as Difficulty;
       handlers.onQuickPlay(diff);
     });
     root.querySelector('#join-btn')?.addEventListener('click', () => {
-      const code = (root.querySelector('#code-input') as HTMLInputElement).value.trim().toUpperCase();
-      handlers.onJoinRoom(code);
+      let raw = (root.querySelector('#code-input') as HTMLInputElement).value.trim().toUpperCase();
+      // Auto-extract room code if someone pastes a full invite link
+      const match = raw.match(/ROOM=([A-Z0-9]{4,8})/);
+      if (match) raw = match[1];
+      handlers.onJoinRoom(raw);
     });
     root.querySelectorAll('[data-join-code]').forEach((el) => {
       el.addEventListener('click', () => {
@@ -539,9 +563,9 @@ export class LobbyView {
           <div class="slots-grid">${slotsHtml}</div>
 
           <div style="display:flex; gap:14px; font-size:0.78rem; margin-bottom:10px; flex-wrap:wrap; color:var(--muted);">
-            <label><input type="checkbox" id="mut-pitch" ${m.pitchBlack ? 'checked' : ''} ${isHost ? '' : 'disabled'} /> Pitch Black</label>
-            <label><input type="checkbox" id="mut-nobell" ${m.noRecallBell ? 'checked' : ''} ${isHost ? '' : 'disabled'} /> No Recall Bell</label>
-            <label><input type="checkbox" id="mut-onelife" ${m.oneLife ? 'checked' : ''} ${isHost ? '' : 'disabled'} /> One Life</label>
+            <label title="Start with house lights off until Breaker Box is flipped"><input type="checkbox" id="mut-pitch" ${m.pitchBlack ? 'checked' : ''} ${isHost ? '' : 'disabled'} /> Pitch Black</label>
+            <label title="Disable Recall Bell teammate rescues"><input type="checkbox" id="mut-nobell" ${m.noRecallBell ? 'checked' : ''} ${isHost ? '' : 'disabled'} /> No Recall Bell</label>
+            <label title="Downed players cannot be revived"><input type="checkbox" id="mut-onelife" ${m.oneLife ? 'checked' : ''} ${isHost ? '' : 'disabled'} /> One Life</label>
           </div>
 
           <div style="background:rgba(0,0,0,0.3); border:1px solid var(--line); padding:8px; margin-bottom:12px;">
@@ -552,10 +576,13 @@ export class LobbyView {
             </div>
           </div>
 
-          <div class="row" style="justify-content:flex-end; margin-bottom:0; flex-wrap:wrap;">
-            <button id="role-btn">${me?.role === 'watcher' ? 'Switch to Investigator' : 'Play The Watcher (1v4)'}</button>
-            <button id="ready-btn">${me?.ready ? 'Unready' : 'Ready Up'}</button>
-            ${isHost ? '<button id="start-btn" class="primary">Enter The House</button>' : ''}
+          <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:0; flex-wrap:wrap;">
+            <span style="font-size:0.7rem; color:var(--muted);">${isHost ? 'Share code → Ready Up → Start' : 'Waiting for host to start...'}</span>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button id="role-btn" title="Switch between Investigator (co-op) and playable Watcher (1v4)">${me?.role === 'watcher' ? 'Switch to Investigator' : 'Play The Watcher (1v4)'}</button>
+              <button id="ready-btn">${me?.ready ? 'Unready' : 'Ready Up'}</button>
+              ${isHost ? '<button id="start-btn" class="primary">Enter The House</button>' : ''}
+            </div>
           </div>
           <div class="error-msg">${escapeHtml(error)}</div>
         </div>

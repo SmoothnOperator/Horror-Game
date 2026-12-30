@@ -121,17 +121,31 @@ export class HudView {
       })
       .join('');
 
+    const emfWord = emfLevel >= 4 ? 'DANGER' : emfLevel >= 2 ? 'NEAR' : 'SAFE';
+    const emfWordColor = emfLevel >= 4 ? '#e05858' : emfLevel >= 2 ? '#d4a44e' : '#68b074';
+    const objective =
+      me.role === 'watcher'
+        ? 'Hunt all investigators before 3 relics are anchored'
+        : !me.alive
+          ? 'Downed — wait for revive [E] or press Arrow keys to spectate'
+          : me.carryingRelicId
+            ? 'Bring relic back to Seance Circle [E]'
+            : me.realm === 'veil'
+              ? `Find relics in The Veil (${snapshot.relicsDeposited}/${snapshot.relicsRequired})`
+              : `Enter Seance Circle ahead & press [Q] (${snapshot.relicsDeposited}/${snapshot.relicsRequired})`;
+
     const html = `
       <div class="hud">
         <div class="hud-top-left">
           <div class="hud-pill ${realmClass}">${realmLabel}</div>
           <div class="hud-pill">${escapeHtml(roomName)}</div>
+          <div class="hud-pill" style="border-left-color:#d4a44e; color:#f0e6d2;">${escapeHtml(objective)}</div>
           ${teamStripHtml}
         </div>
 
         <div class="hud-top-right">
           <div class="hud-pill mono">${timerStr} · RELICS <strong>${snapshot.relicsDeposited}/${snapshot.relicsRequired}</strong></div>
-          <div class="hud-pill mono">${escapeHtml(snapshot.roomCode)}${rttMs !== null ? ` · ${rttMs}ms` : ''}</div>
+          <div class="hud-pill mono">ROOM ${escapeHtml(snapshot.roomCode)}${rttMs !== null ? ` · ${rttMs}ms` : ''}</div>
           <div class="hud-pill mono" style="color:${isGuest ? '#e0cf9f' : '#a8d1a0'};">
             ${
               isGuest
@@ -143,7 +157,10 @@ export class HudView {
           </div>
           <div class="hud-pill mono" style="display:flex; align-items:center;">
             EMF <span class="emf-strip">${emfBars}</span>
-            <span style="margin-left:10px;">SALT <strong>${me.saltCharges}</strong> · BAT <strong>${me.battery}%</strong></span>
+            <strong style="margin-left:6px; color:${emfWordColor};">${emfWord}</strong>
+          </div>
+          <div class="hud-pill mono" style="color:${me.battery < 25 ? '#d4a44e' : 'inherit'};">
+            SALT [Z] <strong>${me.saltCharges}</strong> · BAT [F] <strong>${me.battery}%</strong>
           </div>
           ${me.carryingRelicId ? '<div class="hud-pill veil">Carrying Relic</div>' : ''}
         </div>
@@ -210,8 +227,30 @@ export class HudView {
   ): void {
     this.lastHtml = '';
     const won = snapshot.outcome === 'escaped';
+    const scoreboardHtml = `
+      <table class="leaderboard-table" style="margin:12px 0; text-align:left;">
+        <thead>
+          <tr><th>Investigator</th><th>Role</th><th>Status</th><th>Relics</th><th>Rescues</th><th>Sanity</th></tr>
+        </thead>
+        <tbody>
+          ${snapshot.players
+            .map(
+              (p) => `<tr>
+                <td>${escapeHtml(p.username)}</td>
+                <td>${p.role === 'watcher' ? 'WATCHER' : 'INV'}</td>
+                <td style="color:${p.alive ? 'var(--ok)' : '#e06666'};">${p.alive ? 'ALIVE' : 'DOWN'}</td>
+                <td>${p.relicsCollected}</td>
+                <td>${p.rescues}</td>
+                <td>${p.sanity}%</td>
+              </tr>`,
+            )
+            .join('')}
+        </tbody>
+      </table>
+    `;
+
     const timelineHtml = timeline.length
-      ? `<ul class="player-list" style="max-height:170px; overflow-y:auto; text-align:left; margin:14px 0;">
+      ? `<ul class="player-list" style="max-height:140px; overflow-y:auto; text-align:left; margin:10px 0 14px;">
           ${timeline
             .map((e) => {
               const mm = String(Math.floor(e.elapsedSec / 60)).padStart(2, '0');
@@ -229,12 +268,13 @@ export class HudView {
             ${won ? 'Escaped' : 'Claimed'}
           </div>
           <div class="subtitle">
-            Relics Anchored: ${snapshot.relicsDeposited}/${snapshot.relicsRequired} · Time: ${Math.round(snapshot.elapsedSec)}s
+            ${won ? 'All 3 relics anchored — the house is sealed.' : 'The entity claimed every soul.'} · Time: ${Math.round(snapshot.elapsedSec)}s
           </div>
+          ${scoreboardHtml}
           ${timelineHtml}
           <div class="row" style="justify-content:center;">
-            <button id="rematch-btn" class="primary">Play Again</button>
-            <button id="return-btn">Back to Lobby</button>
+            <button id="rematch-btn" class="primary">Play Again (Keep Party)</button>
+            <button id="return-btn">Leave Room</button>
           </div>
         </div>
       </div>
