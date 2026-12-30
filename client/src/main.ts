@@ -44,6 +44,7 @@ const uiRoot = document.getElementById('ui-root') as HTMLElement;
 const vignette = document.getElementById('vignette') as HTMLElement;
 const bloodSplatter = document.getElementById('blood-splatter') as HTMLElement;
 const ghostBackdrop = document.getElementById('ghost-backdrop') as HTMLElement;
+ghostBackdrop.style.backgroundImage = `linear-gradient(90deg, rgba(4,5,4,0.9) 0%, rgba(4,5,4,0.48) 36%, rgba(4,5,4,0.08) 72%, rgba(4,5,4,0.32) 100%), linear-gradient(180deg, rgba(4,5,4,0.4) 0%, transparent 24%, transparent 72%, rgba(4,5,4,0.72) 100%), url('${import.meta.env.BASE_URL}hero-haunted.jpg')`;
 const toasts = new ToastManager(document.getElementById('toast-layer') as HTMLElement);
 let lastDollScareAt = 0;
 let camLookX = 1.65;
