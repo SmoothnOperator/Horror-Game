@@ -35,35 +35,10 @@ html, body {
 #game-canvas {
   position: fixed;
   inset: 0;
-  width: 100vw;
-  height: 100dvh;
-  z-index: 0;
+  width: 100%;
+  height: 100%;
   display: block;
   filter: contrast(1.06) saturate(0.84);
-}
-
-/* Dark horror scrollbars (replaces bright default Windows scrollbars) */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(166, 28, 28, 0.55) rgba(8, 9, 11, 0.45);
-}
-
-*::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-*::-webkit-scrollbar-track {
-  background: rgba(8, 9, 11, 0.5);
-}
-
-*::-webkit-scrollbar-thumb {
-  background: rgba(166, 28, 28, 0.55);
-  border-radius: 3px;
-}
-
-*::-webkit-scrollbar-thumb:hover {
-  background: rgba(204, 41, 41, 0.85);
 }
 
 #haunt-fog {
@@ -72,9 +47,10 @@ html, body {
   pointer-events: none;
   z-index: 2;
   background:
-    radial-gradient(ellipse 68% 34% at 18% 96%, rgba(128, 22, 22, 0.26) 0%, transparent 62%),
-    radial-gradient(ellipse 58% 30% at 84% 92%, rgba(96, 20, 20, 0.22) 0%, transparent 64%);
-  animation: fogDrift 14s ease-in-out infinite alternate;
+    radial-gradient(ellipse 68% 34% at 18% 96%, rgba(128, 22, 22, 0.28) 0%, transparent 62%),
+    radial-gradient(ellipse 58% 30% at 84% 92%, rgba(96, 20, 20, 0.24) 0%, transparent 64%);
+  animation: fogDrift 12s ease-in-out infinite alternate;
+  mix-blend-mode: screen;
 }
 
 @keyframes fogDrift {
@@ -92,37 +68,30 @@ html, body {
   background-size: cover;
   background-position: 55% 32%;
   opacity: 0;
-  visibility: hidden;
   transform-origin: 55% 36%;
-  transform: perspective(1150px) rotateX(var(--ry, 0deg)) rotateY(var(--rx, 0deg)) translate3d(var(--px, 0px), var(--py, 0px), 0) scale(1.02);
-  filter: brightness(0.96) contrast(1.16) saturate(1.06);
-  will-change: transform;
+  will-change: transform, filter;
+  image-rendering: -webkit-optimize-contrast;
   backface-visibility: hidden;
-  transition: opacity 0.45s ease, visibility 0.45s ease;
-  animation: none;
+  transition: opacity 0.65s ease;
+  animation: re3dDepth 16s ease-in-out infinite alternate, hauntedFlicker 10s steps(1, end) infinite;
 }
 
 #ghost-backdrop.visible {
   opacity: 1;
-  visibility: visible;
-  animation: re3dDepth 16s ease-in-out infinite alternate;
-}
-
-/* Ensure the live 3D WebGL scene is completely unobstructed during gameplay */
-body.in-game #ghost-backdrop,
-body.in-game #haunt-fog,
-body.in-game #ash-layer,
-body.in-game #cursor-light {
-  display: none;
-  animation: none;
 }
 
 @keyframes re3dDepth {
   0% {
     transform: perspective(1150px) rotateX(var(--ry, 0deg)) rotateY(var(--rx, 0deg)) translate3d(var(--px, 0px), var(--py, 0px), 0) scale(1.01);
+    filter: url(#ghost-sharpen) brightness(0.92) contrast(1.16) saturate(1.04);
+  }
+  50% {
+    transform: perspective(1150px) rotateX(var(--ry, 0deg)) rotateY(var(--rx, 0deg)) translate3d(calc(var(--px, 0px) - 0.3%), calc(var(--py, 0px) - 0.2%), 0) scale(1.032);
+    filter: url(#ghost-sharpen) brightness(1.02) contrast(1.22) saturate(1.12);
   }
   100% {
-    transform: perspective(1150px) rotateX(var(--ry, 0deg)) rotateY(var(--rx, 0deg)) translate3d(calc(var(--px, 0px) + 0.35%), calc(var(--py, 0px) - 0.2%), 0) scale(1.038);
+    transform: perspective(1150px) rotateX(var(--ry, 0deg)) rotateY(var(--rx, 0deg)) translate3d(calc(var(--px, 0px) + 0.3%), calc(var(--py, 0px) + 0.15%), 0) scale(1.042);
+    filter: url(#ghost-sharpen) brightness(0.95) contrast(1.18) saturate(1.08);
   }
 }
 
@@ -160,11 +129,12 @@ body.in-game #cursor-light {
   z-index: 3;
   background: radial-gradient(
     420px circle at var(--mx, 34%) var(--my, 46%),
-    rgba(214, 152, 118, 0.09) 0%,
-    rgba(166, 32, 32, 0.05) 36%,
+    rgba(214, 152, 118, 0.11) 0%,
+    rgba(166, 32, 32, 0.06) 36%,
     transparent 70%
   );
-  will-change: background;
+  transition: background 0.08s linear;
+  mix-blend-mode: screen;
 }
 
 @keyframes hauntedFlicker {
@@ -363,16 +333,13 @@ body.in-game #cursor-light {
 #vignette::before {
   content: '';
   position: fixed;
-  inset: 0;
+  inset: -20%;
   pointer-events: none;
-  opacity: 0.032;
-  background-image: repeating-linear-gradient(
-    0deg,
-    rgba(255, 255, 255, 0.08) 0px,
-    rgba(255, 255, 255, 0.08) 1px,
-    transparent 1px,
-    transparent 3px
-  );
+  opacity: 0.038;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  background-size: 220px 220px;
+  animation: filmGrainShift 0.55s steps(4) infinite;
+  mix-blend-mode: overlay;
 }
 
 @keyframes filmGrainShift {
@@ -405,17 +372,8 @@ body.in-game #cursor-light {
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  z-index: 28;
+  z-index: 40;
   pointer-events: none;
-  max-width: min(560px, 90vw);
-}
-
-body.in-game #toast-layer {
-  top: 66px;
-}
-
-body.in-game .hud-top-right {
-  top: 58px;
 }
 
 .toast {
@@ -452,7 +410,7 @@ body.in-game .hud-top-right {
   align-items: center;
   gap: 8px;
   padding: 7px 13px;
-  background: rgba(8, 9, 11, 0.84);
+  background: rgba(8, 9, 11, 0.72);
   border: 1px solid rgba(230, 224, 212, 0.2);
   border-left: 2px solid var(--accent-bright);
   color: #e6e1d7;
@@ -461,8 +419,9 @@ body.in-game .hud-top-right {
   font-weight: 500;
   letter-spacing: 0.14em;
   text-transform: uppercase;
+  backdrop-filter: blur(8px);
   cursor: pointer;
-  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
 
 #sound-toggle:hover {
@@ -661,9 +620,8 @@ body.in-game .hud-top-right {
 .auth-panel {
   position: relative;
   overflow: hidden;
-  width: min(440px, 100%);
-  max-height: calc(100dvh - 36px);
-  overflow-x: hidden;
+  width: min(400px, 100%);
+  max-height: calc(100dvh - 40px);
   overflow-y: auto;
   background:
     radial-gradient(ellipse 90% 55% at 50% 0%, rgba(166, 28, 28, 0.22) 0%, transparent 62%),
@@ -675,31 +633,30 @@ body.in-game .hud-top-right {
       transparent 1px,
       transparent 3px
     ),
-    rgba(8, 9, 11, 0.88);
+    rgba(8, 9, 11, 0.78);
   border: 1px solid rgba(230, 224, 212, 0.12);
   border-top: 2px solid rgba(204, 41, 41, 0.65);
   border-bottom: 1px solid rgba(230, 224, 212, 0.28);
-  padding: 26px 26px;
+  padding: 30px 28px;
+  backdrop-filter: blur(10px) contrast(1.08);
   box-shadow:
     0 28px 80px rgba(0, 0, 0, 0.88),
     0 0 0 1px rgba(166, 28, 28, 0.14),
     inset 0 1px 32px rgba(166, 28, 28, 0.14),
     inset 0 -24px 48px rgba(0, 0, 0, 0.65);
-  animation: authReveal 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.auth-panel.no-enter-anim {
-  animation: panelRimPulse 5.2s ease-in-out infinite;
+  animation: authReveal 0.75s cubic-bezier(0.22, 1, 0.36, 1) both, panelRimPulse 5.2s ease-in-out 0.8s infinite;
 }
 
 .auth-panel::before {
   content: '';
   position: absolute;
-  inset: 0;
+  inset: -40%;
   pointer-events: none;
-  opacity: 0.06;
-  background-image: radial-gradient(rgba(230, 224, 212, 0.3) 0.5px, transparent 0.5px);
-  background-size: 4px 4px;
+  opacity: 0.11;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.92' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='1'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+  animation: filmGrainShift 0.6s steps(3) infinite;
+  mix-blend-mode: soft-light;
 }
 
 .auth-panel::after {
@@ -707,8 +664,8 @@ body.in-game .hud-top-right {
   position: absolute;
   left: 0;
   right: 0;
-  top: 0;
-  height: 22%;
+  top: -30%;
+  height: 26%;
   pointer-events: none;
   background: linear-gradient(
     180deg,
@@ -798,9 +755,8 @@ body.in-game .hud-top-right {
 .google-btn-slot {
   min-height: 42px;
   display: flex;
-  flex-direction: column;
   justify-content: center;
-  align-items: stretch;
+  align-items: center;
 }
 
 .google-auth-btn {
@@ -818,16 +774,9 @@ body.in-game .hud-top-right {
   text-transform: uppercase;
 }
 
-.google-auth-btn:hover:not(:disabled) {
+.google-auth-btn:hover {
   background: rgba(255, 255, 255, 0.1);
   border-color: rgba(230, 224, 212, 0.45);
-}
-
-.google-auth-btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-  transform: none;
-  box-shadow: none;
 }
 
 .status-ember {
@@ -848,10 +797,10 @@ body.in-game .hud-top-right {
 }
 
 @keyframes scanBand {
-  0% { transform: translateY(-100%); opacity: 0; }
+  0% { top: -30%; opacity: 0; }
   12% { opacity: 0.85; }
-  65% { transform: translateY(380%); opacity: 0.65; }
-  70%, 100% { transform: translateY(420%); opacity: 0; }
+  65% { top: 112%; opacity: 0.65; }
+  70%, 100% { top: 115%; opacity: 0; }
 }
 
 .auth-panel button {
@@ -890,10 +839,9 @@ body.in-game .hud-top-right {
   position: relative;
   display: inline-block;
   font-family: var(--font-display);
-  font-size: clamp(2.05rem, 3.6vw, 3rem);
+  font-size: clamp(2.6rem, 5vw, 3.8rem);
   font-weight: 700;
-  letter-spacing: 0.18em;
-  white-space: nowrap;
+  letter-spacing: 0.24em;
   text-transform: uppercase;
   color: #efeae0;
   line-height: 1.02;
@@ -924,10 +872,12 @@ body.in-game .hud-top-right {
 
 @keyframes titleBreathe {
   0%, 100% {
+    letter-spacing: 0.24em;
     text-shadow: 0 4px 24px rgba(0, 0, 0, 0.95), 0 0 16px rgba(166, 28, 28, 0.24);
   }
   50% {
-    text-shadow: 0 4px 28px rgba(0, 0, 0, 0.98), 0 0 32px rgba(204, 41, 41, 0.62), 0 0 54px rgba(120, 12, 12, 0.38);
+    letter-spacing: 0.27em;
+    text-shadow: 0 4px 28px rgba(0, 0, 0, 0.98), 0 0 32px rgba(204, 41, 41, 0.62), 0 0 60px rgba(120, 12, 12, 0.42);
   }
 }
 
@@ -995,8 +945,8 @@ body.in-game .hud-top-right {
 }
 
 @keyframes subPulse {
-  0%, 100% { opacity: 0.88; }
-  50% { opacity: 1; }
+  0%, 100% { letter-spacing: 0.32em; filter: drop-shadow(0 0 6px rgba(204, 41, 41, 0.28)); }
+  50% { letter-spacing: 0.34em; filter: drop-shadow(0 0 12px rgba(204, 41, 41, 0.7)); }
 }
 
 @keyframes lineSweep {
@@ -1018,28 +968,18 @@ body.in-game .hud-top-right {
 }
 
 .glass-panel {
-  background: rgba(10, 11, 13, 0.86);
+  background: var(--surface);
   border-right: 1px solid var(--line-strong);
-  padding: clamp(14px, 1.8vh, 22px) clamp(14px, 1.6vw, 20px);
+  padding: clamp(16px, 2.2vh, 26px) clamp(16px, 1.8vw, 22px);
+  backdrop-filter: blur(8px);
 }
 
 .hub-rail {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: clamp(8px, 1.4vh, 12px);
   max-height: 100dvh;
   overflow-y: auto;
-}
-
-.hub-rail .title {
-  font-size: 1.4rem !important;
-  letter-spacing: 0.12em;
-  white-space: nowrap;
-}
-
-.hub-rail .nav-btn {
-  padding: 7px 10px;
-  font-size: 0.72rem;
 }
 
 .hub-main {
@@ -1062,10 +1002,11 @@ body.in-game .hud-top-right {
 
 .stat-box {
   position: relative;
-  background: rgba(10, 11, 13, 0.82);
+  background: rgba(10, 11, 13, 0.72);
   border: 1px solid var(--line);
   border-bottom: 2px solid var(--accent);
   padding: 12px 14px;
+  backdrop-filter: blur(6px);
   box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.45);
 }
 
@@ -1104,8 +1045,9 @@ body.in-game .hud-top-right {
 }
 
 .hub-table-panel {
-  background: rgba(8, 9, 11, 0.76);
+  background: rgba(8, 9, 11, 0.62);
   border: 1px solid rgba(230, 224, 212, 0.14);
+  backdrop-filter: blur(6px);
   box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.42);
 }
 
@@ -1165,7 +1107,7 @@ body.in-game .hud-top-right {
 
 .challenge-card {
   position: relative;
-  background: rgba(10, 11, 13, 0.82);
+  background: rgba(10, 11, 13, 0.76);
   border: 1px solid var(--line);
   border-left: 3px solid var(--accent-bright);
   padding: 12px 16px;
@@ -1175,6 +1117,7 @@ body.in-game .hud-top-right {
   align-items: center;
   gap: 12px;
   font-size: 0.8rem;
+  backdrop-filter: blur(6px);
   box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.45);
 }
 
@@ -1292,7 +1235,7 @@ body.in-game .hud-top-right {
   margin-bottom: 10px;
 }
 
-input:not([type="checkbox"]):not([type="range"]), select {
+input:not([type="checkbox"]), select {
   flex: 1;
   min-width: 0;
   width: 100%;
@@ -1316,72 +1259,10 @@ select option {
 }
 
 input[type="checkbox"] {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 15px;
-  height: 15px;
-  border: 1px solid var(--line-strong);
-  background: rgba(8, 9, 11, 0.92);
-  margin-right: 7px;
-  cursor: pointer;
-  display: inline-grid;
-  place-content: center;
-  flex-shrink: 0;
-}
-
-input[type="checkbox"]::before {
-  content: '';
-  width: 8px;
-  height: 8px;
-  transform: scale(0);
-  transition: transform 0.12s ease;
-  background: var(--accent-bright);
-  box-shadow: 0 0 6px rgba(204, 41, 41, 0.7);
-}
-
-input[type="checkbox"]:checked {
-  border-color: var(--accent-bright);
-}
-
-input[type="checkbox"]:checked::before {
-  transform: scale(1);
-}
-
-input[type="checkbox"]:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-input[type="range"] {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: 4px;
-  background: rgba(230, 224, 212, 0.16);
-  border: none;
-  outline: none;
-  padding: 0;
-  cursor: pointer;
-}
-
-input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
   width: 14px;
   height: 14px;
-  background: var(--accent-bright);
-  border: 1px solid #efeae0;
-  box-shadow: 0 0 8px rgba(204, 41, 41, 0.7);
-  cursor: pointer;
-}
-
-input[type="range"]::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border-radius: 0;
-  background: var(--accent-bright);
-  border: 1px solid #efeae0;
-  box-shadow: 0 0 8px rgba(204, 41, 41, 0.7);
+  accent-color: var(--accent-bright);
+  margin-right: 6px;
   cursor: pointer;
 }
 
@@ -1686,17 +1567,15 @@ button.primary:hover::after {
     padding: 16px clamp(20px, 5vw, 72px) 64px;
   }
   .auth-panel {
-    width: min(410px, 100%);
-    max-height: calc(100dvh - 82px);
-    padding: 18px 20px;
+    width: min(370px, 100%);
+    padding: 22px 22px;
   }
   .hero-title {
-    font-size: clamp(1.9rem, 3.2vw, 2.55rem);
-    white-space: nowrap;
+    font-size: clamp(2.1rem, 4vw, 3rem);
   }
   .hero-sub {
-    margin: 6px 0 14px;
-    padding-bottom: 8px;
+    margin: 8px 0 16px;
+    padding-bottom: 10px;
   }
   .stats-strip {
     gap: 8px;
@@ -1838,9 +1717,8 @@ button.primary:hover::after {
     max-height: none;
   }
   .hero-title {
-    font-size: clamp(1.65rem, 7.6vw, 2.2rem);
-    letter-spacing: 0.14em;
-    white-space: nowrap;
+    font-size: clamp(1.85rem, 8.8vw, 2.5rem);
+    letter-spacing: 0.16em;
   }
   .hero-sub {
     font-size: 0.62rem;
@@ -1848,7 +1726,7 @@ button.primary:hover::after {
     margin: 6px 0 14px;
     padding-bottom: 10px;
   }
-  input:not([type="checkbox"]):not([type="range"]), select {
+  input:not([type="checkbox"]), select {
     font-size: 16px; /* Prevents iOS Safari auto-zoom on focus */
     padding: 10px;
   }

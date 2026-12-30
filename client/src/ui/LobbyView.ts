@@ -68,7 +68,6 @@ export interface LobbyHandlers {
 
 export class LobbyView {
   private authMode: 'guest' | 'login' | 'register' = 'login';
-  private authEntered = false;
 
   public renderAuth(
     root: HTMLElement,
@@ -76,11 +75,8 @@ export class LobbyView {
     googleClientId: string | null,
     handlers: LobbyHandlers,
     serverHealth: ServerHealth | null = null,
-    skipEnterAnim = false,
   ): void {
     const mode = this.authMode;
-    const shouldAnimateEnter = !skipEnterAnim && !this.authEntered;
-    this.authEntered = true;
     const googleIconSvg = `
       <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0;">
         <path fill="#EA4335" d="M12 5.04c1.66 0 3.16.57 4.34 1.69l3.25-3.25C17.62 1.66 15.05.5 12 .5 7.46.5 3.55 3.1 1.64 6.89l3.79 2.94C6.33 7.12 8.93 5.04 12 5.04z"/>
@@ -95,13 +91,10 @@ export class LobbyView {
         ${
           googleClientId
             ? '<span style="font-size:0.72rem; color:var(--muted);">Loading Google Sign-In...</span>'
-            : `<button id="google-fallback-btn" type="button" class="google-auth-btn" disabled title="Set GOOGLE_CLIENT_ID in server environment to enable Google OAuth.">
+            : `<button id="google-fallback-btn" type="button" class="google-auth-btn" title="Set GOOGLE_CLIENT_ID in server environment to enable Google OAuth.">
                  ${googleIconSvg}
-                 <span>${mode === 'register' ? 'Google Sign-Up (Not Configured)' : 'Google Sign-In (Not Configured)'}</span>
-               </button>
-               <div style="font-size:0.64rem; color:var(--muted); margin-top:4px; text-align:center;">
-                 Set <code>GOOGLE_CLIENT_ID</code> in server env to enable Gmail OAuth.
-               </div>`
+                 <span>${mode === 'register' ? 'Sign up with Google' : 'Continue with Google'}</span>
+               </button>`
         }
       </div>`;
 
@@ -132,7 +125,7 @@ export class LobbyView {
 
     root.innerHTML = `
       <div class="auth-screen">
-        <div class="auth-panel${shouldAnimateEnter ? '' : ' no-enter-anim'}">
+        <div class="auth-panel">
           <span class="corner-bracket tl" aria-hidden="true"></span>
           <span class="corner-bracket tr" aria-hidden="true"></span>
           <span class="corner-bracket bl" aria-hidden="true"></span>
@@ -165,15 +158,15 @@ export class LobbyView {
 
     root.querySelector('#tab-login')?.addEventListener('click', () => {
       this.authMode = 'login';
-      this.renderAuth(root, '', googleClientId, handlers, serverHealth, true);
+      this.renderAuth(root, '', googleClientId, handlers, serverHealth);
     });
     root.querySelector('#tab-reg')?.addEventListener('click', () => {
       this.authMode = 'register';
-      this.renderAuth(root, '', googleClientId, handlers, serverHealth, true);
+      this.renderAuth(root, '', googleClientId, handlers, serverHealth);
     });
     root.querySelector('#tab-guest')?.addEventListener('click', () => {
       this.authMode = 'guest';
-      this.renderAuth(root, '', googleClientId, handlers, serverHealth, true);
+      this.renderAuth(root, '', googleClientId, handlers, serverHealth);
     });
 
     if (mode === 'guest') {
@@ -200,8 +193,20 @@ export class LobbyView {
       });
     }
 
-    if ((mode === 'login' || mode === 'register') && googleClientId) {
-      this.mountGoogleButton(root, googleClientId, handlers);
+    if (mode === 'login' || mode === 'register') {
+      if (googleClientId) {
+        this.mountGoogleButton(root, googleClientId, handlers);
+      } else {
+        root.querySelector('#google-fallback-btn')?.addEventListener('click', () => {
+          this.renderAuth(
+            root,
+            'Google Sign-In is not configured on the server yet (missing GOOGLE_CLIENT_ID). Use Email/Password above or Guest.',
+            googleClientId,
+            handlers,
+            serverHealth,
+          );
+        });
+      }
     }
   }
 
@@ -373,8 +378,8 @@ export class LobbyView {
             ${saveStatusBadge}
           </div>
 
-          <div style="border-top:1px solid var(--line); padding-top:10px;">
-            <select id="diff-select" style="width:100%; margin-bottom:4px; padding:8px 10px;">
+          <div style="border-top:1px solid var(--line); padding-top:14px;">
+            <select id="diff-select" style="width:100%; margin-bottom:4px;">
               <option value="story">Mode: Story (Forgiving)</option>
               <option value="normal" selected>Mode: Normal (Balanced)</option>
               <option value="hard">Mode: Hard (Faster Hunts)</option>
@@ -383,16 +388,16 @@ export class LobbyView {
               <option value="endless">Mode: Endless Haunt (2× Drain)</option>
             </select>
             <div id="mode-desc" style="font-size:0.66rem; color:var(--muted); margin-bottom:8px;">Balanced patrol speed &amp; sanity drain.</div>
-            <button id="create-btn" class="primary" style="width:100%; padding:9px; margin-bottom:5px;">Create Room</button>
-            <button id="quickplay-btn" style="width:100%; padding:7px;">Quick Play</button>
+            <button id="create-btn" class="primary" style="width:100%; padding:11px; margin-bottom:6px;">Create Room</button>
+            <button id="quickplay-btn" style="width:100%; padding:9px;">Quick Play</button>
           </div>
 
           <div class="row" style="margin-bottom:0;">
-            <input id="code-input" placeholder="Code or link" maxlength="120" style="text-transform:uppercase; font-family:var(--font-mono); padding:8px 10px;" />
-            <button id="join-btn" style="padding:8px 12px;">Join</button>
+            <input id="code-input" placeholder="Code or link" maxlength="120" style="text-transform:uppercase; font-family:var(--font-mono);" />
+            <button id="join-btn">Join</button>
           </div>
 
-          <div style="border-top:1px solid var(--line); padding-top:8px; display:flex; flex-direction:column; gap:2px;">
+          <div style="border-top:1px solid var(--line); padding-top:12px; display:flex; flex-direction:column; gap:6px;">
             <button id="tab-lobbies" class="nav-btn ${activeTab === 'lobbies' ? 'active' : ''}">Open Lobbies &amp; Ranks</button>
             <button id="tab-journal" class="nav-btn ${activeTab === 'journal' ? 'active' : ''}">Lore Journal ${user.isGuest ? '(Unsaved)' : ''}</button>
             <button id="tab-ach" class="nav-btn ${activeTab === 'achievements' ? 'active' : ''}">Badges (${unlockedAch.size}/${ACHIEVEMENT_CATALOG.length})</button>
@@ -576,7 +581,7 @@ export class LobbyView {
           </div>
           <div style="display:flex; align-items:center; gap:8px;">
             <span style="font-size:0.72rem; font-family:var(--font-mono); color:${p.ready ? 'var(--ok)' : 'var(--muted)'};">
-              ${p.userId === snapshot.hostId ? 'HOST · READY' : p.ready ? 'READY' : 'WAIT'}
+              ${p.ready ? 'READY' : 'WAIT'}
             </span>
             ${isHost && p.userId !== myUserId ? `<button data-kick="${escapeHtml(p.userId)}" style="padding:3px 7px; font-size:0.7rem;">Kick</button>` : ''}
           </div>
@@ -623,10 +628,10 @@ export class LobbyView {
           </div>
 
           <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:0; flex-wrap:wrap;">
-            <span style="font-size:0.7rem; color:var(--muted);">${isHost ? 'Share code → Teammates Ready → Start' : 'Click Ready Up when set'}</span>
+            <span style="font-size:0.7rem; color:var(--muted);">${isHost ? 'Share code → Ready Up → Start' : 'Waiting for host to start...'}</span>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button id="role-btn" title="Switch between Investigator (co-op) and playable Watcher (1v4)">${me?.role === 'watcher' ? 'Switch to Investigator' : 'Play The Watcher (1v4)'}</button>
-              ${isHost ? '' : `<button id="ready-btn">${me?.ready ? 'Unready' : 'Ready Up'}</button>`}
+              <button id="ready-btn">${me?.ready ? 'Unready' : 'Ready Up'}</button>
               ${isHost ? '<button id="start-btn" class="primary">Enter The House</button>' : ''}
             </div>
           </div>
