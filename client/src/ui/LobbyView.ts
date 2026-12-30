@@ -1,5 +1,5 @@
 import type { ChatMessage, Difficulty, LeaderboardEntry, MatchMutators, RoomSnapshot } from '@tether/shared';
-import type { AchievementItem, LoreNoteItem, OpenRoomInfo } from '../net/socket.js';
+import type { AchievementItem, LoreNoteItem, OpenRoomInfo, ServerHealth } from '../net/socket.js';
 
 const ACHIEVEMENT_CATALOG: Array<{ id: string; title: string; desc: string }> = [
   { id: 'first_escape', title: 'First Escape', desc: 'Anchor all 3 relics and survive.' },
@@ -14,6 +14,7 @@ export interface LobbyHandlers {
   onRegister: (username: string, email: string, password: string) => void;
   onLoginEmail: (email: string, password: string) => void;
   onCreateRoom: (difficulty: Difficulty) => void;
+  onQuickPlay: (difficulty: Difficulty) => void;
   onJoinRoom: (code: string) => void;
   onToggleReady: (ready: boolean) => void;
   onToggleRole: (role: 'investigator' | 'watcher') => void;
@@ -118,18 +119,21 @@ export class LobbyView {
     openRooms: OpenRoomInfo[],
     loreNotes: LoreNoteItem[],
     achievements: AchievementItem[],
+    serverHealth: ServerHealth | null,
     activeTab: 'lobbies' | 'journal' | 'achievements',
     error: string,
     handlers: LobbyHandlers,
   ): void {
     const unlockedAch = new Set(achievements.map((a) => a.achievementId));
+    const myStats = leaderboard.find((e) => e.username === username);
+    const estLevel = 1 + Math.floor(((myStats?.matchesWon ?? 0) * 160 + (myStats?.totalRelics ?? 0) * 35) / 250);
 
     const rows = leaderboard
       .map(
         (e, i) => `
-        <tr>
+        <tr class="${e.username === username ? 'lb-me' : ''}">
           <td style="font-family:var(--font-mono); color:var(--muted);">#${i + 1}</td>
-          <td>${escapeHtml(e.username)}</td>
+          <td>${escapeHtml(e.username)} ${e.username === username ? '<span style="color:#ff8f8f; font-size:0.65rem; letter-spacing:0.1em;">[YOU]</span>' : ''}</td>
           <td>${e.matchesWon}/${e.matchesPlayed}</td>
           <td>${e.totalRelics}</td>
           <td style="font-family:var(--font-mono);">${e.fastestEscapeSec !== null ? `${e.fastestEscapeSec}s` : '—'}</td>
@@ -197,7 +201,8 @@ export class LobbyView {
               <option value="insanity">Mode: Insanity (Dark + No Bell)</option>
               <option value="endless">Mode: Endless Haunt (2× Drain)</option>
             </select>
-            <button id="create-btn" class="primary" style="width:100%; padding:11px;">Create Room</button>
+            <button id="create-btn" class="primary" style="width:100%; padding:11px; margin-bottom:6px;">Create Room</button>
+            <button id="quickplay-btn" style="width:100%; padding:9px;">Quick Play</button>
           </div>
 
           <div class="row" style="margin-bottom:0;">
@@ -214,9 +219,37 @@ export class LobbyView {
           </div>
 
           <div class="error-msg">${escapeHtml(error)}</div>
+
+          <div class="server-pulse">
+            <span class="pulse-dot" style="background:${serverHealth?.ok ? 'var(--ok)' : '#888'}; box-shadow:${serverHealth?.ok ? '0 0 8px var(--ok)' : 'none'};"></span>
+            ${
+              serverHealth?.ok
+                ? `ONLINE · ${serverHealth.activeRooms} ROOMS · ${serverHealth.connectedPlayers} PLAYING`
+                : 'CONNECTING...'
+            }
+          </div>
         </aside>
 
         <section class="glass-panel hub-main">
+          <div class="stats-strip">
+            <div class="stat-box">
+              <div class="stat-label">Level</div>
+              <div class="stat-val">${estLevel}</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Escapes</div>
+              <div class="stat-val">${myStats?.matchesWon ?? 0}/${myStats?.matchesPlayed ?? 0}</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Relics</div>
+              <div class="stat-val">${myStats?.totalRelics ?? 0}</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Best Time</div>
+              <div class="stat-val">${myStats?.fastestEscapeSec !== null && myStats?.fastestEscapeSec !== undefined ? `${myStats.fastestEscapeSec}s` : '—'}</div>
+            </div>
+          </div>
+
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
             <span style="font-family:var(--font-display); font-size:1.15rem; letter-spacing:0.12em;">
               ${activeTab === 'journal' ? 'Lore Journal' : activeTab === 'achievements' ? 'Investigator Badges' : 'Open Lobbies & Leaderboard'}
@@ -240,6 +273,13 @@ export class LobbyView {
                     </tbody>
                   </table>
                 </div>
+                <div class="challenge-card">
+                  <div>
+                    <div style="font-size:0.64rem; color:var(--accent-bright); letter-spacing:0.14em; text-transform:uppercase;">Daily Challenge</div>
+                    <div style="margin-top:2px;">Anchor 3 relics inside <em>The Veil</em> and escape alive</div>
+                  </div>
+                  <span style="font-family:var(--font-mono); color:var(--warn);">+120 XP</span>
+                </div>
               `
           }
         </section>
@@ -249,6 +289,10 @@ export class LobbyView {
     root.querySelector('#create-btn')?.addEventListener('click', () => {
       const diff = (root.querySelector('#diff-select') as HTMLSelectElement).value as Difficulty;
       handlers.onCreateRoom(diff);
+    });
+    root.querySelector('#quickplay-btn')?.addEventListener('click', () => {
+      const diff = (root.querySelector('#diff-select') as HTMLSelectElement).value as Difficulty;
+      handlers.onQuickPlay(diff);
     });
     root.querySelector('#join-btn')?.addEventListener('click', () => {
       const code = (root.querySelector('#code-input') as HTMLInputElement).value.trim().toUpperCase();

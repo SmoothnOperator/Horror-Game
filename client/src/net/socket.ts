@@ -98,6 +98,22 @@ export interface LoreNoteItem {
   body: string;
 }
 
+export interface ServerHealth {
+  ok: boolean;
+  activeRooms: number;
+  connectedPlayers: number;
+}
+
+export async function fetchServerHealth(): Promise<ServerHealth | null> {
+  try {
+    const res = await fetch(apiUrl('/healthz'));
+    if (!res.ok) return null;
+    return (await res.json()) as ServerHealth;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchOpenRooms(): Promise<OpenRoomInfo[]> {
   const res = await fetch(apiUrl('/api/rooms'));
   if (!res.ok) return [];

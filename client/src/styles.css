@@ -354,9 +354,90 @@ html, body {
   display: flex;
   flex-direction: column;
   max-height: 100vh;
-  overflow: hidden;
+  overflow-y: auto;
   border-right: none;
-  background: rgba(5, 6, 5, 0.56);
+  background: linear-gradient(180deg, rgba(5, 6, 5, 0.56) 0%, rgba(5, 6, 5, 0.34) 48%, rgba(5, 6, 5, 0.62) 100%);
+  backdrop-filter: none;
+}
+
+.stats-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.stat-box {
+  background: rgba(6, 7, 6, 0.72);
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--accent);
+  padding: 10px 12px;
+}
+
+.stat-label {
+  font-size: 0.64rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.stat-val {
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  color: #e6e0d6;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.challenge-card {
+  background: rgba(16, 8, 8, 0.66);
+  border: 1px solid rgba(181, 43, 43, 0.35);
+  border-left: 3px solid var(--accent-bright);
+  padding: 10px 14px;
+  margin-top: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.76rem;
+}
+
+.lb-me {
+  background: rgba(143, 34, 34, 0.2);
+}
+
+.leaderboard-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.leaderboard-table td {
+  font-variant-numeric: tabular-nums;
+}
+
+.server-pulse {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pulse-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 8px var(--ok);
+  animation: dotPulse 2s infinite;
+}
+
+@keyframes dotPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
 }
 
 .nav-btn {

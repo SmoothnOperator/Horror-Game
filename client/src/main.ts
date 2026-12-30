@@ -20,6 +20,7 @@ import {
   fetchLoreNotes,
   fetchMatchEvents,
   fetchOpenRooms,
+  fetchServerHealth,
   joinRoomAsync,
   loadSavedSession,
   loginAsGuest,
@@ -32,6 +33,7 @@ import {
   type LoreNoteItem,
   type MatchTimelineEvent,
   type OpenRoomInfo,
+  type ServerHealth,
 } from './net/socket.js';
 import { ChatOverlay } from './ui/ChatOverlay.js';
 import { HudView } from './ui/HudView.js';
@@ -67,6 +69,7 @@ let leaderboard: LeaderboardEntry[] = [];
 let openRooms: OpenRoomInfo[] = [];
 let loreNotes: LoreNoteItem[] = [];
 let achievements: AchievementItem[] = [];
+let serverHealth: ServerHealth | null = null;
 let matchTimeline: MatchTimelineEvent[] = [];
 let activeTab: 'lobbies' | 'journal' | 'achievements' = 'lobbies';
 let uiError = '';
@@ -189,6 +192,7 @@ async function refreshHomeData(): Promise<void> {
   const tasks: Promise<unknown>[] = [
     fetchLeaderboard().then((d) => { leaderboard = d; }).catch(() => {}),
     fetchOpenRooms().then((d) => { openRooms = d; }).catch(() => {}),
+    fetchServerHealth().then((d) => { serverHealth = d; }).catch(() => {}),
   ];
   if (session) {
     tasks.push(fetchLoreNotes(session.token).then((d) => { loreNotes = d; }).catch(() => {}));
@@ -241,6 +245,21 @@ const lobbyHandlers: LobbyHandlers = {
       await createRoomAsync(socket, difficulty);
     } catch (err) {
       uiError = err instanceof Error ? err.message : 'Could not create room.';
+      renderUI();
+    }
+  },
+  onQuickPlay: async (difficulty: Difficulty) => {
+    if (!socket) return;
+    try {
+      uiError = '';
+      const rooms = await fetchOpenRooms();
+      if (rooms.length > 0) {
+        await joinRoomAsync(socket, rooms[0].roomCode);
+      } else {
+        await createRoomAsync(socket, difficulty);
+      }
+    } catch (err) {
+      uiError = err instanceof Error ? err.message : 'Quick Play failed.';
       renderUI();
     }
   },
@@ -397,6 +416,7 @@ function renderUI(): void {
       openRooms,
       loreNotes,
       achievements,
+      serverHealth,
       activeTab,
       uiError,
       lobbyHandlers,
@@ -562,5 +582,13 @@ function animate(now: number): void {
     }
   }
   renderUI();
+  // Auto-refresh open lobbies & live server pulse every 5s while on Home Hub
+  window.setInterval(() => {
+    if (session && !snapshot) {
+      void refreshHomeData().then(() => {
+        if (session && !snapshot) renderUI();
+      });
+    }
+  }, 5000);
   requestAnimationFrame(animate);
 })();
