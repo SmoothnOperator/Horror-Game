@@ -233,6 +233,55 @@ html, body {
   pointer-events: none;
 }
 
+#sound-toggle {
+  position: fixed;
+  top: 20px;
+  right: 22px;
+  z-index: 35;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 13px;
+  background: rgba(8, 9, 11, 0.72);
+  border: 1px solid rgba(230, 224, 212, 0.2);
+  border-left: 2px solid var(--accent-bright);
+  color: #e6e1d7;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+#sound-toggle:hover {
+  border-color: rgba(204, 41, 41, 0.75);
+  background: rgba(24, 12, 12, 0.86);
+  box-shadow: 0 0 14px rgba(166, 28, 28, 0.35);
+}
+
+#sound-toggle .sound-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-bright);
+  box-shadow: 0 0 8px rgba(204, 41, 41, 0.9);
+  animation: emberFlicker 2.4s ease-in-out infinite;
+}
+
+#sound-toggle.muted {
+  border-left-color: rgba(152, 147, 139, 0.45);
+  color: var(--muted);
+}
+
+#sound-toggle.muted .sound-dot {
+  background: #66635e;
+  box-shadow: none;
+  animation: none;
+}
+
 /* Resident Evil Title & Auth Screen — clean wide-serif left-aligned menu */
 .auth-screen {
   pointer-events: auto;

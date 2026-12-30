@@ -100,6 +100,32 @@ const sceneManager = new SceneManager(canvas);
 const remoteEntities = new RemoteEntities(sceneManager.scene);
 const audio = new AudioEngine();
 const bgMusic = new BgMusic();
+const soundToggleBtn = document.getElementById('sound-toggle') as HTMLButtonElement | null;
+const soundToggleLabel = document.getElementById('sound-toggle-label') as HTMLElement | null;
+let isSoundMuted = false;
+
+function syncSoundToggleUI(muted: boolean): void {
+  isSoundMuted = muted;
+  if (soundToggleBtn) {
+    soundToggleBtn.classList.toggle('muted', muted);
+    soundToggleBtn.setAttribute('aria-pressed', String(!muted));
+  }
+  if (soundToggleLabel) {
+    soundToggleLabel.textContent = muted ? 'Sound: Off' : 'Sound: On';
+  }
+}
+
+soundToggleBtn?.addEventListener('click', () => {
+  const nextMuted = audio.toggleMute();
+  if (!nextMuted) {
+    audio.unlock();
+    bgMusic.start();
+  }
+  bgMusic.setMuted(nextMuted);
+  syncSoundToggleUI(nextMuted);
+  scheduleSettingsSave({ muted: nextMuted });
+});
+syncSoundToggleUI(isSoundMuted);
 const lobbyView = new LobbyView();
 const hudView = new HudView();
 
@@ -157,7 +183,11 @@ function applySavedSettings(settings: Partial<PlayerSettings>): void {
     sceneManager.renderer.toneMappingExposure = settings.brightness;
   }
   if (typeof settings.muted === 'boolean') {
+    if (settings.muted !== isSoundMuted) {
+      audio.toggleMute();
+    }
     bgMusic.setMuted(settings.muted);
+    syncSoundToggleUI(settings.muted);
   }
   pauseModal.setControlValues(settings);
 }
@@ -233,7 +263,12 @@ window.addEventListener('keydown', (e) => {
     }
   } else if ((e.key === 'm' || e.key === 'M') && !controller.chatFocused) {
     const isMuted = audio.toggleMute();
+    if (!isMuted) {
+      audio.unlock();
+      bgMusic.start();
+    }
     bgMusic.setMuted(isMuted);
+    syncSoundToggleUI(isMuted);
     scheduleSettingsSave({ muted: isMuted });
     showAlert(isMuted ? 'Audio muted (M)' : 'Audio unmuted (M)', 1800);
   } else if (e.key === 'ArrowRight') {
@@ -523,6 +558,7 @@ function initSocket(): void {
     snapshot = next;
     if (next.status === 'playing' && prevStatus !== 'playing') {
       ghostBackdrop.classList.remove('visible');
+      if (soundToggleBtn) soundToggleBtn.style.display = 'none';
       audio.unlock();
       controller.setActive(true);
     } else if (next.status !== 'playing') {
@@ -597,6 +633,9 @@ function initSocket(): void {
 }
 
 function renderUI(): void {
+  if (soundToggleBtn) {
+    soundToggleBtn.style.display = snapshot?.status === 'playing' ? 'none' : 'inline-flex';
+  }
   if (!session) {
     vignette.className = '';
     ghostBackdrop.classList.add('visible');
