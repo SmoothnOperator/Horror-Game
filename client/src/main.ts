@@ -1,6 +1,7 @@
 import type { ChatMessage, Difficulty, LeaderboardEntry, RoomSnapshot } from '@tether/shared';
 import './styles.css';
 import { AudioEngine } from './game/AudioEngine.js';
+import { BgMusic } from './game/BgMusic.js';
 import {
   WORLD_LORE_SPOTS,
   syncDoorMeshes,
@@ -52,6 +53,7 @@ let camLookZ = 5.65;
 const sceneManager = new SceneManager(canvas);
 const remoteEntities = new RemoteEntities(sceneManager.scene);
 const audio = new AudioEngine();
+const bgMusic = new BgMusic();
 const lobbyView = new LobbyView();
 const hudView = new HudView();
 
@@ -102,7 +104,10 @@ const pauseModal = new PauseModal({
     void refreshHomeData().then(() => renderUI());
   },
   onSensitivity: (val) => { controller.sensitivity = val * 0.001; },
-  onVolume: (val) => { audio.setMasterVolume(val); },
+  onVolume: (val) => {
+    audio.setMasterVolume(val);
+    bgMusic.setVolume(val);
+  },
   onBrightness: (val) => { sceneManager.renderer.toneMappingExposure = val; },
 });
 
@@ -124,6 +129,7 @@ window.addEventListener('keydown', (e) => {
     }
   } else if ((e.key === 'm' || e.key === 'M') && !controller.chatFocused) {
     const isMuted = audio.toggleMute();
+    bgMusic.setMuted(isMuted);
     showAlert(isMuted ? 'Audio muted (M)' : 'Audio unmuted (M)', 1800);
   } else if (e.key === 'ArrowRight') {
     spectateIndex++;
