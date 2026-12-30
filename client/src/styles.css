@@ -79,9 +79,51 @@ html, body {
 }
 
 @keyframes reSlowPan {
-  0% { transform: scale(1.01) translate3d(0, 0, 0); filter: brightness(0.8) contrast(1.1) saturate(0.95); }
-  50% { transform: scale(1.06) translate3d(-0.8%, -0.5%, 0); filter: brightness(0.94) contrast(1.18) saturate(1.1); }
-  100% { transform: scale(1.09) translate3d(0.6%, 0.4%, 0); filter: brightness(0.84) contrast(1.14) saturate(1.02); }
+  0% { transform: translate3d(var(--px, 0px), var(--py, 0px), 0) scale(1.03); filter: brightness(0.8) contrast(1.1) saturate(0.95); }
+  50% { transform: translate3d(calc(var(--px, 0px) - 0.8%), calc(var(--py, 0px) - 0.5%), 0) scale(1.07); filter: brightness(0.94) contrast(1.18) saturate(1.1); }
+  100% { transform: translate3d(calc(var(--px, 0px) + 0.6%), calc(var(--py, 0px) + 0.4%), 0) scale(1.1); filter: brightness(0.84) contrast(1.14) saturate(1.02); }
+}
+
+#ash-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0.65;
+  background-image:
+    radial-gradient(2px 2px at 14% 72%, rgba(232, 210, 195, 0.55), transparent 70%),
+    radial-gradient(1.5px 1.5px at 32% 88%, rgba(204, 68, 52, 0.65), transparent 70%),
+    radial-gradient(2.5px 2.5px at 54% 64%, rgba(220, 200, 185, 0.4), transparent 70%),
+    radial-gradient(1.5px 1.5px at 76% 92%, rgba(204, 58, 42, 0.6), transparent 70%),
+    radial-gradient(2px 2px at 88% 78%, rgba(235, 220, 205, 0.45), transparent 70%),
+    radial-gradient(1.5px 1.5px at 46% 36%, rgba(196, 52, 42, 0.5), transparent 70%),
+    radial-gradient(2px 2px at 66% 24%, rgba(228, 214, 200, 0.35), transparent 70%),
+    radial-gradient(1.5px 1.5px at 22% 28%, rgba(204, 64, 48, 0.5), transparent 70%);
+  background-size: 100% 100%;
+  animation: ashRise 16s linear infinite;
+}
+
+@keyframes ashRise {
+  0% { transform: translateY(10vh) translateX(0); opacity: 0; }
+  12% { opacity: 0.68; }
+  50% { transform: translateY(-6vh) translateX(18px); opacity: 0.52; }
+  88% { opacity: 0.6; }
+  100% { transform: translateY(-22vh) translateX(-14px); opacity: 0; }
+}
+
+#cursor-light {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  background: radial-gradient(
+    420px circle at var(--mx, 34%) var(--my, 46%),
+    rgba(214, 152, 118, 0.11) 0%,
+    rgba(166, 32, 32, 0.06) 36%,
+    transparent 70%
+  );
+  transition: background 0.08s linear;
+  mix-blend-mode: screen;
 }
 
 @keyframes hauntedFlicker {
@@ -262,6 +304,73 @@ html, body {
 .auth-panel > * {
   position: relative;
   z-index: 1;
+}
+
+.corner-bracket {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  z-index: 2;
+  border-color: rgba(196, 156, 108, 0.55);
+  border-style: solid;
+  opacity: 0.85;
+}
+
+.corner-bracket.tl { top: 6px; left: 6px; border-width: 1px 0 0 1px; }
+.corner-bracket.tr { top: 6px; right: 6px; border-width: 1px 1px 0 0; }
+.corner-bracket.bl { bottom: 6px; left: 6px; border-width: 0 0 1px 1px; }
+.corner-bracket.br { bottom: 6px; right: 6px; border-width: 0 1px 1px 0; }
+
+.blood-drip {
+  position: absolute;
+  top: 0;
+  width: 2px;
+  border-radius: 0 0 2px 2px;
+  background: linear-gradient(180deg, rgba(196, 24, 24, 0.95) 0%, rgba(120, 10, 10, 0.72) 70%, transparent 100%);
+  pointer-events: none;
+  z-index: 2;
+  transform-origin: top center;
+  animation: dripGrow 9s ease-in-out infinite;
+}
+
+.blood-drip.d1 { left: 16%; height: 22px; animation-delay: 0s; }
+.blood-drip.d2 { left: 62%; height: 34px; width: 3px; animation-delay: 3.1s; animation-duration: 12s; }
+.blood-drip.d3 { left: 84%; height: 18px; animation-delay: 5.4s; animation-duration: 10.5s; }
+
+@keyframes dripGrow {
+  0%, 100% { transform: scaleY(0.28); opacity: 0.55; }
+  45% { transform: scaleY(1); opacity: 0.92; }
+  75% { transform: scaleY(1.18); opacity: 0.45; }
+  90% { transform: scaleY(0.2); opacity: 0; }
+}
+
+.dossier-note {
+  border-left: 2px solid rgba(196, 132, 68, 0.8);
+  background: rgba(84, 42, 16, 0.16);
+  padding: 9px 12px;
+  font-size: 0.72rem;
+  color: #d8c2a0;
+  line-height: 1.48;
+  width: 100%;
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.45);
+}
+
+.status-ember {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d44234;
+  box-shadow: 0 0 8px rgba(212, 66, 52, 0.9), 0 0 16px rgba(166, 28, 28, 0.6);
+  animation: emberFlicker 2.6s ease-in-out infinite;
+}
+
+@keyframes emberFlicker {
+  0%, 100% { opacity: 0.9; transform: scale(1); }
+  28% { opacity: 0.45; transform: scale(0.86); }
+  52% { opacity: 1; transform: scale(1.18); }
+  78% { opacity: 0.62; transform: scale(0.92); }
 }
 
 @keyframes scanBand {

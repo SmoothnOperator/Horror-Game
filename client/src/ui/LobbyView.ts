@@ -79,20 +79,19 @@ export class LobbyView {
       mode === 'google'
         ? `
           <div style="font-size:0.74rem; color:#c8c2b8; line-height:1.5; margin-bottom:12px;">
-            Sign in with any <strong>Gmail / Google account</strong> to automatically save your progress, lore, badges, settings, and continue right where you stopped.
+            Bind your soul with <strong>Gmail</strong> to preserve progress, lore, and unfinished runs.
           </div>
           <div id="google-btn-slot" style="min-height:42px; display:flex; justify-content:center; align-items:center; margin-bottom:10px;">
             ${
               googleClientId
-                ? '<span style="font-size:0.72rem; color:var(--muted);">Loading Google Sign-In...</span>'
-                : `<div style="border:1px dashed var(--line-strong); padding:10px 12px; font-size:0.72rem; color:var(--warn); text-align:center; width:100%;">
-                     Google Sign-In requires <strong>GOOGLE_CLIENT_ID</strong> in server env.<br/>
-                     You can use <strong>Email</strong> to auto-save now, or play as <strong>Guest</strong>.
+                ? '<span style="font-size:0.72rem; color:var(--muted);">Unsealing Google Sign-In...</span>'
+                : `<div class="dossier-note" title="Set GOOGLE_CLIENT_ID in server environment to enable Google Sign-In.">
+                     Gmail seal unavailable — use <strong>Sign In</strong> to save progress, or enter unbound as <strong>Guest</strong>.
                    </div>`
             }
           </div>
           <div class="row" style="margin-top:8px;">
-            <button id="quick-guest-btn" style="flex:1; padding:10px;">Play as Guest (Not Saved)</button>
+            <button id="quick-guest-btn" style="flex:1; padding:10px;">Enter Unbound (Guest)</button>
           </div>`
         : mode === 'guest'
           ? `
@@ -119,6 +118,13 @@ export class LobbyView {
     root.innerHTML = `
       <div class="auth-screen">
         <div class="auth-panel">
+          <span class="corner-bracket tl" aria-hidden="true"></span>
+          <span class="corner-bracket tr" aria-hidden="true"></span>
+          <span class="corner-bracket bl" aria-hidden="true"></span>
+          <span class="corner-bracket br" aria-hidden="true"></span>
+          <span class="blood-drip d1" aria-hidden="true"></span>
+          <span class="blood-drip d2" aria-hidden="true"></span>
+          <span class="blood-drip d3" aria-hidden="true"></span>
           <div class="hero-title" data-text="THE TETHER">The Tether</div>
           <div class="hero-sub">Astral Projection Horror</div>
 
@@ -132,8 +138,8 @@ export class LobbyView {
           ${formHtml}
           <div class="error-msg">${escapeHtml(error)}</div>
 
-          <div style="display:flex; justify-content:space-between; margin-top:16px; font-size:0.72rem; color:var(--muted); font-family:var(--font-mono);">
-            <span><span style="color:var(--ok);">●</span> 2–4 Player Co-op &amp; 1v4</span>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px; font-size:0.72rem; color:var(--muted); font-family:var(--font-mono);">
+            <span style="display:inline-flex; align-items:center; gap:7px;"><span class="status-ember"></span> 2–4 Player Co-op &amp; 1v4</span>
             <span>v0.1.0</span>
           </div>
         </div>

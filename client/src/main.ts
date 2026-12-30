@@ -70,6 +70,30 @@ const HERO_GRADIENT =
 const ghostBackdrop = document.getElementById('ghost-backdrop') as HTMLElement;
 ghostBackdrop.style.backgroundImage = `${HERO_GRADIENT}, url('${import.meta.env.BASE_URL}haunted-bg.jpg?v=2')`;
 const toasts = new ToastManager(document.getElementById('toast-layer') as HTMLElement);
+
+// Subtle cursor lantern glow & hallway depth parallax on menu screens
+let cursorRaf = 0;
+let pendingMx = 50;
+let pendingMy = 50;
+window.addEventListener(
+  'mousemove',
+  (e) => {
+    pendingMx = (e.clientX / Math.max(1, window.innerWidth)) * 100;
+    pendingMy = (e.clientY / Math.max(1, window.innerHeight)) * 100;
+    if (cursorRaf) return;
+    cursorRaf = window.requestAnimationFrame(() => {
+      cursorRaf = 0;
+      const rootStyle = document.documentElement.style;
+      rootStyle.setProperty('--mx', `${pendingMx.toFixed(1)}%`);
+      rootStyle.setProperty('--my', `${pendingMy.toFixed(1)}%`);
+      const px = ((pendingMx - 50) / 50) * -8;
+      const py = ((pendingMy - 50) / 50) * -6;
+      rootStyle.setProperty('--px', `${px.toFixed(1)}px`);
+      rootStyle.setProperty('--py', `${py.toFixed(1)}px`);
+    });
+  },
+  { passive: true },
+);
 let lastDollScareAt = 0;
 
 const sceneManager = new SceneManager(canvas);
