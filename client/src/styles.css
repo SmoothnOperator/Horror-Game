@@ -72,10 +72,9 @@ html, body {
   pointer-events: none;
   z-index: 2;
   background:
-    radial-gradient(ellipse 68% 34% at 18% 96%, rgba(128, 22, 22, 0.28) 0%, transparent 62%),
-    radial-gradient(ellipse 58% 30% at 84% 92%, rgba(96, 20, 20, 0.24) 0%, transparent 64%);
-  animation: fogDrift 12s ease-in-out infinite alternate;
-  mix-blend-mode: screen;
+    radial-gradient(ellipse 68% 34% at 18% 96%, rgba(128, 22, 22, 0.26) 0%, transparent 62%),
+    radial-gradient(ellipse 58% 30% at 84% 92%, rgba(96, 20, 20, 0.22) 0%, transparent 64%);
+  animation: fogDrift 14s ease-in-out infinite alternate;
 }
 
 @keyframes fogDrift {
@@ -95,8 +94,9 @@ html, body {
   opacity: 0;
   visibility: hidden;
   transform-origin: 55% 36%;
-  will-change: transform, filter;
-  image-rendering: -webkit-optimize-contrast;
+  transform: perspective(1150px) rotateX(var(--ry, 0deg)) rotateY(var(--rx, 0deg)) translate3d(var(--px, 0px), var(--py, 0px), 0) scale(1.02);
+  filter: brightness(0.96) contrast(1.16) saturate(1.06);
+  will-change: transform;
   backface-visibility: hidden;
   transition: opacity 0.45s ease, visibility 0.45s ease;
   animation: none;
@@ -105,7 +105,7 @@ html, body {
 #ghost-backdrop.visible {
   opacity: 1;
   visibility: visible;
-  animation: re3dDepth 16s ease-in-out infinite alternate, hauntedFlicker 10s steps(1, end) infinite;
+  animation: re3dDepth 16s ease-in-out infinite alternate;
 }
 
 /* Ensure the live 3D WebGL scene is completely unobstructed during gameplay */
@@ -120,15 +120,9 @@ body.in-game #cursor-light {
 @keyframes re3dDepth {
   0% {
     transform: perspective(1150px) rotateX(var(--ry, 0deg)) rotateY(var(--rx, 0deg)) translate3d(var(--px, 0px), var(--py, 0px), 0) scale(1.01);
-    filter: url(#ghost-sharpen) brightness(0.92) contrast(1.16) saturate(1.04);
-  }
-  50% {
-    transform: perspective(1150px) rotateX(var(--ry, 0deg)) rotateY(var(--rx, 0deg)) translate3d(calc(var(--px, 0px) - 0.3%), calc(var(--py, 0px) - 0.2%), 0) scale(1.032);
-    filter: url(#ghost-sharpen) brightness(1.02) contrast(1.22) saturate(1.12);
   }
   100% {
-    transform: perspective(1150px) rotateX(var(--ry, 0deg)) rotateY(var(--rx, 0deg)) translate3d(calc(var(--px, 0px) + 0.3%), calc(var(--py, 0px) + 0.15%), 0) scale(1.042);
-    filter: url(#ghost-sharpen) brightness(0.95) contrast(1.18) saturate(1.08);
+    transform: perspective(1150px) rotateX(var(--ry, 0deg)) rotateY(var(--rx, 0deg)) translate3d(calc(var(--px, 0px) + 0.35%), calc(var(--py, 0px) - 0.2%), 0) scale(1.038);
   }
 }
 
@@ -166,12 +160,11 @@ body.in-game #cursor-light {
   z-index: 3;
   background: radial-gradient(
     420px circle at var(--mx, 34%) var(--my, 46%),
-    rgba(214, 152, 118, 0.11) 0%,
-    rgba(166, 32, 32, 0.06) 36%,
+    rgba(214, 152, 118, 0.09) 0%,
+    rgba(166, 32, 32, 0.05) 36%,
     transparent 70%
   );
-  transition: background 0.08s linear;
-  mix-blend-mode: screen;
+  will-change: background;
 }
 
 @keyframes hauntedFlicker {
@@ -370,13 +363,16 @@ body.in-game #cursor-light {
 #vignette::before {
   content: '';
   position: fixed;
-  inset: -20%;
+  inset: 0;
   pointer-events: none;
-  opacity: 0.038;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
-  background-size: 220px 220px;
-  animation: filmGrainShift 0.55s steps(4) infinite;
-  mix-blend-mode: overlay;
+  opacity: 0.032;
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.08) 0px,
+    rgba(255, 255, 255, 0.08) 1px,
+    transparent 1px,
+    transparent 3px
+  );
 }
 
 @keyframes filmGrainShift {
@@ -456,7 +452,7 @@ body.in-game .hud-top-right {
   align-items: center;
   gap: 8px;
   padding: 7px 13px;
-  background: rgba(8, 9, 11, 0.72);
+  background: rgba(8, 9, 11, 0.84);
   border: 1px solid rgba(230, 224, 212, 0.2);
   border-left: 2px solid var(--accent-bright);
   color: #e6e1d7;
@@ -465,9 +461,8 @@ body.in-game .hud-top-right {
   font-weight: 500;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  backdrop-filter: blur(8px);
   cursor: pointer;
-  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
 }
 
 #sound-toggle:hover {
@@ -680,18 +675,17 @@ body.in-game .hud-top-right {
       transparent 1px,
       transparent 3px
     ),
-    rgba(8, 9, 11, 0.78);
+    rgba(8, 9, 11, 0.88);
   border: 1px solid rgba(230, 224, 212, 0.12);
   border-top: 2px solid rgba(204, 41, 41, 0.65);
   border-bottom: 1px solid rgba(230, 224, 212, 0.28);
   padding: 26px 26px;
-  backdrop-filter: blur(10px) contrast(1.08);
   box-shadow:
     0 28px 80px rgba(0, 0, 0, 0.88),
     0 0 0 1px rgba(166, 28, 28, 0.14),
     inset 0 1px 32px rgba(166, 28, 28, 0.14),
     inset 0 -24px 48px rgba(0, 0, 0, 0.65);
-  animation: authReveal 0.75s cubic-bezier(0.22, 1, 0.36, 1) both, panelRimPulse 5.2s ease-in-out 0.8s infinite;
+  animation: authReveal 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .auth-panel.no-enter-anim {
@@ -703,11 +697,9 @@ body.in-game .hud-top-right {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.11;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.92' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='1'/%3E%3C/svg%3E");
-  background-size: 180px 180px;
-  animation: filmGrainShift 0.6s steps(3) infinite;
-  mix-blend-mode: soft-light;
+  opacity: 0.06;
+  background-image: radial-gradient(rgba(230, 224, 212, 0.3) 0.5px, transparent 0.5px);
+  background-size: 4px 4px;
 }
 
 .auth-panel::after {
@@ -932,12 +924,10 @@ body.in-game .hud-top-right {
 
 @keyframes titleBreathe {
   0%, 100% {
-    letter-spacing: 0.17em;
     text-shadow: 0 4px 24px rgba(0, 0, 0, 0.95), 0 0 16px rgba(166, 28, 28, 0.24);
   }
   50% {
-    letter-spacing: 0.19em;
-    text-shadow: 0 4px 28px rgba(0, 0, 0, 0.98), 0 0 32px rgba(204, 41, 41, 0.62), 0 0 60px rgba(120, 12, 12, 0.42);
+    text-shadow: 0 4px 28px rgba(0, 0, 0, 0.98), 0 0 32px rgba(204, 41, 41, 0.62), 0 0 54px rgba(120, 12, 12, 0.38);
   }
 }
 
@@ -1005,8 +995,8 @@ body.in-game .hud-top-right {
 }
 
 @keyframes subPulse {
-  0%, 100% { letter-spacing: 0.32em; filter: drop-shadow(0 0 6px rgba(204, 41, 41, 0.28)); }
-  50% { letter-spacing: 0.34em; filter: drop-shadow(0 0 12px rgba(204, 41, 41, 0.7)); }
+  0%, 100% { opacity: 0.88; }
+  50% { opacity: 1; }
 }
 
 @keyframes lineSweep {
@@ -1028,10 +1018,9 @@ body.in-game .hud-top-right {
 }
 
 .glass-panel {
-  background: var(--surface);
+  background: rgba(10, 11, 13, 0.86);
   border-right: 1px solid var(--line-strong);
   padding: clamp(14px, 1.8vh, 22px) clamp(14px, 1.6vw, 20px);
-  backdrop-filter: blur(8px);
 }
 
 .hub-rail {
@@ -1073,11 +1062,10 @@ body.in-game .hud-top-right {
 
 .stat-box {
   position: relative;
-  background: rgba(10, 11, 13, 0.72);
+  background: rgba(10, 11, 13, 0.82);
   border: 1px solid var(--line);
   border-bottom: 2px solid var(--accent);
   padding: 12px 14px;
-  backdrop-filter: blur(6px);
   box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.45);
 }
 
@@ -1116,9 +1104,8 @@ body.in-game .hud-top-right {
 }
 
 .hub-table-panel {
-  background: rgba(8, 9, 11, 0.62);
+  background: rgba(8, 9, 11, 0.76);
   border: 1px solid rgba(230, 224, 212, 0.14);
-  backdrop-filter: blur(6px);
   box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.42);
 }
 
@@ -1178,7 +1165,7 @@ body.in-game .hud-top-right {
 
 .challenge-card {
   position: relative;
-  background: rgba(10, 11, 13, 0.76);
+  background: rgba(10, 11, 13, 0.82);
   border: 1px solid var(--line);
   border-left: 3px solid var(--accent-bright);
   padding: 12px 16px;
@@ -1188,7 +1175,6 @@ body.in-game .hud-top-right {
   align-items: center;
   gap: 12px;
   font-size: 0.8rem;
-  backdrop-filter: blur(6px);
   box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.45);
 }
 

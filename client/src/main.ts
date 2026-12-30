@@ -854,7 +854,10 @@ function animate(now: number): void {
     sceneManager.updateAtmosphere(elapsed, true, 99);
   }
 
-  sceneManager.render();
+  // Skip hidden 3D WebGL render on menu screens so menus stay silky smooth
+  if (snapshot?.status === 'playing') {
+    sceneManager.render();
+  }
 }
 
 // Bootstrap
