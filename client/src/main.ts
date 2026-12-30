@@ -532,54 +532,60 @@ function animate(now: number): void {
       hudView.renderPlaying(uiRoot, snapshot, session.user.id, alertText, rttMs, chatMessages, emfLevel);
     }
   } else {
-    // Cinematic doll tracking sequence: follow behind her -> dramatic face zoom + blood screen split
+    // 13.5s looping intro: (0-4.5s) Haunted Photo -> (4.5-10s) 3D Doll Walks (follow behind) -> (10-13.5s) Face Zoom + Blood Split
     const elapsed = now * 0.001;
     updateCursedDollAnimation(sceneManager.house, elapsed, dt);
 
-    const doll = sceneManager.house.cursedDollRoot;
-    const cycle = elapsed % 9.0; // 9s repeating sequence: 5.5s behind-her follow, 3.5s face zoom + blood
-    const isZoomPhase = cycle >= 5.5;
+    const cycle = elapsed % 13.5;
+    const isPhotoPhase = cycle < 4.5;
+    const isZoomPhase = cycle >= 10.0;
 
-    const dx = doll.position.x;
-    const dz = doll.position.z;
-    const ry = doll.rotation.y;
-
-    if (isZoomPhase) {
-      // Smooth whip-zoom right into her face with blood splatter split
-      const zoomX = dx + Math.sin(ry) * 1.35;
-      const zoomZ = dz + Math.cos(ry) * 1.35;
-      sceneManager.camera.position.x += (zoomX - sceneManager.camera.position.x) * Math.min(1, dt * 3.2);
-      sceneManager.camera.position.y += (1.02 - sceneManager.camera.position.y) * Math.min(1, dt * 3.2);
-      sceneManager.camera.position.z += (zoomZ - sceneManager.camera.position.z) * Math.min(1, dt * 3.2);
-      camLookX += (dx - camLookX) * Math.min(1, dt * 5);
-      camLookY += (0.95 - camLookY) * Math.min(1, dt * 5);
-      camLookZ += (dz - camLookZ) * Math.min(1, dt * 5);
-      sceneManager.camera.lookAt(camLookX, camLookY, camLookZ);
-
-      const nextFov = sceneManager.camera.fov + (50 - sceneManager.camera.fov) * Math.min(1, dt * 3.5);
-      if (Math.abs(nextFov - sceneManager.camera.fov) > 0.08) {
-        sceneManager.camera.fov = nextFov;
-        sceneManager.camera.updateProjectionMatrix();
-      }
-      if (!bloodSplatter.classList.contains('active')) bloodSplatter.classList.add('active');
-    } else {
-      // Smooth behind-the-back tracking shot as she walks through the hall
-      const followX = dx - Math.sin(ry) * 2.85;
-      const followZ = dz - Math.cos(ry) * 2.85;
-      sceneManager.camera.position.x += (followX - sceneManager.camera.position.x) * Math.min(1, dt * 2.2);
-      sceneManager.camera.position.y += (1.35 - sceneManager.camera.position.y) * Math.min(1, dt * 2.2);
-      sceneManager.camera.position.z += (followZ - sceneManager.camera.position.z) * Math.min(1, dt * 2.2);
-      camLookX += (dx - camLookX) * Math.min(1, dt * 3.8);
-      camLookY += (0.88 - camLookY) * Math.min(1, dt * 3.8);
-      camLookZ += (dz - camLookZ) * Math.min(1, dt * 3.8);
-      sceneManager.camera.lookAt(camLookX, camLookY, camLookZ);
-
-      const nextFov = sceneManager.camera.fov + (72 - sceneManager.camera.fov) * Math.min(1, dt * 2.5);
-      if (Math.abs(nextFov - sceneManager.camera.fov) > 0.08) {
-        sceneManager.camera.fov = nextFov;
-        sceneManager.camera.updateProjectionMatrix();
-      }
+    if (isPhotoPhase) {
+      if (!ghostBackdrop.classList.contains('visible')) ghostBackdrop.classList.add('visible');
       if (bloodSplatter.classList.contains('active')) bloodSplatter.classList.remove('active');
+    } else {
+      if (ghostBackdrop.classList.contains('visible')) ghostBackdrop.classList.remove('visible');
+
+      const doll = sceneManager.house.cursedDollRoot;
+      const dx = doll.position.x;
+      const dz = doll.position.z;
+      const ry = doll.rotation.y;
+
+      if (isZoomPhase) {
+        const zoomX = dx + Math.sin(ry) * 1.35;
+        const zoomZ = dz + Math.cos(ry) * 1.35;
+        sceneManager.camera.position.x += (zoomX - sceneManager.camera.position.x) * Math.min(1, dt * 3.2);
+        sceneManager.camera.position.y += (1.02 - sceneManager.camera.position.y) * Math.min(1, dt * 3.2);
+        sceneManager.camera.position.z += (zoomZ - sceneManager.camera.position.z) * Math.min(1, dt * 3.2);
+        camLookX += (dx - camLookX) * Math.min(1, dt * 5);
+        camLookY += (0.95 - camLookY) * Math.min(1, dt * 5);
+        camLookZ += (dz - camLookZ) * Math.min(1, dt * 5);
+        sceneManager.camera.lookAt(camLookX, camLookY, camLookZ);
+
+        const nextFov = sceneManager.camera.fov + (50 - sceneManager.camera.fov) * Math.min(1, dt * 3.5);
+        if (Math.abs(nextFov - sceneManager.camera.fov) > 0.08) {
+          sceneManager.camera.fov = nextFov;
+          sceneManager.camera.updateProjectionMatrix();
+        }
+        if (!bloodSplatter.classList.contains('active')) bloodSplatter.classList.add('active');
+      } else {
+        const followX = dx - Math.sin(ry) * 2.85;
+        const followZ = dz - Math.cos(ry) * 2.85;
+        sceneManager.camera.position.x += (followX - sceneManager.camera.position.x) * Math.min(1, dt * 2.2);
+        sceneManager.camera.position.y += (1.35 - sceneManager.camera.position.y) * Math.min(1, dt * 2.2);
+        sceneManager.camera.position.z += (followZ - sceneManager.camera.position.z) * Math.min(1, dt * 2.2);
+        camLookX += (dx - camLookX) * Math.min(1, dt * 3.8);
+        camLookY += (0.88 - camLookY) * Math.min(1, dt * 3.8);
+        camLookZ += (dz - camLookZ) * Math.min(1, dt * 3.8);
+        sceneManager.camera.lookAt(camLookX, camLookY, camLookZ);
+
+        const nextFov = sceneManager.camera.fov + (72 - sceneManager.camera.fov) * Math.min(1, dt * 2.5);
+        if (Math.abs(nextFov - sceneManager.camera.fov) > 0.08) {
+          sceneManager.camera.fov = nextFov;
+          sceneManager.camera.updateProjectionMatrix();
+        }
+        if (bloodSplatter.classList.contains('active')) bloodSplatter.classList.remove('active');
+      }
     }
 
     sceneManager.updateAtmosphere(elapsed, true, 99);
