@@ -60,6 +60,7 @@ import { HudView } from './ui/HudView.js';
 import { LobbyView, type LobbyHandlers } from './ui/LobbyView.js';
 import { PauseModal } from './ui/PauseModal.js';
 import { ToastManager } from './ui/ToastManager.js';
+import { TouchControls } from './ui/TouchControls.js';
 
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const uiRoot = document.getElementById('ui-root') as HTMLElement;
@@ -70,6 +71,7 @@ const HERO_GRADIENT =
 const ghostBackdrop = document.getElementById('ghost-backdrop') as HTMLElement;
 ghostBackdrop.style.backgroundImage = `${HERO_GRADIENT}, url('${import.meta.env.BASE_URL}haunted-bg.jpg?v=2')`;
 const toasts = new ToastManager(document.getElementById('toast-layer') as HTMLElement);
+const touchControls = new TouchControls(document.body);
 
 // Subtle cursor lantern glow & hallway depth parallax on menu screens
 let cursorRaf = 0;
@@ -565,6 +567,7 @@ function initSocket(): void {
       ghostBackdrop.classList.remove('visible');
       if (soundToggleBtn) soundToggleBtn.style.display = 'none';
       if (teamCredits) teamCredits.style.display = 'none';
+      touchControls.setVisible(true);
       audio.unlock();
       controller.setActive(true);
     } else if (next.status !== 'playing') {
@@ -645,10 +648,11 @@ function renderUI(): void {
   if (teamCredits) {
     teamCredits.style.display = snapshot?.status === 'playing' ? 'none' : 'block';
   }
+  touchControls.setVisible(snapshot?.status === 'playing');
   if (!session) {
     vignette.className = '';
     ghostBackdrop.classList.add('visible');
-    lobbyView.renderAuth(uiRoot, uiError, googleClientId, lobbyHandlers);
+    lobbyView.renderAuth(uiRoot, uiError, googleClientId, lobbyHandlers, serverHealth);
     return;
   }
 
@@ -827,7 +831,11 @@ function animate(now: number): void {
 
 // Bootstrap
 (async () => {
-  const cfg = await fetchServerConfig();
+  const [cfg, health] = await Promise.all([
+    fetchServerConfig(),
+    fetchServerHealth().catch(() => null),
+  ]);
+  if (health) serverHealth = health;
   if (!googleClientId && cfg.googleClientId) {
     googleClientId = cfg.googleClientId;
   }

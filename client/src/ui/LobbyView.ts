@@ -73,6 +73,7 @@ export class LobbyView {
     error: string,
     googleClientId: string | null,
     handlers: LobbyHandlers,
+    serverHealth: ServerHealth | null = null,
   ): void {
     const mode = this.authMode;
     const googleIconSvg = `
@@ -143,8 +144,11 @@ export class LobbyView {
           ${formHtml}
           <div class="error-msg">${escapeHtml(error)}</div>
 
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px; font-size:0.72rem; color:var(--muted); font-family:var(--font-mono);">
-            <span style="display:inline-flex; align-items:center; gap:7px;"><span class="status-ember"></span> 2–4 Player Co-op &amp; 1v4</span>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px; font-size:0.7rem; color:var(--muted); font-family:var(--font-mono); gap:8px;">
+            <span style="display:inline-flex; align-items:center; gap:7px;" title="${serverHealth?.ok ? 'Multiplayer server is awake and ready' : 'Render free-tier server may take ~30s to wake on first visit'}">
+              <span class="status-ember ${serverHealth?.ok ? 'online' : ''}"></span>
+              ${serverHealth?.ok ? 'SERVER ONLINE' : 'WAKING SERVER...'}
+            </span>
             <span>v0.1.0</span>
           </div>
         </div>
@@ -153,15 +157,15 @@ export class LobbyView {
 
     root.querySelector('#tab-login')?.addEventListener('click', () => {
       this.authMode = 'login';
-      this.renderAuth(root, '', googleClientId, handlers);
+      this.renderAuth(root, '', googleClientId, handlers, serverHealth);
     });
     root.querySelector('#tab-reg')?.addEventListener('click', () => {
       this.authMode = 'register';
-      this.renderAuth(root, '', googleClientId, handlers);
+      this.renderAuth(root, '', googleClientId, handlers, serverHealth);
     });
     root.querySelector('#tab-guest')?.addEventListener('click', () => {
       this.authMode = 'guest';
-      this.renderAuth(root, '', googleClientId, handlers);
+      this.renderAuth(root, '', googleClientId, handlers, serverHealth);
     });
 
     if (mode === 'guest') {
@@ -198,6 +202,7 @@ export class LobbyView {
             'Google Sign-In is not configured on the server yet (missing GOOGLE_CLIENT_ID). Use Email/Password above or Guest.',
             googleClientId,
             handlers,
+            serverHealth,
           );
         });
       }

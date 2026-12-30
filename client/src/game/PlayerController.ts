@@ -43,6 +43,47 @@ export class PlayerController {
       this.dragging = false;
     });
 
+    // Touch-drag camera look for phones & tablets
+    let lookTouchId: number | null = null;
+    canvas.addEventListener('touchstart', (e) => {
+      if (!this.active || lookTouchId !== null) return;
+      const t = e.changedTouches[0];
+      if (!t) return;
+      callbacks.onFirstInput();
+      lookTouchId = t.identifier;
+      this.lastX = t.clientX;
+      this.lastY = t.clientY;
+    }, { passive: true });
+
+    canvas.addEventListener('touchmove', (e) => {
+      if (!this.active || lookTouchId === null) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (t.identifier === lookTouchId) {
+          e.preventDefault();
+          const dx = t.clientX - this.lastX;
+          const dy = t.clientY - this.lastY;
+          this.lastX = t.clientX;
+          this.lastY = t.clientY;
+          this.yaw -= dx * this.sensitivity * 1.9;
+          this.pitch = Math.max(-1.25, Math.min(1.25, this.pitch - dy * this.sensitivity * 1.9));
+          break;
+        }
+      }
+    }, { passive: false });
+
+    const endLookTouch = (e: TouchEvent) => {
+      if (lookTouchId === null) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === lookTouchId) {
+          lookTouchId = null;
+          break;
+        }
+      }
+    };
+    canvas.addEventListener('touchend', endLookTouch);
+    canvas.addEventListener('touchcancel', endLookTouch);
+
     window.addEventListener('mousemove', (e) => {
       if (!this.active) return;
       const sensitivity = this.sensitivity;
