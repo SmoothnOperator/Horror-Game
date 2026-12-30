@@ -68,8 +68,14 @@ export function createLoreRouter(): Router {
       return;
     }
 
+    if (user.isGuest) {
+      // Guests can read the note during the current session, but nothing is persisted to the DB.
+      res.json({ ok: true, persisted: false, noteId: parsed.data.noteId });
+      return;
+    }
+
     unlockLoreNote(user.id, parsed.data.noteId);
-    res.json({ ok: true, noteId: parsed.data.noteId });
+    res.json({ ok: true, persisted: true, noteId: parsed.data.noteId });
   });
 
   return router;

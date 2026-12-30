@@ -3,6 +3,7 @@ import {
   GAME_CONSTANTS,
   type ClientToServerEvents,
   type Difficulty,
+  type PlayerSavedRun,
   type ServerToClientEvents,
   type SocketData,
 } from '@tether/shared';
@@ -37,6 +38,23 @@ export class RoomManager {
     room.addPlayer(hostId, username);
     this.rooms.set(code, room);
     return room;
+  }
+
+  public resumeRoom(hostId: string, username: string, savedRun: PlayerSavedRun): GameRoom {
+    const code = this.generateCode();
+    const room = new GameRoom(code, hostId, savedRun.difficulty, this.io);
+    room.restoreFromSavedRun(savedRun, hostId, username);
+    this.rooms.set(code, room);
+    return room;
+  }
+
+  public forceSaveUser(userId: string): boolean {
+    for (const room of this.rooms.values()) {
+      if (room.status === 'playing' && room.players.has(userId)) {
+        return room.persistPlayerCheckpoint(userId);
+      }
+    }
+    return false;
   }
 
   public getRoom(roomCode: string): GameRoom | undefined {

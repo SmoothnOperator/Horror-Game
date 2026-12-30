@@ -1,5 +1,37 @@
-import type { ChatMessage, Difficulty, LeaderboardEntry, MatchMutators, RoomSnapshot } from '@tether/shared';
-import type { AchievementItem, LoreNoteItem, OpenRoomInfo } from '../net/socket.js';
+import type {
+  AuthUserSummary,
+  ChatMessage,
+  Difficulty,
+  LeaderboardEntry,
+  MatchMutators,
+  PlayerSavedRun,
+  RoomSnapshot,
+} from '@tether/shared';
+import type {
+  AchievementItem,
+  LoreNoteItem,
+  OpenRoomInfo,
+  PlayerProfileStats,
+} from '../net/socket.js';
+
+declare global {
+  interface Window {
+    google?: {
+      accounts?: {
+        id?: {
+          initialize: (config: {
+            client_id: string;
+            callback: (response: { credential?: string }) => void;
+          }) => void;
+          renderButton: (
+            parent: HTMLElement,
+            options: Record<string, string | number>,
+          ) => void;
+        };
+      };
+    };
+  }
+}
 
 const ACHIEVEMENT_CATALOG: Array<{ id: string; title: string; desc: string }> = [
   { id: 'first_escape', title: 'First Escape', desc: 'Anchor all 3 relics and survive.' },
@@ -11,9 +43,12 @@ const ACHIEVEMENT_CATALOG: Array<{ id: string; title: string; desc: string }> = 
 
 export interface LobbyHandlers {
   onLogin: (username: string) => void;
+  onGoogleCredential: (credential: string) => void;
   onRegister: (username: string, email: string, password: string) => void;
   onLoginEmail: (email: string, password: string) => void;
   onCreateRoom: (difficulty: Difficulty) => void;
+  onResumeRun: () => void;
+  onDiscardSave: () => void;
   onJoinRoom: (code: string) => void;
   onToggleReady: (ready: boolean) => void;
   onToggleRole: (role: 'investigator' | 'watcher') => void;
@@ -25,28 +60,57 @@ export interface LobbyHandlers {
   onRefreshLeaderboard: () => void;
   onSetTab: (tab: 'lobbies' | 'journal' | 'achievements') => void;
   onSignOut: () => void;
+  onDeleteAccount: () => void;
 }
 
 export class LobbyView {
-  private authMode: 'guest' | 'login' | 'register' = 'guest';
+  private authMode: 'google' | 'guest' | 'login' | 'register' = 'google';
 
-  public renderAuth(root: HTMLElement, error: string, handlers: LobbyHandlers): void {
+  public renderAuth(
+    root: HTMLElement,
+    error: string,
+    googleClientId: string | null,
+    handlers: LobbyHandlers,
+  ): void {
     const mode = this.authMode;
     const formHtml =
-      mode === 'guest'
+      mode === 'google'
         ? `
-          <div class="row">
-            <input id="username-input" placeholder="Investigator name..." maxlength="18" />
+          <div style="font-size:0.74rem; color:#c8c2b8; line-height:1.5; margin-bottom:12px;">
+            Sign in with any <strong>Gmail / Google account</strong> to automatically save your progress, lore, badges, settings, and continue right where you stopped.
           </div>
-          <div class="row"><button id="login-btn" class="primary" style="flex:1; padding:12px;">Enter The House</button></div>`
-        : mode === 'login'
+          <div id="google-btn-slot" style="min-height:42px; display:flex; justify-content:center; align-items:center; margin-bottom:10px;">
+            ${
+              googleClientId
+                ? '<span style="font-size:0.72rem; color:var(--muted);">Loading Google Sign-In...</span>'
+                : `<div style="border:1px dashed var(--line-strong); padding:10px 12px; font-size:0.72rem; color:var(--warn); text-align:center; width:100%;">
+                     Google Sign-In requires <strong>GOOGLE_CLIENT_ID</strong> in server env.<br/>
+                     You can use <strong>Email</strong> to auto-save now, or play as <strong>Guest</strong>.
+                   </div>`
+            }
+          </div>
+          <div class="row" style="margin-top:8px;">
+            <button id="quick-guest-btn" style="flex:1; padding:10px;">Play as Guest (Not Saved)</button>
+          </div>`
+        : mode === 'guest'
           ? `
-          <div class="row"><input id="email-input" type="email" placeholder="Email" /></div>
+          <div style="border-left:2px solid var(--warn); background:rgba(176,152,98,0.08); padding:8px 10px; font-size:0.7rem; color:#d7c69e; margin-bottom:12px; line-height:1.45;">
+            GUEST MODE: Progress, lore, achievements, settings, and active runs are <strong>NOT stored</strong> anywhere and vanish when you leave or refresh.
+          </div>
+          <div class="row">
+            <input id="username-input" placeholder="Guest name..." maxlength="18" />
+          </div>
+          <div class="row"><button id="login-btn" class="primary" style="flex:1; padding:12px;">Enter As Guest</button></div>`
+          : mode === 'login'
+            ? `
+          <div style="font-size:0.7rem; color:var(--ok); margin-bottom:10px;">Auto-save enabled for signed-in accounts.</div>
+          <div class="row"><input id="email-input" type="email" placeholder="Email or Gmail" /></div>
           <div class="row"><input id="pw-input" type="password" placeholder="Password" /></div>
-          <div class="row"><button id="login-email-btn" class="primary" style="flex:1; padding:12px;">Sign In</button></div>`
-          : `
+          <div class="row"><button id="login-email-btn" class="primary" style="flex:1; padding:12px;">Sign In &amp; Continue</button></div>`
+            : `
+          <div style="font-size:0.7rem; color:var(--ok); margin-bottom:10px;">Create an account to auto-save progress &amp; resume anytime.</div>
           <div class="row"><input id="reg-user-input" placeholder="Investigator name" maxlength="18" /></div>
-          <div class="row"><input id="reg-email-input" type="email" placeholder="Email" /></div>
+          <div class="row"><input id="reg-email-input" type="email" placeholder="Email or Gmail" /></div>
           <div class="row"><input id="reg-pw-input" type="password" placeholder="Password (6+ chars)" /></div>
           <div class="row"><button id="reg-btn" class="primary" style="flex:1; padding:12px;">Create Account</button></div>`;
 
@@ -56,10 +120,11 @@ export class LobbyView {
           <div class="hero-title">The Tether</div>
           <div class="hero-sub">Astral Projection Horror</div>
 
-          <div class="row" style="margin-bottom:14px;">
-            <button id="tab-guest" class="${mode === 'guest' ? 'primary' : ''}" style="flex:1; padding:7px; font-size:0.78rem;">Guest</button>
-            <button id="tab-login" class="${mode === 'login' ? 'primary' : ''}" style="flex:1; padding:7px; font-size:0.78rem;">Sign In</button>
-            <button id="tab-reg" class="${mode === 'register' ? 'primary' : ''}" style="flex:1; padding:7px; font-size:0.78rem;">Register</button>
+          <div class="row" style="margin-bottom:14px; flex-wrap:wrap;">
+            <button id="tab-google" class="${mode === 'google' ? 'primary' : ''}" style="flex:1; padding:7px 6px; font-size:0.7rem;">Gmail</button>
+            <button id="tab-guest" class="${mode === 'guest' ? 'primary' : ''}" style="flex:1; padding:7px 6px; font-size:0.7rem;">Guest</button>
+            <button id="tab-login" class="${mode === 'login' ? 'primary' : ''}" style="flex:1; padding:7px 6px; font-size:0.7rem;">Sign In</button>
+            <button id="tab-reg" class="${mode === 'register' ? 'primary' : ''}" style="flex:1; padding:7px 6px; font-size:0.7rem;">Register</button>
           </div>
 
           ${formHtml}
@@ -73,20 +138,32 @@ export class LobbyView {
       </div>
     `;
 
+    root.querySelector('#tab-google')?.addEventListener('click', () => {
+      this.authMode = 'google';
+      this.renderAuth(root, '', googleClientId, handlers);
+    });
     root.querySelector('#tab-guest')?.addEventListener('click', () => {
       this.authMode = 'guest';
-      this.renderAuth(root, '', handlers);
+      this.renderAuth(root, '', googleClientId, handlers);
     });
     root.querySelector('#tab-login')?.addEventListener('click', () => {
       this.authMode = 'login';
-      this.renderAuth(root, '', handlers);
+      this.renderAuth(root, '', googleClientId, handlers);
     });
     root.querySelector('#tab-reg')?.addEventListener('click', () => {
       this.authMode = 'register';
-      this.renderAuth(root, '', handlers);
+      this.renderAuth(root, '', googleClientId, handlers);
     });
 
-    if (mode === 'guest') {
+    if (mode === 'google') {
+      root.querySelector('#quick-guest-btn')?.addEventListener('click', () => {
+        this.authMode = 'guest';
+        this.renderAuth(root, '', googleClientId, handlers);
+      });
+      if (googleClientId) {
+        this.mountGoogleButton(root, googleClientId, handlers);
+      }
+    } else if (mode === 'guest') {
       const input = root.querySelector('#username-input') as HTMLInputElement;
       const submit = () => {
         const name = input.value.trim();
@@ -111,9 +188,49 @@ export class LobbyView {
     }
   }
 
+  private mountGoogleButton(
+    root: HTMLElement,
+    clientId: string,
+    handlers: LobbyHandlers,
+  ): void {
+    const slot = root.querySelector('#google-btn-slot') as HTMLElement | null;
+    if (!slot) return;
+
+    const tryRender = (attemptsLeft: number) => {
+      const gsi = window.google?.accounts?.id;
+      if (!gsi) {
+        if (attemptsLeft > 0) {
+          window.setTimeout(() => tryRender(attemptsLeft - 1), 250);
+        } else {
+          slot.innerHTML =
+            '<span style="font-size:0.72rem; color:var(--warn);">Could not load Google Sign-In script. Check internet/ad-blocker or use Email.</span>';
+        }
+        return;
+      }
+      slot.innerHTML = '';
+      gsi.initialize({
+        client_id: clientId,
+        callback: (response) => {
+          if (response.credential) handlers.onGoogleCredential(response.credential);
+        },
+      });
+      gsi.renderButton(slot, {
+        theme: 'filled_black',
+        size: 'large',
+        shape: 'rectangular',
+        text: 'continue_with',
+        width: 300,
+      });
+    };
+
+    tryRender(20);
+  }
+
   public renderHome(
     root: HTMLElement,
-    username: string,
+    user: AuthUserSummary,
+    profileStats: PlayerProfileStats | null,
+    savedRun: PlayerSavedRun | null,
     leaderboard: LeaderboardEntry[],
     openRooms: OpenRoomInfo[],
     loreNotes: LoreNoteItem[],
@@ -123,6 +240,38 @@ export class LobbyView {
     handlers: LobbyHandlers,
   ): void {
     const unlockedAch = new Set(achievements.map((a) => a.achievementId));
+
+    const saveStatusBadge = user.isGuest
+      ? `<div style="border-left:2px solid var(--warn); background:rgba(176,152,98,0.1); padding:7px 9px; font-size:0.68rem; color:#e0cf9f; line-height:1.4;">
+           <strong>GUEST · NOT SAVED</strong><br/>
+           Changes and progress vanish on refresh.
+         </div>`
+      : `<div style="border-left:2px solid var(--ok); background:rgba(125,150,118,0.1); padding:7px 9px; font-size:0.68rem; color:#b8d4b0; line-height:1.4;">
+           <strong>${user.authProvider === 'google' ? 'GMAIL' : 'ACCOUNT'} · AUTO-SAVE ON</strong><br/>
+           ${escapeHtml(user.email || 'Progress saved automatically')}<br/>
+           ${profileStats ? `<span style="color:#d4d0c8;">LVL ${profileStats.level ?? 1} · ${profileStats.xp ?? 0} XP</span>` : ''}
+         </div>`;
+
+    const continueCard =
+      !user.isGuest && savedRun
+        ? `<div style="border:1px solid var(--ok); background:rgba(20,32,20,0.45); padding:12px 14px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+             <div>
+               <div style="font-size:0.78rem; color:#b8d4b0; font-weight:600; letter-spacing:0.1em; text-transform:uppercase;">
+                 Continue Saved Run
+               </div>
+               <div style="font-size:0.72rem; color:var(--text); margin-top:3px;">
+                 ${escapeHtml(savedRun.difficulty.toUpperCase())} · Relics ${savedRun.relicsDeposited}/3 · Sanity ${Math.round(savedRun.player.sanity)}% · ${Math.round(savedRun.elapsedSec)}s
+               </div>
+               <div style="font-size:0.66rem; color:var(--muted); margin-top:2px;">
+                 Saved ${new Date(savedRun.savedAt).toLocaleString()}
+               </div>
+             </div>
+             <div style="display:flex; gap:8px;">
+               <button id="resume-run-btn" class="primary" style="padding:8px 14px;">Continue</button>
+               <button id="discard-save-btn" style="padding:8px 10px; font-size:0.68rem; color:#ff9494;">Discard</button>
+             </div>
+           </div>`
+        : '';
 
     const rows = leaderboard
       .map(
@@ -185,10 +334,11 @@ export class LobbyView {
         <aside class="glass-panel hub-rail">
           <div>
             <div class="title" style="font-size:1.55rem;">The Tether</div>
-            <div class="subtitle" style="margin-bottom:0;">Investigator: <strong style="color:#fff;">${escapeHtml(username)}</strong></div>
+            <div class="subtitle" style="margin-bottom:8px;">Investigator: <strong style="color:#fff;">${escapeHtml(user.username)}</strong></div>
+            ${saveStatusBadge}
           </div>
 
-          <div style="border-top:1px solid var(--hairline); padding-top:14px;">
+          <div style="border-top:1px solid var(--line); padding-top:14px;">
             <select id="diff-select" style="width:100%; margin-bottom:8px;">
               <option value="story">Mode: Story (Forgiving)</option>
               <option value="normal" selected>Mode: Normal (Balanced)</option>
@@ -205,12 +355,19 @@ export class LobbyView {
             <button id="join-btn">Join</button>
           </div>
 
-          <div style="border-top:1px solid var(--hairline); padding-top:12px; display:flex; flex-direction:column; gap:6px;">
+          <div style="border-top:1px solid var(--line); padding-top:12px; display:flex; flex-direction:column; gap:6px;">
             <button id="tab-lobbies" class="nav-btn ${activeTab === 'lobbies' ? 'active' : ''}">Open Lobbies &amp; Ranks</button>
-            <button id="tab-journal" class="nav-btn ${activeTab === 'journal' ? 'active' : ''}">Lore Journal</button>
+            <button id="tab-journal" class="nav-btn ${activeTab === 'journal' ? 'active' : ''}">Lore Journal ${user.isGuest ? '(Unsaved)' : ''}</button>
             <button id="tab-ach" class="nav-btn ${activeTab === 'achievements' ? 'active' : ''}">Badges (${unlockedAch.size}/${ACHIEVEMENT_CATALOG.length})</button>
             <button id="refresh-lb-btn" class="nav-btn">↻ Refresh Data</button>
-            <button id="signout-btn" class="nav-btn" style="color:#ff9494;">Sign Out</button>
+            <button id="signout-btn" class="nav-btn" style="color:${user.isGuest ? '#e0cf9f' : '#ff9494'};">
+              ${user.isGuest ? 'Sign In With Gmail To Save' : 'Sign Out'}
+            </button>
+            ${
+              !user.isGuest
+                ? '<button id="delete-acc-btn" class="nav-btn" style="color:#9a6262; font-size:0.66rem;">Delete Account &amp; Data</button>'
+                : ''
+            }
           </div>
 
           <div class="error-msg">${escapeHtml(error)}</div>
@@ -222,6 +379,8 @@ export class LobbyView {
               ${activeTab === 'journal' ? 'Lore Journal' : activeTab === 'achievements' ? 'Investigator Badges' : 'Open Lobbies & Leaderboard'}
             </span>
           </div>
+
+          ${continueCard}
 
           ${
             activeTab === 'journal'
@@ -246,6 +405,8 @@ export class LobbyView {
       </div>
     `;
 
+    root.querySelector('#resume-run-btn')?.addEventListener('click', () => handlers.onResumeRun());
+    root.querySelector('#discard-save-btn')?.addEventListener('click', () => handlers.onDiscardSave());
     root.querySelector('#create-btn')?.addEventListener('click', () => {
       const diff = (root.querySelector('#diff-select') as HTMLSelectElement).value as Difficulty;
       handlers.onCreateRoom(diff);
@@ -267,7 +428,11 @@ export class LobbyView {
       handlers.onRefreshLeaderboard();
     });
     root.querySelector('#signout-btn')?.addEventListener('click', () => {
+      if (user.isGuest) this.authMode = 'google';
       handlers.onSignOut();
+    });
+    root.querySelector('#delete-acc-btn')?.addEventListener('click', () => {
+      handlers.onDeleteAccount();
     });
   }
 
@@ -334,7 +499,7 @@ export class LobbyView {
             <label><input type="checkbox" id="mut-onelife" ${m.oneLife ? 'checked' : ''} ${isHost ? '' : 'disabled'} /> One Life</label>
           </div>
 
-          <div style="background:rgba(0,0,0,0.3); border:1px solid var(--hairline); border-radius:8px; padding:8px; margin-bottom:12px;">
+          <div style="background:rgba(0,0,0,0.3); border:1px solid var(--line); padding:8px; margin-bottom:12px;">
             <div style="min-height:40px; max-height:76px; overflow-y:auto;">${chatHtml || '<div style="font-size:0.75rem; color:#666;">Lobby chat...</div>'}</div>
             <div class="row" style="margin:6px 0 0;">
               <input id="lobby-chat-in" placeholder="Message lobby..." maxlength="160" style="padding:6px 8px; font-size:0.8rem;" />

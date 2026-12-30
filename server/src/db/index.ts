@@ -35,6 +35,9 @@ export function initSchema(db: DatabaseSync): void {
       username TEXT NOT NULL UNIQUE,
       email TEXT UNIQUE,
       password_hash TEXT,
+      google_sub TEXT UNIQUE,
+      auth_provider TEXT NOT NULL DEFAULT 'local',
+      avatar_url TEXT,
       is_guest INTEGER NOT NULL DEFAULT 1,
       created_at INTEGER NOT NULL
     );
@@ -45,6 +48,13 @@ export function initSchema(db: DatabaseSync): void {
       token_hash TEXT NOT NULL UNIQUE,
       expires_at INTEGER NOT NULL,
       created_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS player_saves (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      run_state TEXT,
+      settings_json TEXT NOT NULL DEFAULT '{}',
+      updated_at INTEGER NOT NULL
     );
 
     CREATE TABLE IF NOT EXISTS matches (
@@ -119,6 +129,18 @@ export function initSchema(db: DatabaseSync): void {
   }
   if (!cols.includes('level')) {
     db.exec('ALTER TABLE player_stats ADD COLUMN level INTEGER NOT NULL DEFAULT 1;');
+  }
+
+  const userCols = db.prepare('PRAGMA table_info(users)').all().map((c) => String(c.name));
+  if (!userCols.includes('google_sub')) {
+    db.exec('ALTER TABLE users ADD COLUMN google_sub TEXT;');
+    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub) WHERE google_sub IS NOT NULL;');
+  }
+  if (!userCols.includes('auth_provider')) {
+    db.exec("ALTER TABLE users ADD COLUMN auth_provider TEXT NOT NULL DEFAULT 'local';");
+  }
+  if (!userCols.includes('avatar_url')) {
+    db.exec('ALTER TABLE users ADD COLUMN avatar_url TEXT;');
   }
 }
 

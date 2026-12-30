@@ -31,6 +31,8 @@ export interface ClientToServerEvents {
   'room:set_mutators': (payload: { mutators: { pitchBlack?: boolean; noRecallBell?: boolean; oneLife?: boolean } }) => void;
   'room:rematch': () => void;
   'room:start': (ack: (res: AckResult) => void) => void;
+  'room:resume': (ack: (res: AckResult<{ roomCode: string }>) => void) => void;
+  'save:now': (ack?: (res: AckResult<{ savedAt: number }>) => void) => void;
 
   'player:input': (input: PlayerInput) => void;
   'action:interact': () => void;
@@ -66,6 +68,7 @@ export interface ServerToClientEvents {
     relicsDeposited: number;
   }) => void;
   'error:notice': (payload: { message: string }) => void;
+  'save:status': (payload: { savedAt: number; ok: boolean }) => void;
   // WebRTC proximity voice signaling
   'rtc:offer': (payload: { fromUserId: string; sdp: unknown }) => void;
   'rtc:answer': (payload: { fromUserId: string; sdp: unknown }) => void;
@@ -75,5 +78,6 @@ export interface ServerToClientEvents {
 export interface SocketData {
   userId: string;
   username: string;
+  isGuest: boolean;
   roomCode: string | null;
 }

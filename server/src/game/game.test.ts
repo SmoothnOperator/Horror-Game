@@ -6,12 +6,19 @@ import { after, before, describe, it } from 'node:test';
 import { BREAKER_BOX_POS, HIDING_SPOTS, RECALL_BELL_POS, SEANCE_CIRCLE } from '@tether/shared';
 import { closeDb, getDb } from '../db/index.js';
 import {
+  clearPlayerRun,
   createGuestUser,
+  deleteSession,
   getLeaderboard,
   getMatchEvents,
+  getPlayerSaveState,
   getUserAchievements,
+  getUserByToken,
+  loginOrCreateGoogleUser,
   loginWithPassword,
   registerAccount,
+  unlockLoreNote,
+  updatePlayerSettings,
 } from '../db/repositories.js';
 import { GameRoom } from './GameRoom.js';
 import { HorrorDirector } from './HorrorDirector.js';
@@ -30,10 +37,12 @@ after(() => {
 });
 
 describe('The Tether Core Systems', () => {
-  it('creates guest users and records match victory in SQLite leaderboard', () => {
-    const p1 = createGuestUser('Alice');
-    const p2 = createGuestUser('Bob');
+  it('keeps guest sessions ephemeral and NEVER stores guest progress in SQLite', () => {
+    const p1 = createGuestUser('AliceGuest');
+    const p2 = createGuestUser('BobGuest');
     assert.ok(p1.token.length > 20);
+    assert.equal(p1.user.isGuest, true);
+    assert.equal(p1.user.authProvider, 'guest');
     assert.ok(p2.user.id !== p1.user.id);
 
     const room = new GameRoom('TEST99', p1.user.id, 'normal', null);
@@ -52,6 +61,10 @@ describe('The Tether Core Systems', () => {
     assert.equal(s1.realm, 'veil');
     assert.equal(room.bodies.has(p1.user.id), true);
 
+    // Attempt lore unlock and checkpoint save as guest (must be rejected / ignored)
+    assert.equal(unlockLoreNote(p1.user.id, 'note_foyer_01'), false);
+    assert.equal(room.persistPlayerCheckpoint(p1.user.id), false);
+
     // Collect & deposit all 3 relics
     for (const relic of room.relics) {
       s1.x = relic.x;
@@ -68,11 +81,106 @@ describe('The Tether Core Systems', () => {
     assert.equal(room.outcome, 'escaped');
 
     const board = getLeaderboard(10);
-    const aliceStats = board.find((e) => e.userId === p1.user.id);
-    assert.ok(aliceStats);
-    assert.equal(aliceStats.matchesWon, 1);
-    assert.equal(aliceStats.totalRelics, 3);
+    assert.equal(board.find((e) => e.userId === p1.user.id), undefined);
+    assert.equal(getUserAchievements(p1.user.id).length, 0);
+    assert.equal(getPlayerSaveState(p1.user.id).savedRun, null);
+    const dbGuestRow = getDb().prepare('SELECT id FROM users WHERE id = ?').get(p1.user.id);
+    assert.equal(dbGuestRow, undefined);
+
+    // Logout revokes guest token immediately
+    deleteSession(p1.token);
+    assert.equal(getUserByToken(p1.token), null);
     room.stopLoop();
+  });
+
+  it('auto-saves Gmail account progress, resumes where stopped, and clears save on match end', () => {
+    const gmail = loginOrCreateGoogleUser({
+      googleSub: 'google-sub-12345',
+      email: 'player@gmail.com',
+      name: 'GmailPlayer',
+      avatarUrl: 'https://example.com/a.png',
+    });
+    assert.equal(gmail.user.isGuest, false);
+    assert.equal(gmail.user.authProvider, 'google');
+    assert.equal(gmail.user.email, 'player@gmail.com');
+
+    // Same Google user logging in again resolves the same account
+    const gmailAgain = loginOrCreateGoogleUser({
+      googleSub: 'google-sub-12345',
+      email: 'player@gmail.com',
+      name: 'GmailPlayer',
+    });
+    assert.equal(gmailAgain.user.id, gmail.user.id);
+
+    // Settings persist for Gmail accounts
+    const updatedSettings = updatePlayerSettings(gmail.user.id, {
+      sensitivity: 3.2,
+      volume: 0.6,
+      brightness: 1.25,
+    });
+    assert.equal(updatedSettings?.sensitivity, 3.2);
+
+    // Play partially, collect 1 relic, and checkpoint auto-save
+    const guestBuddy = createGuestUser('GuestBuddy');
+    const room = new GameRoom('GMAIL1', gmail.user.id, 'hard', null);
+    room.addPlayer(gmail.user.id, gmail.user.username);
+    room.addPlayer(guestBuddy.user.id, guestBuddy.user.username);
+    room.startMatch();
+
+    const p = room.players.get(gmail.user.id)!;
+    p.x = SEANCE_CIRCLE.x;
+    p.z = SEANCE_CIRCLE.z;
+    room.handleProjectAstral(gmail.user.id);
+
+    const firstRelic = room.relics[0];
+    p.x = firstRelic.x;
+    p.z = firstRelic.z;
+    room.handleInteract(gmail.user.id);
+    p.x = SEANCE_CIRCLE.x;
+    p.z = SEANCE_CIRCLE.z;
+    room.handleInteract(gmail.user.id);
+    assert.equal(room.relicsDeposited, 1);
+
+    p.x = 3.5;
+    p.z = -2.25;
+    p.sanity = 68;
+    assert.equal(room.persistPlayerCheckpoint(gmail.user.id), true);
+    assert.equal(room.persistPlayerCheckpoint(guestBuddy.user.id), false);
+    room.stopLoop();
+
+    // Resume into a brand-new room from saved checkpoint
+    const savedState = getPlayerSaveState(gmail.user.id);
+    assert.ok(savedState.savedRun);
+    assert.equal(savedState.settings.brightness, 1.25);
+
+    const resumed = new GameRoom('GMAIL2', gmail.user.id, 'normal', null);
+    resumed.restoreFromSavedRun(savedState.savedRun!, gmail.user.id, gmail.user.username);
+    const rp = resumed.players.get(gmail.user.id)!;
+    assert.equal(resumed.difficulty, 'hard');
+    assert.equal(resumed.relicsDeposited, 1);
+    assert.equal(rp.x, 3.5);
+    assert.equal(rp.z, -2.25);
+    assert.equal(Math.round(rp.sanity), 68);
+    assert.equal(rp.realm, 'veil');
+
+    // Finish remaining 2 relics -> clears checkpoint and records Gmail player ONLY in leaderboard
+    for (const relic of resumed.relics.filter((r) => !r.deposited)) {
+      rp.x = relic.x;
+      rp.z = relic.z;
+      resumed.handleInteract(gmail.user.id);
+      rp.x = SEANCE_CIRCLE.x;
+      rp.z = SEANCE_CIRCLE.z;
+      resumed.handleInteract(gmail.user.id);
+    }
+    assert.equal(resumed.status, 'ended');
+    assert.equal(resumed.outcome, 'escaped');
+    assert.equal(getPlayerSaveState(gmail.user.id).savedRun, null);
+
+    const board = getLeaderboard(10);
+    assert.ok(board.some((e) => e.userId === gmail.user.id));
+    assert.equal(board.some((e) => e.userId === guestBuddy.user.id), false);
+    clearPlayerRun(gmail.user.id);
+    resumed.stopLoop();
   });
 
   it('recalls an astrally projected teammate with the Recall Bell', () => {
@@ -179,8 +287,15 @@ describe('The Tether Core Systems', () => {
     room.stopLoop();
   });
 
-  it('drains stamina while sprinting and persists match_events timeline', () => {
-    const p1 = createGuestUser('Runner');
+  it('drains stamina while sprinting and persists match_events timeline for signed-in users', () => {
+    const reg = registerAccount({
+      username: 'RunnerAcc',
+      email: 'runner@tether.local',
+      password: 'runner-password-123',
+    });
+    assert.equal(reg.ok, true);
+    if (!reg.ok) return;
+    const p1 = reg;
     const room = new GameRoom('STAM01', p1.user.id, 'normal', null);
     room.addPlayer(p1.user.id, p1.user.username);
     room.startMatch();
@@ -235,22 +350,35 @@ describe('The Tether Core Systems', () => {
     assert.equal(room.saltBarriers[0].broken, true);
     assert.equal(room.entityAI.state.aiState, 'cooldown');
 
-    // Collect & deposit all 3 relics to verify achievements unlock
-    for (const relic of room.relics) {
-      s1.x = SEANCE_CIRCLE.x;
-      s1.z = SEANCE_CIRCLE.z;
-      if (s1.realm !== 'veil') room.handleProjectAstral(p1.user.id);
-      s1.x = relic.x;
-      s1.z = relic.z;
-      room.handleInteract(p1.user.id);
-      s1.x = SEANCE_CIRCLE.x;
-      s1.z = SEANCE_CIRCLE.z;
-      room.handleInteract(p1.user.id);
+    // Collect & deposit all 3 relics to verify achievements unlock (for signed-in accounts)
+    const regPlayer = registerAccount({
+      username: 'AchKeeper',
+      email: 'ach@tether.local',
+      password: 'strong-password-123',
+    });
+    assert.equal(regPlayer.ok, true);
+    if (!regPlayer.ok) return;
+    const achRoom = new GameRoom('ACH001', regPlayer.user.id, 'normal', null);
+    achRoom.addPlayer(regPlayer.user.id, regPlayer.user.username);
+    achRoom.startMatch();
+    const ap = achRoom.players.get(regPlayer.user.id)!;
+    for (const relic of achRoom.relics) {
+      ap.x = SEANCE_CIRCLE.x;
+      ap.z = SEANCE_CIRCLE.z;
+      if (ap.realm !== 'veil') achRoom.handleProjectAstral(regPlayer.user.id);
+      ap.x = relic.x;
+      ap.z = relic.z;
+      achRoom.handleInteract(regPlayer.user.id);
+      ap.x = SEANCE_CIRCLE.x;
+      ap.z = SEANCE_CIRCLE.z;
+      achRoom.handleInteract(regPlayer.user.id);
     }
 
-    const achs = getUserAchievements(p1.user.id).map((a) => a.achievementId);
+    const achs = getUserAchievements(regPlayer.user.id).map((a) => a.achievementId);
     assert.ok(achs.includes('first_escape'));
     assert.ok(achs.includes('relic_hunter'));
+    assert.equal(getUserAchievements(p1.user.id).length, 0);
+    achRoom.stopLoop();
     room.stopLoop();
   });
 

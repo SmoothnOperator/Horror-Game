@@ -13,9 +13,10 @@ import {
 } from '@tether/shared';
 import { createAuthRouter } from './api/auth.js';
 import { createLoreRouter } from './api/lore.js';
+import { createSavesRouter } from './api/saves.js';
 import { createStatsRouter } from './api/stats.js';
 import { closeDb, getDb } from './db/index.js';
-import { getUserByToken } from './db/repositories.js';
+import { getPlayerSaveState, getUserByToken } from './db/repositories.js';
 import { RoomManager } from './game/RoomManager.js';
 
 const PORT = Number(process.env.PORT || 3001);
@@ -48,6 +49,7 @@ app.get('/api/config', (_req, res) => {
   res.json({
     version: '0.1.0',
     constants: GAME_CONSTANTS,
+    googleClientId: process.env.GOOGLE_CLIENT_ID?.trim() || null,
   });
 });
 
@@ -67,6 +69,13 @@ const io = new Server<ClientToServerEvents, ServerToClientEvents, Record<string,
 );
 
 const roomManager = new RoomManager(io);
+
+app.use(
+  '/api/saves',
+  createSavesRouter({
+    onForceSaveUser: (userId) => roomManager.forceSaveUser(userId),
+  }),
+);
 
 const roomCreateSchema = z.object({
   difficulty: z.enum(['story', 'normal', 'hard', 'nightmare', 'insanity', 'endless']).optional(),
@@ -139,12 +148,13 @@ io.use((socket, next) => {
   }
   socket.data.userId = user.id;
   socket.data.username = user.username;
+  socket.data.isGuest = user.isGuest;
   socket.data.roomCode = null;
   next();
 });
 
 io.on('connection', (socket) => {
-  const { userId, username } = socket.data;
+  const { userId, username, isGuest } = socket.data;
 
   socket.on('room:create', (payload, ack) => {
     try {
@@ -238,6 +248,41 @@ io.on('connection', (socket) => {
       return;
     }
     ack(room.startMatch());
+  });
+
+  socket.on('room:resume', (ack) => {
+    if (isGuest) {
+      ack({ ok: false, error: 'Guest progress is not saved. Sign in with Gmail to continue a run.' });
+      return;
+    }
+    try {
+      const saveState = getPlayerSaveState(userId);
+      if (!saveState.savedRun) {
+        ack({ ok: false, error: 'No saved run found to resume.' });
+        return;
+      }
+      if (socket.data.roomCode) {
+        const prev = roomManager.getRoom(socket.data.roomCode);
+        prev?.removePlayer(userId, () => roomManager.deleteRoom(socket.data.roomCode!));
+        socket.leave(socket.data.roomCode);
+      }
+      const room = roomManager.resumeRoom(userId, username, saveState.savedRun);
+      socket.data.roomCode = room.roomCode;
+      socket.join(room.roomCode);
+      ack({ ok: true, data: { roomCode: room.roomCode } });
+      io.to(room.roomCode).emit('room:state', room.getSnapshot());
+    } catch (err) {
+      ack({ ok: false, error: err instanceof Error ? err.message : 'Failed to resume saved run.' });
+    }
+  });
+
+  socket.on('save:now', (ack) => {
+    if (isGuest) {
+      ack?.({ ok: false, error: 'Guest progress is not saved.' });
+      return;
+    }
+    const ok = roomManager.forceSaveUser(userId);
+    ack?.({ ok, data: { savedAt: Date.now() } });
   });
 
   socket.on('player:input', (input) => {
