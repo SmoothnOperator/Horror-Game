@@ -15,6 +15,14 @@ import {
   syncHouseVisuals,
   updateCursedDollAnimation,
 } from './game/HouseBuilder.js';
+import {
+  FrameGovernor,
+  QUALITY_PRESETS,
+  applyCssPerfTier,
+  detectDeviceInfo,
+  type QualityMode,
+  type QualityTier,
+} from './game/PerformanceProfile.js';
 import { PlayerController } from './game/PlayerController.js';
 import { RemoteEntities } from './game/RemoteEntities.js';
 import { SceneManager } from './game/SceneManager.js';
@@ -73,13 +81,21 @@ ghostBackdrop.style.backgroundImage = `${HERO_GRADIENT}, url('${import.meta.env.
 const toasts = new ToastManager(document.getElementById('toast-layer') as HTMLElement);
 const touchControls = new TouchControls(document.body);
 
-// Subtle cursor lantern glow & hallway depth parallax on menu screens
+// Auto-detect device hardware BEFORE WebGL context creation so laptops/phones get optimal settings from frame 0
+const deviceInfo = detectDeviceInfo(canvas);
+let qualityMode: QualityMode = 'auto';
+let activeQualityTier: QualityTier = deviceInfo.recommendedTier;
+applyCssPerfTier(activeQualityTier);
+const frameGovernor = new FrameGovernor();
+
+// Subtle cursor lantern glow & hallway depth parallax on menu screens (skipped on Smooth tier to avoid repaints)
 let cursorRaf = 0;
 let pendingMx = 50;
 let pendingMy = 50;
 window.addEventListener(
   'mousemove',
   (e) => {
+    if (activeQualityTier === 'smooth' || snapshot?.status === 'playing') return;
     pendingMx = (e.clientX / Math.max(1, window.innerWidth)) * 100;
     pendingMy = (e.clientY / Math.max(1, window.innerHeight)) * 100;
     if (cursorRaf) return;
@@ -102,7 +118,7 @@ window.addEventListener(
 );
 let lastDollScareAt = 0;
 
-const sceneManager = new SceneManager(canvas);
+const sceneManager = new SceneManager(canvas, QUALITY_PRESETS[activeQualityTier]);
 const remoteEntities = new RemoteEntities(sceneManager.scene);
 const audio = new AudioEngine();
 const bgMusic = new BgMusic();
@@ -180,6 +196,26 @@ function scheduleSettingsSave(patch: Partial<PlayerSettings>): void {
   }, 450);
 }
 
+function updatePerfBadge(): void {
+  const tierLabel = QUALITY_PRESETS[activeQualityTier].label.toUpperCase();
+  const fpsStr = snapshot?.status === 'playing' ? ` · ${frameGovernor.currentFps} FPS` : '';
+  pauseModal.setPerfBadge(
+    qualityMode === 'auto' ? `AUTO (${tierLabel}${fpsStr})` : `${tierLabel}${fpsStr}`,
+  );
+}
+
+function setQualityMode(mode: QualityMode, persist = true): void {
+  qualityMode = mode;
+  frameGovernor.reset();
+  activeQualityTier = mode === 'auto' ? deviceInfo.recommendedTier : mode;
+  applyCssPerfTier(activeQualityTier);
+  sceneManager.applyQuality(QUALITY_PRESETS[activeQualityTier]);
+  updatePerfBadge();
+  if (persist) {
+    scheduleSettingsSave({ quality: mode });
+  }
+}
+
 function applySavedSettings(settings: Partial<PlayerSettings>): void {
   if (typeof settings.sensitivity === 'number') {
     controller.sensitivity = settings.sensitivity * 0.001;
@@ -197,6 +233,9 @@ function applySavedSettings(settings: Partial<PlayerSettings>): void {
     }
     bgMusic.setMuted(settings.muted);
     syncSoundToggleUI(settings.muted);
+  }
+  if (settings.quality) {
+    setQualityMode(settings.quality, false);
   }
   pauseModal.setControlValues(settings);
 }
@@ -243,7 +282,11 @@ const pauseModal = new PauseModal({
     sceneManager.renderer.toneMappingExposure = val;
     scheduleSettingsSave({ brightness: val });
   },
+  onQuality: (mode) => {
+    setQualityMode(mode, true);
+  },
 });
+updatePerfBadge();
 
 const chatOverlay = new ChatOverlay(
   (text) => socket?.emit('chat:send', { text }),
@@ -738,10 +781,25 @@ function renderUI(): void {
 
 function animate(now: number): void {
   requestAnimationFrame(animate);
-  const dt = Math.min(0.05, (now - lastFrame) / 1000);
+  const rawDtMs = now - lastFrame;
+  const dt = Math.min(0.05, rawDtMs / 1000);
   lastFrame = now;
 
   if (snapshot && session && snapshot.status === 'playing') {
+    // Live FPS governor gently tunes graphics up/down in Auto mode without disrupting gameplay
+    if (!pauseModal.isOpen) {
+      frameGovernor.recordFrame(rawDtMs, qualityMode === 'auto', activeQualityTier, (next, reason) => {
+        activeQualityTier = next;
+        applyCssPerfTier(next);
+        sceneManager.applyQuality(QUALITY_PRESETS[next]);
+        updatePerfBadge();
+        if (reason === 'down') {
+          showAlert(`Auto-tuned graphics to ${QUALITY_PRESETS[next].label} for smoother FPS`, 2800);
+        }
+      });
+    } else {
+      updatePerfBadge();
+    }
     const me = snapshot.players.find((p) => p.userId === session!.user.id);
     if (me) {
       // Send player input at ~20 Hz
@@ -847,11 +905,9 @@ function animate(now: number): void {
       );
     }
   } else {
-    // Keep the red-lit hallway ghost image as the clean static cinematic backdrop
-    const elapsed = now * 0.001;
+    // Keep menus silky smooth: don't run hidden 3D atmosphere updates behind the backdrop
     if (!ghostBackdrop.classList.contains('visible')) ghostBackdrop.classList.add('visible');
     if (bloodSplatter.classList.contains('active')) bloodSplatter.classList.remove('active');
-    sceneManager.updateAtmosphere(elapsed, true, 99);
   }
 
   // Skip hidden 3D WebGL render on menu screens so menus stay silky smooth

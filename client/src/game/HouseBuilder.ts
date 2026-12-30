@@ -27,6 +27,7 @@ export interface BuiltHouse {
   loreMeshes: Map<string, THREE.Mesh>;
   candleFlames: THREE.Mesh[];
   candleLights: THREE.PointLight[];
+  secondaryLights: THREE.PointLight[];
   cursedDollHead: THREE.Group;
   cursedDollRoot: THREE.Group;
   dollMixer: THREE.AnimationMixer | null;
@@ -415,8 +416,8 @@ function buildCursedDoll(
   puddle.position.y = 0.02;
   seat.add(puddle);
 
-  // Dedicated eerie warm spotlight illuminating the doll
-  const dollLight = new THREE.PointLight(0xffcfb8, 3.2, 6.2);
+  // Dedicated eerie warm light illuminating the doll (managed as a secondary light on low-end GPUs)
+  const dollLight = new THREE.PointLight(0xffcfb8, 2.8, 6.2);
   dollLight.position.set(0.1, 1.55, 1.15);
   seat.add(dollLight);
 
@@ -655,9 +656,11 @@ export function buildVictorianHouse(): BuiltHouse {
   circleGlow.position.set(SEANCE_CIRCLE.x, 1.15, SEANCE_CIRCLE.z);
   group.add(circleGlow);
 
-  // Wax candles with flickering flames around the Seance Circle
+  // Wax candles with flickering emissive flames around the Seance Circle
+  // (No extra per-candle PointLights: the central circleGlow light handles the warm bounce cheaply!)
   const candleFlames: THREE.Mesh[] = [];
   const candleLights: THREE.PointLight[] = [];
+  const secondaryLights: THREE.PointLight[] = [];
   for (let i = 0; i < 6; i++) {
     const angle = (i / 6) * Math.PI * 2;
     const cx = SEANCE_CIRCLE.x + Math.cos(angle) * 2.15;
@@ -676,14 +679,8 @@ export function buildVictorianHouse(): BuiltHouse {
     flame.position.set(cx, 0.39 + (i % 2) * 0.04, cz);
     group.add(flame);
     candleFlames.push(flame);
-
-    if (i % 2 === 0) {
-      const fl = new THREE.PointLight(0xffaa44, 0.9, 5.2);
-      fl.position.set(cx, 0.55, cz);
-      group.add(fl);
-      candleLights.push(fl);
-    }
   }
+  candleLights.push(circleGlow);
 
   // Recall Bell pedestal
   const bellMesh = new THREE.Group();
@@ -705,14 +702,16 @@ export function buildVictorianHouse(): BuiltHouse {
   bellMesh.position.set(RECALL_BELL_POS.x, 0, RECALL_BELL_POS.z);
   group.add(bellMesh);
 
-  // Warm dim foyer ceiling light + pale cold moonlight spill
-  const foyerLight = new THREE.PointLight(0xffb677, 1.7, 16);
-  foyerLight.position.set(0, 3.1, 9.5);
+  // Warm dim foyer ceiling light (covers spawn + doll entrance cleanly even in Smooth mode)
+  const foyerLight = new THREE.PointLight(0xffbe80, 2.2, 18);
+  foyerLight.position.set(0.6, 3.0, 8.8);
   group.add(foyerLight);
 
-  const moonLight = new THREE.PointLight(0x7aa0e8, 0.75, 14);
+  // Pale cold moonlight spill (secondary on low-end GPUs)
+  const moonLight = new THREE.PointLight(0x7aa0e8, 0.85, 14);
   moonLight.position.set(0, 2.7, 13.4);
   group.add(moonLight);
+  secondaryLights.push(moonLight);
 
   // Red carpet runner leading from Foyer toward Seance Chamber
   const carpet = new THREE.Mesh(
@@ -745,13 +744,14 @@ export function buildVictorianHouse(): BuiltHouse {
   const ceilingBounce = new THREE.PointLight(0xffb468, 1.15, 7.5);
   ceilingBounce.position.y = -0.42;
   chandelier.add(ceilingBounce);
-  const cLight = new THREE.PointLight(0xffca80, 2.2, 16);
+  secondaryLights.push(ceilingBounce);
+  const cLight = new THREE.PointLight(0xffca80, 2.6, 17);
   cLight.position.y = -1.1;
   chandelier.add(cLight);
   chandelier.position.set(0, HOUSE_BOUNDS.wallHeight, 0.5);
   group.add(chandelier);
 
-  // Subtle wing sconces so side rooms and doorways remain readable in darkness
+  // Subtle wing sconces so side rooms and doorways remain readable (toggled automatically on Smooth tier)
   for (const [sx, sz, color] of [
     [-11, 7.5, 0xffaa66],
     [11, 7.5, 0xffbc7a],
@@ -761,13 +761,14 @@ export function buildVictorianHouse(): BuiltHouse {
     const sconce = new THREE.PointLight(color, 1.0, 12);
     sconce.position.set(sx, 2.6, sz);
     group.add(sconce);
+    secondaryLights.push(sconce);
   }
 
-  // Parlor fireplace warm ember glow
+  // Parlor fireplace warm ember glow (secondary on Smooth tier)
   const emberGlow = new THREE.PointLight(0xff5a22, 2.2, 11);
   emberGlow.position.set(-15.1, 0.75, 7.0);
   group.add(emberGlow);
-  candleLights.push(emberGlow);
+  secondaryLights.push(emberGlow);
 
   // Scattered flickering hallway floor candles & hanging iron chains for haunted dread
   const chainMat = new THREE.MeshStandardMaterial({ color: 0x262426, metalness: 0.85, roughness: 0.4 });
@@ -803,7 +804,7 @@ export function buildVictorianHouse(): BuiltHouse {
   const archBleed = new THREE.PointLight(0x9e1818, 2.2, 9.5);
   archBleed.position.set(0, 1.8, -4.6);
   group.add(archBleed);
-  candleLights.push(archBleed);
+  secondaryLights.push(archBleed);
 
   // Framed vintage portraits along Central Corridor
   const canvasMat = new THREE.MeshStandardMaterial({ color: 0x241c1d, roughness: 0.88 });
@@ -872,16 +873,23 @@ export function buildVictorianHouse(): BuiltHouse {
     group.add(cab);
   }
 
-  // Cellar Breaker Box
+  // Cellar Breaker Box (emissive LED panel keeps it visible without an extra dynamic light on Smooth tier)
   const breakerBox = new THREE.Mesh(
     new THREE.BoxGeometry(0.45, 0.72, 0.25),
     new THREE.MeshStandardMaterial({ color: 0x3b4248, metalness: 0.75, roughness: 0.32 }),
   );
   breakerBox.position.set(BREAKER_BOX_POS.x, 1.4, BREAKER_BOX_POS.z);
   group.add(breakerBox);
+  const breakerLedDot = new THREE.Mesh(
+    new THREE.SphereGeometry(0.055, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0x4eff7a }),
+  );
+  breakerLedDot.position.set(BREAKER_BOX_POS.x - 0.23, 1.5, BREAKER_BOX_POS.z);
+  group.add(breakerLedDot);
   const breakerLed = new THREE.PointLight(0x4eff7a, 1.2, 4.5);
   breakerLed.position.set(BREAKER_BOX_POS.x - 0.3, 1.45, BREAKER_BOX_POS.z);
   group.add(breakerLed);
+  secondaryLights.push(breakerLed);
 
   let dollMixer: THREE.AnimationMixer | null = null;
   const { seat: cursedDollRoot, headGroup: cursedDollHead } = buildCursedDoll(
@@ -899,6 +907,7 @@ export function buildVictorianHouse(): BuiltHouse {
     loreMeshes,
     candleFlames,
     candleLights,
+    secondaryLights,
     cursedDollHead,
     cursedDollRoot,
     dollMixer,
@@ -939,7 +948,7 @@ export function syncHouseVisuals(
     f.scale.set(1, flicker, 1);
   });
   house.candleLights.forEach((l, idx) => {
-    l.intensity = 0.85 + Math.sin(elapsed * 11 + idx * 3.7) * 0.22;
+    l.intensity = 2.55 + Math.sin(elapsed * 9 + idx * 3.7) * 0.28;
   });
 
   house.relicSockets.forEach((orb, idx) => {

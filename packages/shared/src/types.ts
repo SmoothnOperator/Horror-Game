@@ -173,6 +173,7 @@ export interface PlayerSettings {
   volume: number;
   brightness: number;
   muted: boolean;
+  quality?: 'auto' | 'smooth' | 'balanced' | 'high';
 }
 
 export interface PlayerSavedRun {
