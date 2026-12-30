@@ -202,6 +202,11 @@ export class RemoteEntities {
 
       activeIds.add(p.userId);
       let rig = this.playerRigs.get(p.userId);
+      if (rig && rig.characterId !== p.characterId) {
+        this.group.remove(rig.root);
+        this.playerRigs.delete(p.userId);
+        rig = undefined;
+      }
       if (!rig) {
         rig = createJulianCharacterRig({
           characterId: p.characterId,
@@ -302,6 +307,11 @@ export class RemoteEntities {
     for (const b of snapshot.bodies) {
       bodyIds.add(b.playerId);
       let bodyRig = this.bodyRigs.get(b.playerId);
+      if (bodyRig && bodyRig.characterId !== b.characterId) {
+        this.group.remove(bodyRig.root);
+        this.bodyRigs.delete(b.playerId);
+        bodyRig = undefined;
+      }
       if (!bodyRig) {
         bodyRig = createJulianCharacterRig({
           characterId: b.characterId,

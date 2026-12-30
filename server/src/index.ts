@@ -6,6 +6,7 @@ import express from 'express';
 import { Server } from 'socket.io';
 import { z } from 'zod';
 import {
+  CHARACTER_IDS,
   GAME_CONSTANTS,
   type ClientToServerEvents,
   type ServerToClientEvents,
@@ -90,7 +91,7 @@ const roomRoleSchema = z.object({
 });
 
 const roomCharacterSchema = z.object({
-  characterId: z.enum(['julian_vance']),
+  characterId: z.enum(CHARACTER_IDS),
 });
 
 const roomReadySchema = z.object({

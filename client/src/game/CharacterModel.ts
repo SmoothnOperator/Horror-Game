@@ -30,6 +30,7 @@ export interface CharacterAnimInput {
 }
 
 export interface JulianCharacterRig {
+  characterId: CharacterId;
   root: THREE.Group;
   proceduralRoot: THREE.Group;
   pelvis: THREE.Group;
@@ -382,32 +383,40 @@ export function createJulianCharacterRig(options?: {
   isKneelingBody?: boolean;
   withLanternLight?: boolean;
 }): JulianCharacterRig {
+  const charDef = getCharacterDef(options?.characterId);
+  const isKenji = charDef.id === 'kenji';
   const root = new THREE.Group();
   const proceduralRoot = new THREE.Group();
   root.add(proceduralRoot);
 
-  const coatMat = new THREE.MeshStandardMaterial({
-    map: getOvercoatTexture(),
-    color: 0xffffff,
-    roughness: 0.88,
-    metalness: 0.04,
-  });
+  const coatMat = isKenji
+    ? new THREE.MeshStandardMaterial({
+        color: 0x1d1e20,
+        roughness: 0.92,
+        metalness: 0.02,
+      })
+    : new THREE.MeshStandardMaterial({
+        map: getOvercoatTexture(),
+        color: 0xffffff,
+        roughness: 0.88,
+        metalness: 0.04,
+      });
   const hoodieMat = new THREE.MeshStandardMaterial({
-    color: 0x222423,
-    roughness: 0.9,
+    color: isKenji ? 0x1c1d20 : 0x222423,
+    roughness: 0.92,
   });
   const trouserMat = new THREE.MeshStandardMaterial({
-    color: 0x202221,
-    roughness: 0.88,
+    color: isKenji ? 0x262729 : 0x202221,
+    roughness: 0.9,
   });
   const leatherMat = new THREE.MeshStandardMaterial({
-    map: getLeatherTexture(),
-    color: 0xffffff,
-    roughness: 0.66,
+    map: isKenji ? undefined : getLeatherTexture(),
+    color: isKenji ? 0x18191b : 0xffffff,
+    roughness: isKenji ? 0.82 : 0.66,
     metalness: 0.08,
   });
   const brassMat = new THREE.MeshStandardMaterial({
-    color: 0xb28a44,
+    color: isKenji ? 0x2e3034 : 0xb28a44,
     metalness: 0.82,
     roughness: 0.3,
   });
@@ -416,12 +425,12 @@ export function createJulianCharacterRig(options?: {
     roughness: 0.92,
   });
   const bootMat = new THREE.MeshStandardMaterial({
-    color: 0x2b231d,
-    roughness: 0.68,
+    color: isKenji ? 0x161719 : 0x2b231d,
+    roughness: isKenji ? 0.78 : 0.68,
     metalness: 0.1,
   });
   const skinMat = new THREE.MeshStandardMaterial({
-    color: 0xb6825c,
+    color: isKenji ? 0xddb696 : 0xb6825c,
     roughness: 0.72,
   });
   const hairMat = new THREE.MeshStandardMaterial({
@@ -487,6 +496,8 @@ export function createJulianCharacterRig(options?: {
   const lapelRight = lapelLeft.clone();
   lapelRight.position.x = 0.088;
   lapelRight.rotation.z = 0.06;
+  lapelLeft.visible = !isKenji;
+  lapelRight.visible = !isKenji;
   torso.add(lapelLeft, lapelRight);
 
   // Rounded anatomical coat shoulders
@@ -503,12 +514,14 @@ export function createJulianCharacterRig(options?: {
   );
   collar.rotation.y = Math.PI;
   collar.position.set(0, 0.50, 0.01);
+  collar.visible = !isKenji;
   torso.add(collar);
 
   // Circular silver medallion pendant + cord & hoodie drawstrings on chest (-Z front)
   const locket = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.008, 14), locketMat);
   locket.rotation.x = Math.PI / 2;
   locket.position.set(0, 0.34, -0.122);
+  locket.visible = !isKenji;
   torso.add(locket);
 
   for (const side of [-1, 1]) {
@@ -570,7 +583,46 @@ export function createJulianCharacterRig(options?: {
   );
   emfAntenna.position.set(-0.02, 0.10, 0);
   emfGroup.add(emfAntenna);
+  emfGroup.visible = !isKenji;
   torso.add(emfGroup);
+
+  if (isKenji) {
+    // Kangaroo front hoodie pocket
+    const kangarooPocket = new THREE.Mesh(
+      new THREE.BoxGeometry(0.24, 0.12, 0.032),
+      new THREE.MeshStandardMaterial({ color: 0x17181b, roughness: 0.94 }),
+    );
+    kangarooPocket.position.set(0, 0.11, -0.124);
+    torso.add(kangarooPocket);
+
+    // Tactical pump shotgun slung diagonally across the back (+Z rear) matching turnaround sheet
+    const shotgunGroup = new THREE.Group();
+    const gunMat = new THREE.MeshStandardMaterial({
+      color: 0x191a1d,
+      roughness: 0.45,
+      metalness: 0.65,
+    });
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.52, 8), gunMat);
+    barrel.position.set(0, 0.06, 0);
+    shotgunGroup.add(barrel);
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.40, 8), gunMat);
+    tube.position.set(0, 0.02, 0.025);
+    shotgunGroup.add(tube);
+    const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.16, 0.056), gunMat);
+    receiver.position.set(0, -0.18, 0.015);
+    shotgunGroup.add(receiver);
+    const pumpForend = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.023, 0.16, 8), gunMat);
+    pumpForend.position.set(0, 0.09, 0.026);
+    shotgunGroup.add(pumpForend);
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.24, 0.088), gunMat);
+    stock.position.set(0, -0.34, 0.022);
+    stock.rotation.x = 0.2;
+    shotgunGroup.add(stock);
+
+    shotgunGroup.position.set(0.02, 0.27, 0.165);
+    shotgunGroup.rotation.z = -2.55; // stock peeking up over left shoulder (-X/+Y)
+    torso.add(shotgunGroup);
+  }
 
   // Waist Brown Leather Utility Belt, Brass Buckle & Silver-Salt Cartridge Loops
   const waistBelt = new THREE.Mesh(new THREE.CylinderGeometry(0.168, 0.172, 0.048, 16), leatherMat);
@@ -612,6 +664,7 @@ export function createJulianCharacterRig(options?: {
   pouchTie.rotation.x = Math.PI / 2;
   pouchTie.position.set(-0.012, 0.032, -0.122);
   satchelGroup.add(pouchTie);
+  satchelGroup.visible = !isKenji;
   pelvis.add(satchelGroup);
 
   // Decorative Hip Lantern Clip (small brass hook at front-left belt)
@@ -644,12 +697,15 @@ export function createJulianCharacterRig(options?: {
   const coatTailBack = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.56, 0.045), coatMat);
   coatTailBack.position.set(0, -0.25, 0.118);
   coatTailBack.castShadow = true;
+  coatTailBack.visible = !isKenji;
   torso.add(coatTailBack);
 
   const coatTailLeft = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.52, 0.22), coatMat);
   coatTailLeft.position.set(-0.145, -0.23, 0.0);
+  coatTailLeft.visible = !isKenji;
   const coatTailRight = coatTailLeft.clone();
   coatTailRight.position.x = 0.145;
+  coatTailRight.visible = !isKenji;
   torso.add(coatTailLeft, coatTailRight);
 
   // Neck & 20-year-old head facing -Z
@@ -770,6 +826,23 @@ export function createJulianCharacterRig(options?: {
   const leftForearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.041, 0.17, 6, 10), coatMat);
   leftForearm.position.y = -0.12;
   leftElbow.add(leftForearm);
+
+  if (isKenji) {
+    // Dark matte smartwatch on left wrist
+    const watchBand = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.036, 0.036, 0.022, 10),
+      new THREE.MeshStandardMaterial({ color: 0x151618, roughness: 0.6, metalness: 0.3 }),
+    );
+    watchBand.position.y = -0.22;
+    leftElbow.add(watchBand);
+    const watchFace = new THREE.Mesh(
+      new THREE.BoxGeometry(0.028, 0.032, 0.012),
+      new THREE.MeshStandardMaterial({ color: 0x202b36, emissive: 0x102438, emissiveIntensity: 0.4, roughness: 0.25 }),
+    );
+    watchFace.position.set(-0.032, -0.22, -0.008);
+    watchFace.rotation.y = Math.PI / 2;
+    leftElbow.add(watchFace);
+  }
 
   const leftGlove = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, 0.026, 5, 8), gloveMat);
   leftGlove.position.y = -0.255;
@@ -894,6 +967,7 @@ export function createJulianCharacterRig(options?: {
   }
 
   const rig: JulianCharacterRig = {
+    characterId: charDef.id,
     root,
     proceduralRoot,
     pelvis,
@@ -933,7 +1007,6 @@ export function createJulianCharacterRig(options?: {
   };
 
   // Optional custom .glb / .fbx character override hook
-  const charDef = getCharacterDef(options?.characterId);
   if (charDef.customModelUrl) {
     loadOptionalCustomModel(rig, charDef.customModelUrl);
   }

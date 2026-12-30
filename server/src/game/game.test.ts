@@ -620,4 +620,40 @@ describe('The Tether Core Systems', () => {
     assert.equal(open.hitWall, false);
     assert.equal(open.z, -7);
   });
+
+  it('supports selecting Kenji (19) with Shadow Stride stamina and crouch speed perks', () => {
+    const kenjiDef = getCharacterDef('kenji');
+    assert.equal(kenjiDef.name, 'Kenji');
+    assert.equal(kenjiDef.age, 19);
+    assert.equal(kenjiDef.modifiers.sprintStaminaDrainMult, 0.8);
+    assert.equal(kenjiDef.modifiers.crouchSpeedMult, 1.15);
+
+    const p = createGuestUser('KenjiPlayer');
+    const room = new GameRoom('KEN001', p.user.id, 'normal', null);
+    room.addPlayer(p.user.id, p.user.username);
+    assert.equal(room.setCharacter(p.user.id, 'kenji').ok, true);
+    room.startMatch();
+
+    const state = room.players.get(p.user.id)!;
+    assert.equal(state.characterId, 'kenji');
+
+    // Step 1s sprinting straight ahead: baseline drain is 24/s -> Kenji (0.8x) drains 19.2/s (80.8 left)
+    room.queueInput(p.user.id, {
+      seq: 1,
+      forward: 1,
+      right: 0,
+      yaw: 0,
+      pitch: 0,
+      sprint: true,
+      crouch: false,
+      lanternOn: true,
+      aiming: false,
+    });
+    room.stepSimulation(1.0);
+    assert.ok(
+      state.stamina > 80.2 && state.stamina < 81.4,
+      `Expected ~80.8 stamina with Shadow Stride 0.8x sprint drain, got ${state.stamina}`,
+    );
+    room.stopLoop();
+  });
 });

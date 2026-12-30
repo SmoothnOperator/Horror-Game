@@ -1,4 +1,6 @@
-export type CharacterId = 'julian_vance';
+export const CHARACTER_IDS = ['julian_vance', 'kenji'] as const;
+
+export type CharacterId = (typeof CHARACTER_IDS)[number];
 
 export interface CharacterModifiers {
   veilTetherDrainMult: number;
@@ -20,6 +22,7 @@ export interface CharacterDefinition {
   weaponName: string;
   perkName: string;
   perkDescription: string;
+  perkShortSummary: string;
   accentHex: string;
   portraitUrl: string;
   customModelUrl: string | null;
@@ -54,6 +57,7 @@ export const CHARACTER_CATALOG: Record<CharacterId, CharacterDefinition> = {
     weaponName: 'Silver-Salt Revolver',
     perkName: 'Bloodline Tether',
     perkDescription: '20% slower Tether Integrity drain in The Veil & +5 Tether restored on return.',
+    perkShortSummary: '-20% Veil Drain · +5 Recall',
     accentHex: '#7b9ec4',
     portraitUrl: 'characters/investigator-portrait.jpg',
     customModelUrl: null,
@@ -67,9 +71,51 @@ export const CHARACTER_CATALOG: Record<CharacterId, CharacterDefinition> = {
       startingSaltCharges: 2,
     },
   },
+  kenji: {
+    id: 'kenji',
+    name: 'Kenji',
+    age: 19,
+    title: 'The Night Scout',
+    bio: 'A 19-year-old urban explorer drawn into the sealed manor, wearing a black hoodie with a slung shotgun, combat knife, and steady nerves for the dark.',
+    outfitSummary:
+      'Charcoal pullover hoodie, cross-body shotgun sling, tactical pump shotgun on back, dark double-knee jeans, left-wrist smartwatch, black trail sneakers & combat knife',
+    weaponName: 'Silver-Salt Revolver',
+    perkName: 'Shadow Stride',
+    perkDescription: '20% slower sprint stamina drain & 15% faster crouch movement.',
+    perkShortSummary: '-20% Sprint Drain · +15% Crouch Speed',
+    accentHex: '#c88b5a',
+    portraitUrl: 'characters/kenji-portrait.jpg',
+    customModelUrl: null,
+    modifiers: {
+      veilTetherDrainMult: 1.0,
+      recallTetherBonus: 0,
+      sanityDrainMult: 1.0,
+      sprintStaminaDrainMult: 0.8,
+      batteryDrainMult: 1.0,
+      crouchSpeedMult: 1.15,
+      startingSaltCharges: 2,
+    },
+  },
 };
 
-export const JULIAN_VOICE_LINES = {
+export interface CharacterVoiceLines {
+  enterHouse: string;
+  enterVeil: string;
+  returnBody: string;
+  pickupRelic: string;
+  anchorRelic: string;
+  grandmotherNote: string;
+  lowSanity: string;
+  staggerWatcher: string;
+  reloading: string;
+  dryFire: string;
+  pourSalt: string;
+  ringBell: string;
+  pingDefault: string;
+  pingDanger: string;
+}
+
+export const JULIAN_VOICE_LINES: CharacterVoiceLines = {
   enterHouse: 'Grandmother sealed these doors ten years ago... keep the lantern steady.',
   enterVeil: 'Crossing into The Veil... guard my body until I find the relics.',
   returnBody: 'Back in my skin... the silver thread held.',
@@ -84,11 +130,38 @@ export const JULIAN_VOICE_LINES = {
   ringBell: 'Ringing the Recall Bell—come back to your bodies!',
   pingDefault: 'Over here—stay close to the light!',
   pingDanger: "Watch out! Something's moving right ahead!",
-} as const;
+};
+
+export const CHARACTER_VOICE_LINES: Record<CharacterId, CharacterVoiceLines> = {
+  julian_vance: JULIAN_VOICE_LINES,
+  kenji: {
+    enterHouse: 'Doors are locked tight behind us. Eyes up, stay moving.',
+    enterVeil: 'Heading into The Veil—watch my back till I pull these relics.',
+    returnBody: 'Back in the real world. That was way too close.',
+    pickupRelic: "Secured a relic! Moving back to the Seance Circle.",
+    anchorRelic: 'Relic locked in. Keep the pressure up.',
+    grandmotherNote: "Old journal entry... 3:14 AM. Whoever wrote this saw it coming.",
+    lowSanity: "Breathe, Kenji. Just shadows... stay sharp.",
+    staggerWatcher: 'Hit it! Staggered—go, go, go!',
+    reloading: 'Reloading—cover me!',
+    dryFire: 'Empty! Out of silver rounds!',
+    pourSalt: 'Salt line set. Watch the flank.',
+    ringBell: 'Ringing the Recall Bell—pull back now!',
+    pingDefault: 'On me—regroup by the light!',
+    pingDanger: 'Contact ahead! Stay low!',
+  },
+};
+
+export const CHARACTER_LIST: CharacterDefinition[] = CHARACTER_IDS.map((id) => CHARACTER_CATALOG[id]);
 
 export function getCharacterDef(id?: string | null): CharacterDefinition {
   if (id && id in CHARACTER_CATALOG) {
     return CHARACTER_CATALOG[id as CharacterId];
   }
   return CHARACTER_CATALOG[DEFAULT_CHARACTER_ID];
+}
+
+export function getCharacterVoiceLines(id?: string | null): CharacterVoiceLines {
+  const def = getCharacterDef(id);
+  return CHARACTER_VOICE_LINES[def.id];
 }
