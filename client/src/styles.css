@@ -43,19 +43,21 @@ html, body {
 
 #haunt-fog {
   position: fixed;
-  inset: -10%;
+  inset: -12%;
   pointer-events: none;
   z-index: 2;
   background:
-    radial-gradient(ellipse 64% 36% at 24% 94%, rgba(92, 26, 22, 0.24) 0%, transparent 70%),
-    radial-gradient(ellipse 56% 32% at 76% 88%, rgba(84, 30, 24, 0.2) 0%, transparent 72%);
-  animation: fogDrift 16s ease-in-out infinite alternate;
+    radial-gradient(ellipse 68% 38% at 20% 94%, rgba(128, 22, 22, 0.34) 0%, transparent 68%),
+    radial-gradient(ellipse 60% 34% at 80% 86%, rgba(96, 20, 20, 0.28) 0%, transparent 70%),
+    radial-gradient(ellipse 46% 24% at 52% 16%, rgba(92, 16, 16, 0.16) 0%, transparent 72%);
+  animation: fogDrift 11s ease-in-out infinite alternate;
   mix-blend-mode: screen;
 }
 
 @keyframes fogDrift {
-  0% { transform: translateX(-2%) translateY(0%); opacity: 0.6; }
-  100% { transform: translateX(2.5%) translateY(-1.5%); opacity: 0.86; }
+  0% { transform: translateX(-3.5%) translateY(0.5%) scale(1); opacity: 0.58; }
+  50% { transform: translateX(0.5%) translateY(-1%) scale(1.04); opacity: 0.92; }
+  100% { transform: translateX(3.5%) translateY(-2.2%) scale(1.02); opacity: 0.72; }
 }
 
 #ghost-backdrop {
@@ -67,9 +69,9 @@ html, body {
   background-size: cover;
   background-position: 56% center;
   opacity: 0;
-  transform: scale(1.01);
+  transform: scale(1.02);
   transition: opacity 0.65s ease;
-  animation: reSlowPan 22s ease-in-out infinite alternate;
+  animation: reSlowPan 18s ease-in-out infinite alternate, hauntedFlicker 9s steps(1, end) infinite;
 }
 
 #ghost-backdrop.visible {
@@ -77,19 +79,20 @@ html, body {
 }
 
 @keyframes reSlowPan {
-  0% { transform: scale(1.01); filter: brightness(0.82) contrast(1.08); }
-  100% { transform: scale(1.06); filter: brightness(0.9) contrast(1.12); }
+  0% { transform: scale(1.01) translate3d(0, 0, 0); filter: brightness(0.8) contrast(1.1) saturate(0.95); }
+  50% { transform: scale(1.06) translate3d(-0.8%, -0.5%, 0); filter: brightness(0.94) contrast(1.18) saturate(1.1); }
+  100% { transform: scale(1.09) translate3d(0.6%, 0.4%, 0); filter: brightness(0.84) contrast(1.14) saturate(1.02); }
 }
 
-#ghost-video {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  pointer-events: none;
-  z-index: 1;
-  opacity: 0;
+@keyframes hauntedFlicker {
+  0%, 18%, 22%, 61%, 65%, 88%, 100% { opacity: 1; }
+  19% { opacity: 0.68; }
+  20% { opacity: 0.96; }
+  21% { opacity: 0.54; }
+  62% { opacity: 0.72; }
+  63% { opacity: 1; }
+  89% { opacity: 0.62; }
+  90% { opacity: 0.95; }
 }
 
 #blood-splatter {
@@ -110,9 +113,15 @@ html, body {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(circle at center, transparent 40%, rgba(0, 0, 0, 0.84) 100%);
+  background: radial-gradient(circle at center, transparent 38%, rgba(0, 0, 0, 0.88) 100%);
   transition: background 0.45s ease;
+  animation: vignettePulse 7s ease-in-out infinite;
   z-index: 2;
+}
+
+@keyframes vignettePulse {
+  0%, 100% { opacity: 0.92; }
+  50% { opacity: 1; }
 }
 
 #vignette.veil {
@@ -173,15 +182,34 @@ html, body {
 
 .auth-panel {
   width: min(400px, 100%);
-  background: rgba(8, 9, 11, 0.62);
-  border-top: 1px solid var(--line-strong);
+  background: rgba(8, 9, 11, 0.68);
+  border-top: 1px solid rgba(204, 41, 41, 0.55);
   border-bottom: 1px solid var(--line-strong);
   padding: 28px 26px;
-  backdrop-filter: blur(6px);
-  animation: fadeIn 0.35s ease;
+  backdrop-filter: blur(7px);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.82), inset 0 1px 28px rgba(166, 28, 28, 0.08);
+  animation: authReveal 0.75s cubic-bezier(0.22, 1, 0.36, 1) both, panelRimPulse 6s ease-in-out 0.8s infinite;
+}
+
+@keyframes authReveal {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); filter: blur(4px); }
+  to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+
+@keyframes panelRimPulse {
+  0%, 100% {
+    border-top-color: rgba(204, 41, 41, 0.42);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.82), inset 0 1px 22px rgba(166, 28, 28, 0.06);
+  }
+  50% {
+    border-top-color: rgba(220, 48, 48, 0.9);
+    box-shadow: 0 24px 78px rgba(0, 0, 0, 0.88), 0 -4px 32px rgba(166, 28, 28, 0.22), inset 0 1px 34px rgba(166, 28, 28, 0.16);
+  }
 }
 
 .hero-title {
+  position: relative;
+  display: inline-block;
   font-family: var(--font-display);
   font-size: clamp(2.6rem, 5vw, 3.8rem);
   font-weight: 700;
@@ -189,18 +217,114 @@ html, body {
   text-transform: uppercase;
   color: #efeae0;
   line-height: 1.02;
-  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.92);
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.95), 0 0 18px rgba(166, 28, 28, 0.28);
+  animation: titleBreathe 5.5s ease-in-out infinite, titleFlicker 7.5s linear infinite;
+}
+
+.hero-title::before,
+.hero-title::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.hero-title::before {
+  color: #d92626;
+  text-shadow: -2px 0 rgba(217, 38, 38, 0.85);
+  animation: glitchRed 6.5s infinite;
+}
+
+.hero-title::after {
+  color: #7b9ec4;
+  text-shadow: 2px 0 rgba(123, 158, 196, 0.7);
+  animation: glitchBlue 6.5s infinite;
+}
+
+@keyframes titleBreathe {
+  0%, 100% {
+    letter-spacing: 0.24em;
+    text-shadow: 0 4px 24px rgba(0, 0, 0, 0.95), 0 0 16px rgba(166, 28, 28, 0.24);
+  }
+  50% {
+    letter-spacing: 0.27em;
+    text-shadow: 0 4px 28px rgba(0, 0, 0, 0.98), 0 0 32px rgba(204, 41, 41, 0.62), 0 0 60px rgba(120, 12, 12, 0.42);
+  }
+}
+
+@keyframes titleFlicker {
+  0%, 14%, 17%, 42%, 44%, 76%, 79%, 100% { opacity: 1; }
+  15% { opacity: 0.72; }
+  16% { opacity: 0.98; }
+  43% { opacity: 0.56; }
+  77% { opacity: 0.8; }
+  78% { opacity: 0.48; }
+}
+
+@keyframes glitchRed {
+  0%, 84%, 100% { opacity: 0; transform: translate(0, 0); clip-path: inset(0 0 100% 0); }
+  85% { opacity: 0.85; transform: translate(-4px, -1px); clip-path: inset(8% 0 62% 0); }
+  87% { opacity: 0.9; transform: translate(3px, 1px); clip-path: inset(48% 0 22% 0); }
+  89% { opacity: 0.65; transform: translate(-2px, 0); clip-path: inset(72% 0 6% 0); }
+  90% { opacity: 0; }
+  94% { opacity: 0.75; transform: translate(-5px, 1px); clip-path: inset(26% 0 44% 0); }
+  95.5% { opacity: 0; }
+}
+
+@keyframes glitchBlue {
+  0%, 84%, 100% { opacity: 0; transform: translate(0, 0); clip-path: inset(100% 0 0 0); }
+  85.5% { opacity: 0.7; transform: translate(4px, 1px); clip-path: inset(56% 0 18% 0); }
+  87.5% { opacity: 0.75; transform: translate(-3px, -1px); clip-path: inset(12% 0 64% 0); }
+  89.5% { opacity: 0; }
+  94.5% { opacity: 0.6; transform: translate(4px, -1px); clip-path: inset(38% 0 34% 0); }
+  96% { opacity: 0; }
 }
 
 .hero-sub {
+  position: relative;
   color: var(--accent-bright);
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.32em;
   text-transform: uppercase;
-  margin: 8px 0 24px;
+  margin: 10px 0 24px;
   padding-bottom: 14px;
   border-bottom: 1px solid var(--line);
+  background: linear-gradient(90deg, #a61c1c 0%, #ff6b6b 45%, #e6e1d7 52%, #cc2929 60%, #a61c1c 100%);
+  background-size: 240% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: bloodSheen 4.8s linear infinite, subPulse 3.6s ease-in-out infinite;
+}
+
+.hero-sub::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, #cc2929 35%, #ff6b6b 50%, #cc2929 65%, transparent 100%);
+  background-size: 200% 100%;
+  animation: lineSweep 3.4s ease-in-out infinite;
+}
+
+@keyframes bloodSheen {
+  0% { background-position: 200% center; }
+  100% { background-position: -40% center; }
+}
+
+@keyframes subPulse {
+  0%, 100% { letter-spacing: 0.32em; filter: drop-shadow(0 0 6px rgba(204, 41, 41, 0.28)); }
+  50% { letter-spacing: 0.34em; filter: drop-shadow(0 0 12px rgba(204, 41, 41, 0.7)); }
+}
+
+@keyframes lineSweep {
+  0% { background-position: -100% 0; opacity: 0.35; }
+  50% { opacity: 1; }
+  100% { background-position: 200% 0; opacity: 0.35; }
 }
 
 /* Resident Evil Home Hub — Clean structured 2-column menu */
@@ -363,6 +487,8 @@ html, body {
   text-transform: uppercase;
   font-weight: 700;
   color: #efeae0;
+  text-shadow: 0 0 18px rgba(166, 28, 28, 0.32);
+  animation: titleBreathe 6.5s ease-in-out infinite;
 }
 
 .subtitle {
@@ -440,13 +566,39 @@ button:hover {
 }
 
 button.primary {
+  position: relative;
+  overflow: hidden;
   background: var(--accent);
   border-color: var(--accent-bright);
   color: #f6f1ea;
+  box-shadow: 0 0 16px rgba(166, 28, 28, 0.32);
+  animation: primaryPulse 3.8s ease-in-out infinite;
+}
+
+button.primary::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 65%;
+  height: 100%;
+  background: linear-gradient(120deg, transparent, rgba(255, 220, 220, 0.28), transparent);
+  transition: left 0.55s ease;
+  pointer-events: none;
 }
 
 button.primary:hover {
   background: var(--accent-bright);
+  box-shadow: 0 0 24px rgba(204, 41, 41, 0.6);
+}
+
+button.primary:hover::after {
+  left: 140%;
+}
+
+@keyframes primaryPulse {
+  0%, 100% { box-shadow: 0 0 12px rgba(166, 28, 28, 0.28); }
+  50% { box-shadow: 0 0 22px rgba(204, 41, 41, 0.52); }
 }
 
 .room-code-badge {
@@ -458,6 +610,7 @@ button.primary:hover {
   font-size: 1.18rem;
   letter-spacing: 0.2em;
   color: #f3e6e2;
+  animation: primaryPulse 3.2s ease-in-out infinite;
 }
 
 .player-list {
@@ -687,5 +840,13 @@ button.primary:hover {
   .auth-screen {
     padding: 24px;
     justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
