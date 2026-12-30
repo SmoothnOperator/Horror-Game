@@ -247,9 +247,12 @@ export interface ServerHealth {
 
 export async function fetchServerHealth(): Promise<ServerHealth | null> {
   try {
-    const res = await fetch(apiUrl('/healthz'));
+    const res = await fetch(apiUrl('/healthz'), { cache: 'no-store' });
     if (!res.ok) return null;
-    return (await res.json()) as ServerHealth;
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) return null;
+    const data = (await res.json()) as ServerHealth;
+    return data && data.ok ? data : null;
   } catch {
     return null;
   }

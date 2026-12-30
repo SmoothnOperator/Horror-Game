@@ -159,7 +159,8 @@ let alertTimer: number | null = null;
 let rttMs: number | null = null;
 let lastPingCheck = 0;
 let wasAliveLocally = true;
-let chatMessages: ChatMessage[] = [];
+let lobbyChatMessages: ChatMessage[] = [];
+let matchChatMessages: ChatMessage[] = [];
 let spectateIndex = 0;
 let lastFrame = performance.now();
 let lastInputSend = 0;
@@ -581,13 +582,17 @@ function initSocket(): void {
       wasAliveLocally = true;
     }
     if (next.status === 'playing' && prevStatus !== 'playing') {
+      matchChatMessages = [];
       ghostBackdrop.classList.remove('visible');
-      if (soundToggleBtn) soundToggleBtn.style.display = 'none';
+      document.body.classList.add('in-game');
+      sceneManager.resize();
+      if (soundToggleBtn) soundToggleBtn.style.display = 'inline-flex';
       if (teamCredits) teamCredits.style.display = 'none';
       touchControls.setVisible(true);
       audio.unlock();
       controller.setActive(true);
     } else if (next.status !== 'playing') {
+      document.body.classList.remove('in-game');
       controller.setActive(false);
     }
     if (next.status !== 'playing') {
@@ -625,8 +630,12 @@ function initSocket(): void {
   });
 
   socket.on('chat:message', (msg) => {
-    chatMessages = [...chatMessages.slice(-14), msg];
-    if (snapshot?.status === 'lobby') renderUI();
+    if (snapshot?.status === 'playing') {
+      matchChatMessages = [...matchChatMessages.slice(-14), msg];
+    } else {
+      lobbyChatMessages = [...lobbyChatMessages.slice(-14), msg];
+      if (snapshot?.status === 'lobby') renderUI();
+    }
   });
 
   socket.on('match:ended', async ({ matchId }) => {
@@ -659,13 +668,15 @@ function initSocket(): void {
 }
 
 function renderUI(): void {
+  const isPlaying = snapshot?.status === 'playing';
+  document.body.classList.toggle('in-game', isPlaying);
   if (soundToggleBtn) {
-    soundToggleBtn.style.display = snapshot?.status === 'playing' ? 'none' : 'inline-flex';
+    soundToggleBtn.style.display = 'inline-flex';
   }
   if (teamCredits) {
     teamCredits.style.display = !session ? 'block' : 'none';
   }
-  touchControls.setVisible(snapshot?.status === 'playing');
+  touchControls.setVisible(isPlaying);
   if (!session) {
     vignette.className = '';
     ghostBackdrop.classList.add('visible');
@@ -698,7 +709,7 @@ function renderUI(): void {
   if (snapshot.status === 'lobby') {
     vignette.className = '';
     ghostBackdrop.classList.add('visible');
-    lobbyView.renderWaitingRoom(uiRoot, snapshot, session.user.id, chatMessages, uiError, lobbyHandlers);
+    lobbyView.renderWaitingRoom(uiRoot, snapshot, session.user.id, lobbyChatMessages, uiError, lobbyHandlers);
     return;
   }
 
@@ -829,7 +840,7 @@ function animate(now: number): void {
         session.user.id,
         alertText,
         rttMs,
-        chatMessages,
+        matchChatMessages,
         emfLevel,
         session.user.isGuest,
         lastSavedAt,
@@ -878,9 +889,20 @@ function animate(now: number): void {
     }
   }
   renderUI();
-  // Auto-refresh open lobbies & live server pulse every 5s while on Home Hub
+  // Auto-refresh open lobbies & live server pulse every 5s while on Auth or Home Hub
   window.setInterval(() => {
-    if (session && !snapshot) {
+    if (!session) {
+      if (!serverHealth?.ok) {
+        void fetchServerHealth().then((h) => {
+          if (h && !session) {
+            serverHealth = h;
+            renderUI();
+          }
+        });
+      }
+      return;
+    }
+    if (!snapshot) {
       void refreshHomeData().then(() => {
         if (session && !snapshot) renderUI();
       });

@@ -35,10 +35,35 @@ html, body {
 #game-canvas {
   position: fixed;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  width: 100vw;
+  height: 100dvh;
+  z-index: 0;
   display: block;
   filter: contrast(1.06) saturate(0.84);
+}
+
+/* Dark horror scrollbars (replaces bright default Windows scrollbars) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(166, 28, 28, 0.55) rgba(8, 9, 11, 0.45);
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: rgba(8, 9, 11, 0.5);
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(166, 28, 28, 0.55);
+  border-radius: 3px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(204, 41, 41, 0.85);
 }
 
 #haunt-fog {
@@ -68,16 +93,28 @@ html, body {
   background-size: cover;
   background-position: 55% 32%;
   opacity: 0;
+  visibility: hidden;
   transform-origin: 55% 36%;
   will-change: transform, filter;
   image-rendering: -webkit-optimize-contrast;
   backface-visibility: hidden;
-  transition: opacity 0.65s ease;
-  animation: re3dDepth 16s ease-in-out infinite alternate, hauntedFlicker 10s steps(1, end) infinite;
+  transition: opacity 0.45s ease, visibility 0.45s ease;
+  animation: none;
 }
 
 #ghost-backdrop.visible {
   opacity: 1;
+  visibility: visible;
+  animation: re3dDepth 16s ease-in-out infinite alternate, hauntedFlicker 10s steps(1, end) infinite;
+}
+
+/* Ensure the live 3D WebGL scene is completely unobstructed during gameplay */
+body.in-game #ghost-backdrop,
+body.in-game #haunt-fog,
+body.in-game #ash-layer,
+body.in-game #cursor-light {
+  display: none;
+  animation: none;
 }
 
 @keyframes re3dDepth {
@@ -372,8 +409,17 @@ html, body {
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  z-index: 40;
+  z-index: 28;
   pointer-events: none;
+  max-width: min(560px, 90vw);
+}
+
+body.in-game #toast-layer {
+  top: 66px;
+}
+
+body.in-game .hud-top-right {
+  top: 58px;
 }
 
 .toast {
@@ -620,8 +666,9 @@ html, body {
 .auth-panel {
   position: relative;
   overflow: hidden;
-  width: min(400px, 100%);
-  max-height: calc(100dvh - 40px);
+  width: min(440px, 100%);
+  max-height: calc(100dvh - 36px);
+  overflow-x: hidden;
   overflow-y: auto;
   background:
     radial-gradient(ellipse 90% 55% at 50% 0%, rgba(166, 28, 28, 0.22) 0%, transparent 62%),
@@ -637,7 +684,7 @@ html, body {
   border: 1px solid rgba(230, 224, 212, 0.12);
   border-top: 2px solid rgba(204, 41, 41, 0.65);
   border-bottom: 1px solid rgba(230, 224, 212, 0.28);
-  padding: 30px 28px;
+  padding: 26px 26px;
   backdrop-filter: blur(10px) contrast(1.08);
   box-shadow:
     0 28px 80px rgba(0, 0, 0, 0.88),
@@ -647,10 +694,14 @@ html, body {
   animation: authReveal 0.75s cubic-bezier(0.22, 1, 0.36, 1) both, panelRimPulse 5.2s ease-in-out 0.8s infinite;
 }
 
+.auth-panel.no-enter-anim {
+  animation: panelRimPulse 5.2s ease-in-out infinite;
+}
+
 .auth-panel::before {
   content: '';
   position: absolute;
-  inset: -40%;
+  inset: 0;
   pointer-events: none;
   opacity: 0.11;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.92' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='1'/%3E%3C/svg%3E");
@@ -664,8 +715,8 @@ html, body {
   position: absolute;
   left: 0;
   right: 0;
-  top: -30%;
-  height: 26%;
+  top: 0;
+  height: 22%;
   pointer-events: none;
   background: linear-gradient(
     180deg,
@@ -755,8 +806,9 @@ html, body {
 .google-btn-slot {
   min-height: 42px;
   display: flex;
+  flex-direction: column;
   justify-content: center;
-  align-items: center;
+  align-items: stretch;
 }
 
 .google-auth-btn {
@@ -774,9 +826,16 @@ html, body {
   text-transform: uppercase;
 }
 
-.google-auth-btn:hover {
+.google-auth-btn:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.1);
   border-color: rgba(230, 224, 212, 0.45);
+}
+
+.google-auth-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
 }
 
 .status-ember {
@@ -797,10 +856,10 @@ html, body {
 }
 
 @keyframes scanBand {
-  0% { top: -30%; opacity: 0; }
+  0% { transform: translateY(-100%); opacity: 0; }
   12% { opacity: 0.85; }
-  65% { top: 112%; opacity: 0.65; }
-  70%, 100% { top: 115%; opacity: 0; }
+  65% { transform: translateY(380%); opacity: 0.65; }
+  70%, 100% { transform: translateY(420%); opacity: 0; }
 }
 
 .auth-panel button {
@@ -839,9 +898,10 @@ html, body {
   position: relative;
   display: inline-block;
   font-family: var(--font-display);
-  font-size: clamp(2.6rem, 5vw, 3.8rem);
+  font-size: clamp(2.05rem, 3.6vw, 3rem);
   font-weight: 700;
-  letter-spacing: 0.24em;
+  letter-spacing: 0.18em;
+  white-space: nowrap;
   text-transform: uppercase;
   color: #efeae0;
   line-height: 1.02;
@@ -872,11 +932,11 @@ html, body {
 
 @keyframes titleBreathe {
   0%, 100% {
-    letter-spacing: 0.24em;
+    letter-spacing: 0.17em;
     text-shadow: 0 4px 24px rgba(0, 0, 0, 0.95), 0 0 16px rgba(166, 28, 28, 0.24);
   }
   50% {
-    letter-spacing: 0.27em;
+    letter-spacing: 0.19em;
     text-shadow: 0 4px 28px rgba(0, 0, 0, 0.98), 0 0 32px rgba(204, 41, 41, 0.62), 0 0 60px rgba(120, 12, 12, 0.42);
   }
 }
@@ -970,16 +1030,27 @@ html, body {
 .glass-panel {
   background: var(--surface);
   border-right: 1px solid var(--line-strong);
-  padding: clamp(16px, 2.2vh, 26px) clamp(16px, 1.8vw, 22px);
+  padding: clamp(14px, 1.8vh, 22px) clamp(14px, 1.6vw, 20px);
   backdrop-filter: blur(8px);
 }
 
 .hub-rail {
   display: flex;
   flex-direction: column;
-  gap: clamp(8px, 1.4vh, 12px);
+  gap: 8px;
   max-height: 100dvh;
   overflow-y: auto;
+}
+
+.hub-rail .title {
+  font-size: 1.4rem !important;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+}
+
+.hub-rail .nav-btn {
+  padding: 7px 10px;
+  font-size: 0.72rem;
 }
 
 .hub-main {
@@ -1235,7 +1306,7 @@ html, body {
   margin-bottom: 10px;
 }
 
-input:not([type="checkbox"]), select {
+input:not([type="checkbox"]):not([type="range"]), select {
   flex: 1;
   min-width: 0;
   width: 100%;
@@ -1259,10 +1330,72 @@ select option {
 }
 
 input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 15px;
+  height: 15px;
+  border: 1px solid var(--line-strong);
+  background: rgba(8, 9, 11, 0.92);
+  margin-right: 7px;
+  cursor: pointer;
+  display: inline-grid;
+  place-content: center;
+  flex-shrink: 0;
+}
+
+input[type="checkbox"]::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  transform: scale(0);
+  transition: transform 0.12s ease;
+  background: var(--accent-bright);
+  box-shadow: 0 0 6px rgba(204, 41, 41, 0.7);
+}
+
+input[type="checkbox"]:checked {
+  border-color: var(--accent-bright);
+}
+
+input[type="checkbox"]:checked::before {
+  transform: scale(1);
+}
+
+input[type="checkbox"]:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  background: rgba(230, 224, 212, 0.16);
+  border: none;
+  outline: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
   width: 14px;
   height: 14px;
-  accent-color: var(--accent-bright);
-  margin-right: 6px;
+  background: var(--accent-bright);
+  border: 1px solid #efeae0;
+  box-shadow: 0 0 8px rgba(204, 41, 41, 0.7);
+  cursor: pointer;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 0;
+  background: var(--accent-bright);
+  border: 1px solid #efeae0;
+  box-shadow: 0 0 8px rgba(204, 41, 41, 0.7);
   cursor: pointer;
 }
 
@@ -1564,15 +1697,16 @@ button.primary:hover::after {
 
 @media (max-width: 1440px), (max-height: 820px) {
   .auth-panel {
-    width: min(370px, 100%);
-    padding: 22px 22px;
+    width: min(410px, 100%);
+    padding: 20px 22px;
   }
   .hero-title {
-    font-size: clamp(2.1rem, 4vw, 3rem);
+    font-size: clamp(1.9rem, 3.2vw, 2.55rem);
+    white-space: nowrap;
   }
   .hero-sub {
-    margin: 8px 0 16px;
-    padding-bottom: 10px;
+    margin: 6px 0 14px;
+    padding-bottom: 8px;
   }
   .stats-strip {
     gap: 8px;
@@ -1714,8 +1848,9 @@ button.primary:hover::after {
     max-height: none;
   }
   .hero-title {
-    font-size: clamp(1.85rem, 8.8vw, 2.5rem);
-    letter-spacing: 0.16em;
+    font-size: clamp(1.65rem, 7.6vw, 2.2rem);
+    letter-spacing: 0.14em;
+    white-space: nowrap;
   }
   .hero-sub {
     font-size: 0.62rem;
@@ -1723,7 +1858,7 @@ button.primary:hover::after {
     margin: 6px 0 14px;
     padding-bottom: 10px;
   }
-  input:not([type="checkbox"]), select {
+  input:not([type="checkbox"]):not([type="range"]), select {
     font-size: 16px; /* Prevents iOS Safari auto-zoom on focus */
     padding: 10px;
   }
