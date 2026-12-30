@@ -660,7 +660,7 @@ function renderUI(): void {
     soundToggleBtn.style.display = snapshot?.status === 'playing' ? 'none' : 'inline-flex';
   }
   if (teamCredits) {
-    teamCredits.style.display = snapshot?.status === 'playing' ? 'none' : 'block';
+    teamCredits.style.display = !session ? 'block' : 'none';
   }
   touchControls.setVisible(snapshot?.status === 'playing');
   if (!session) {
