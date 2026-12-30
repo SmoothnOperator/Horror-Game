@@ -66,7 +66,7 @@ export interface LobbyHandlers {
 }
 
 export class LobbyView {
-  private authMode: 'google' | 'guest' | 'login' | 'register' = 'google';
+  private authMode: 'guest' | 'login' | 'register' = 'login';
 
   public renderAuth(
     root: HTMLElement,
@@ -75,26 +75,30 @@ export class LobbyView {
     handlers: LobbyHandlers,
   ): void {
     const mode = this.authMode;
+    const googleIconSvg = `
+      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0;">
+        <path fill="#EA4335" d="M12 5.04c1.66 0 3.16.57 4.34 1.69l3.25-3.25C17.62 1.66 15.05.5 12 .5 7.46.5 3.55 3.1 1.64 6.89l3.79 2.94C6.33 7.12 8.93 5.04 12 5.04z"/>
+        <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.28 1.48-1.12 2.74-2.38 3.58l3.66 2.84c2.14-1.97 3.74-4.87 3.74-8.66z"/>
+        <path fill="#FBBC05" d="M5.43 14.17c-.23-.69-.36-1.43-.36-2.17s.13-1.48.36-2.17L1.64 6.89C.6 8.96 0 11.4 0 12c0 1.94.46 3.77 1.64 5.11l3.79-2.94z"/>
+        <path fill="#34A853" d="M12 23.5c3.1 0 5.71-1.02 7.61-2.77l-3.66-2.84c-1.02.68-2.33 1.09-3.95 1.09-3.07 0-5.67-2.08-6.57-4.88L1.64 17.04C3.55 20.9 7.46 23.5 12 23.5z"/>
+      </svg>`;
+
+    const googleBlockHtml = `
+      <div class="auth-or-divider"><span>or</span></div>
+      <div id="google-btn-slot" class="google-btn-slot">
+        ${
+          googleClientId
+            ? '<span style="font-size:0.72rem; color:var(--muted);">Loading Google Sign-In...</span>'
+            : `<button id="google-fallback-btn" type="button" class="google-auth-btn" title="Set GOOGLE_CLIENT_ID in server environment to enable Google OAuth.">
+                 ${googleIconSvg}
+                 <span>${mode === 'register' ? 'Sign up with Google' : 'Continue with Google'}</span>
+               </button>`
+        }
+      </div>`;
+
     const formHtml =
-      mode === 'google'
+      mode === 'guest'
         ? `
-          <div style="font-size:0.74rem; color:#c8c2b8; line-height:1.5; margin-bottom:12px;">
-            Bind your soul with <strong>Gmail</strong> to preserve progress, lore, and unfinished runs.
-          </div>
-          <div id="google-btn-slot" style="min-height:42px; display:flex; justify-content:center; align-items:center; margin-bottom:10px;">
-            ${
-              googleClientId
-                ? '<span style="font-size:0.72rem; color:var(--muted);">Unsealing Google Sign-In...</span>'
-                : `<div class="dossier-note" title="Set GOOGLE_CLIENT_ID in server environment to enable Google Sign-In.">
-                     Gmail seal unavailable — use <strong>Sign In</strong> to save progress, or enter unbound as <strong>Guest</strong>.
-                   </div>`
-            }
-          </div>
-          <div class="row" style="margin-top:8px;">
-            <button id="quick-guest-btn" style="flex:1; padding:10px;">Enter Unbound (Guest)</button>
-          </div>`
-        : mode === 'guest'
-          ? `
           <div style="border-left:2px solid var(--warn); background:rgba(176,152,98,0.08); padding:8px 10px; font-size:0.7rem; color:#d7c69e; margin-bottom:12px; line-height:1.45;">
             GUEST MODE: Progress, lore, achievements, settings, and active runs are <strong>NOT stored</strong> anywhere and vanish when you leave or refresh.
           </div>
@@ -102,18 +106,20 @@ export class LobbyView {
             <input id="username-input" placeholder="Guest name..." maxlength="18" />
           </div>
           <div class="row"><button id="login-btn" class="primary" style="flex:1; padding:12px;">Enter As Guest</button></div>`
-          : mode === 'login'
-            ? `
+        : mode === 'login'
+          ? `
           <div style="font-size:0.7rem; color:var(--ok); margin-bottom:10px;">Auto-save enabled for signed-in accounts.</div>
           <div class="row"><input id="email-input" type="email" placeholder="Email or Gmail" /></div>
           <div class="row"><input id="pw-input" type="password" placeholder="Password" /></div>
-          <div class="row"><button id="login-email-btn" class="primary" style="flex:1; padding:12px;">Sign In &amp; Continue</button></div>`
-            : `
+          <div class="row"><button id="login-email-btn" class="primary" style="flex:1; padding:12px;">Sign In &amp; Continue</button></div>
+          ${googleBlockHtml}`
+          : `
           <div style="font-size:0.7rem; color:var(--ok); margin-bottom:10px;">Create an account to auto-save progress &amp; resume anytime.</div>
           <div class="row"><input id="reg-user-input" placeholder="Investigator name" maxlength="18" /></div>
           <div class="row"><input id="reg-email-input" type="email" placeholder="Email or Gmail" /></div>
           <div class="row"><input id="reg-pw-input" type="password" placeholder="Password (6+ chars)" /></div>
-          <div class="row"><button id="reg-btn" class="primary" style="flex:1; padding:12px;">Create Account</button></div>`;
+          <div class="row"><button id="reg-btn" class="primary" style="flex:1; padding:12px;">Create Account</button></div>
+          ${googleBlockHtml}`;
 
     root.innerHTML = `
       <div class="auth-screen">
@@ -129,10 +135,9 @@ export class LobbyView {
           <div class="hero-sub">Astral Projection Horror</div>
 
           <div class="row" style="margin-bottom:14px; flex-wrap:wrap;">
-            <button id="tab-google" class="${mode === 'google' ? 'primary' : ''}" style="flex:1; padding:7px 6px; font-size:0.7rem;">Gmail</button>
-            <button id="tab-guest" class="${mode === 'guest' ? 'primary' : ''}" style="flex:1; padding:7px 6px; font-size:0.7rem;">Guest</button>
-            <button id="tab-login" class="${mode === 'login' ? 'primary' : ''}" style="flex:1; padding:7px 6px; font-size:0.7rem;">Sign In</button>
-            <button id="tab-reg" class="${mode === 'register' ? 'primary' : ''}" style="flex:1; padding:7px 6px; font-size:0.7rem;">Register</button>
+            <button id="tab-login" class="${mode === 'login' ? 'primary' : ''}" style="flex:1; padding:8px 6px; font-size:0.7rem;">Sign In</button>
+            <button id="tab-reg" class="${mode === 'register' ? 'primary' : ''}" style="flex:1; padding:8px 6px; font-size:0.7rem;">Register</button>
+            <button id="tab-guest" class="${mode === 'guest' ? 'primary' : ''}" style="flex:1; padding:8px 6px; font-size:0.7rem;">Guest</button>
           </div>
 
           ${formHtml}
@@ -146,14 +151,6 @@ export class LobbyView {
       </div>
     `;
 
-    root.querySelector('#tab-google')?.addEventListener('click', () => {
-      this.authMode = 'google';
-      this.renderAuth(root, '', googleClientId, handlers);
-    });
-    root.querySelector('#tab-guest')?.addEventListener('click', () => {
-      this.authMode = 'guest';
-      this.renderAuth(root, '', googleClientId, handlers);
-    });
     root.querySelector('#tab-login')?.addEventListener('click', () => {
       this.authMode = 'login';
       this.renderAuth(root, '', googleClientId, handlers);
@@ -162,16 +159,12 @@ export class LobbyView {
       this.authMode = 'register';
       this.renderAuth(root, '', googleClientId, handlers);
     });
+    root.querySelector('#tab-guest')?.addEventListener('click', () => {
+      this.authMode = 'guest';
+      this.renderAuth(root, '', googleClientId, handlers);
+    });
 
-    if (mode === 'google') {
-      root.querySelector('#quick-guest-btn')?.addEventListener('click', () => {
-        this.authMode = 'guest';
-        this.renderAuth(root, '', googleClientId, handlers);
-      });
-      if (googleClientId) {
-        this.mountGoogleButton(root, googleClientId, handlers);
-      }
-    } else if (mode === 'guest') {
+    if (mode === 'guest') {
       const input = root.querySelector('#username-input') as HTMLInputElement;
       const submit = () => {
         const name = input.value.trim();
@@ -193,6 +186,21 @@ export class LobbyView {
         const pw = (root.querySelector('#reg-pw-input') as HTMLInputElement).value;
         handlers.onRegister(u, email, pw);
       });
+    }
+
+    if (mode === 'login' || mode === 'register') {
+      if (googleClientId) {
+        this.mountGoogleButton(root, googleClientId, handlers);
+      } else {
+        root.querySelector('#google-fallback-btn')?.addEventListener('click', () => {
+          this.renderAuth(
+            root,
+            'Google Sign-In is not configured on the server yet (missing GOOGLE_CLIENT_ID). Use Email/Password above or Guest.',
+            googleClientId,
+            handlers,
+          );
+        });
+      }
     }
   }
 
@@ -503,7 +511,7 @@ export class LobbyView {
       handlers.onRefreshLeaderboard();
     });
     root.querySelector('#signout-btn')?.addEventListener('click', () => {
-      if (user.isGuest) this.authMode = 'google';
+      if (user.isGuest) this.authMode = 'login';
       handlers.onSignOut();
     });
     root.querySelector('#delete-acc-btn')?.addEventListener('click', () => {
