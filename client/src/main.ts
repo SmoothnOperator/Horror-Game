@@ -45,18 +45,12 @@ const vignette = document.getElementById('vignette') as HTMLElement;
 const bloodSplatter = document.getElementById('blood-splatter') as HTMLElement;
 const HERO_GRADIENT =
   'linear-gradient(90deg, rgba(4,5,4,0.9) 0%, rgba(4,5,4,0.48) 36%, rgba(4,5,4,0.08) 72%, rgba(4,5,4,0.32) 100%), linear-gradient(180deg, rgba(4,5,4,0.4) 0%, transparent 24%, transparent 72%, rgba(4,5,4,0.72) 100%)';
-const HERO_IMG_1 = `${HERO_GRADIENT}, url('${import.meta.env.BASE_URL}hero-haunted.jpg')`;
-const HERO_IMG_2 = `${HERO_GRADIENT}, url('${import.meta.env.BASE_URL}hallway-ghost.jpg')`;
 const ghostBackdrop = document.getElementById('ghost-backdrop') as HTMLElement;
-ghostBackdrop.style.backgroundImage = HERO_IMG_1;
-let currentHeroBg = HERO_IMG_1;
+ghostBackdrop.style.backgroundImage = `${HERO_GRADIENT}, url('${import.meta.env.BASE_URL}hallway-ghost.jpg')`;
 const ghostVideo = document.getElementById('ghost-video') as HTMLVideoElement;
-ghostVideo.src = `${import.meta.env.BASE_URL}ghost-face.mp4`;
+ghostVideo.style.display = 'none';
 const toasts = new ToastManager(document.getElementById('toast-layer') as HTMLElement);
 let lastDollScareAt = 0;
-let camLookX = 1.65;
-let camLookY = 0.9;
-let camLookZ = 5.65;
 
 const sceneManager = new SceneManager(canvas);
 const remoteEntities = new RemoteEntities(sceneManager.scene);
@@ -543,84 +537,10 @@ function animate(now: number): void {
       hudView.renderPlaying(uiRoot, snapshot, session.user.id, alertText, rttMs, chatMessages, emfLevel);
     }
   } else {
-    // 22s looping intro: (0-4s) Haunted Doll Photo -> (4-8s) Hallway Ghost Photo -> (8-13s) Ghost Face Video -> (13-18.5s) 3D Doll Walks -> (18.5-22s) Face Zoom + Blood Split
+    // Keep the red-lit hallway ghost image as the clean static cinematic backdrop
     const elapsed = now * 0.001;
-    updateCursedDollAnimation(sceneManager.house, elapsed, dt);
-
-    const cycle = elapsed % 22.0;
-    const isPhoto1 = cycle < 4.0;
-    const isPhoto2 = cycle >= 4.0 && cycle < 8.0;
-    const isVideoPhase = cycle >= 8.0 && cycle < 13.0;
-    const isZoomPhase = cycle >= 18.5;
-
-    if (isPhoto1 || isPhoto2) {
-      const wantBg = isPhoto1 ? HERO_IMG_1 : HERO_IMG_2;
-      if (currentHeroBg !== wantBg) {
-        currentHeroBg = wantBg;
-        ghostBackdrop.style.backgroundImage = wantBg;
-      }
-      if (!ghostBackdrop.classList.contains('visible')) ghostBackdrop.classList.add('visible');
-      if (ghostVideo.classList.contains('visible')) {
-        ghostVideo.classList.remove('visible');
-        ghostVideo.pause();
-      }
-      if (bloodSplatter.classList.contains('active')) bloodSplatter.classList.remove('active');
-    } else if (isVideoPhase) {
-      if (ghostBackdrop.classList.contains('visible')) ghostBackdrop.classList.remove('visible');
-      if (!ghostVideo.classList.contains('visible')) {
-        ghostVideo.classList.add('visible');
-        void ghostVideo.play().catch(() => {});
-      }
-      if (bloodSplatter.classList.contains('active')) bloodSplatter.classList.remove('active');
-    } else {
-      if (ghostBackdrop.classList.contains('visible')) ghostBackdrop.classList.remove('visible');
-      if (ghostVideo.classList.contains('visible')) {
-        ghostVideo.classList.remove('visible');
-        ghostVideo.pause();
-      }
-
-      const doll = sceneManager.house.cursedDollRoot;
-      const dx = doll.position.x;
-      const dz = doll.position.z;
-      const ry = doll.rotation.y;
-
-      if (isZoomPhase) {
-        const zoomX = dx + Math.sin(ry) * 1.35;
-        const zoomZ = dz + Math.cos(ry) * 1.35;
-        sceneManager.camera.position.x += (zoomX - sceneManager.camera.position.x) * Math.min(1, dt * 3.2);
-        sceneManager.camera.position.y += (1.02 - sceneManager.camera.position.y) * Math.min(1, dt * 3.2);
-        sceneManager.camera.position.z += (zoomZ - sceneManager.camera.position.z) * Math.min(1, dt * 3.2);
-        camLookX += (dx - camLookX) * Math.min(1, dt * 5);
-        camLookY += (0.95 - camLookY) * Math.min(1, dt * 5);
-        camLookZ += (dz - camLookZ) * Math.min(1, dt * 5);
-        sceneManager.camera.lookAt(camLookX, camLookY, camLookZ);
-
-        const nextFov = sceneManager.camera.fov + (50 - sceneManager.camera.fov) * Math.min(1, dt * 3.5);
-        if (Math.abs(nextFov - sceneManager.camera.fov) > 0.08) {
-          sceneManager.camera.fov = nextFov;
-          sceneManager.camera.updateProjectionMatrix();
-        }
-        if (!bloodSplatter.classList.contains('active')) bloodSplatter.classList.add('active');
-      } else {
-        const followX = dx - Math.sin(ry) * 2.85;
-        const followZ = dz - Math.cos(ry) * 2.85;
-        sceneManager.camera.position.x += (followX - sceneManager.camera.position.x) * Math.min(1, dt * 2.2);
-        sceneManager.camera.position.y += (1.35 - sceneManager.camera.position.y) * Math.min(1, dt * 2.2);
-        sceneManager.camera.position.z += (followZ - sceneManager.camera.position.z) * Math.min(1, dt * 2.2);
-        camLookX += (dx - camLookX) * Math.min(1, dt * 3.8);
-        camLookY += (0.88 - camLookY) * Math.min(1, dt * 3.8);
-        camLookZ += (dz - camLookZ) * Math.min(1, dt * 3.8);
-        sceneManager.camera.lookAt(camLookX, camLookY, camLookZ);
-
-        const nextFov = sceneManager.camera.fov + (72 - sceneManager.camera.fov) * Math.min(1, dt * 2.5);
-        if (Math.abs(nextFov - sceneManager.camera.fov) > 0.08) {
-          sceneManager.camera.fov = nextFov;
-          sceneManager.camera.updateProjectionMatrix();
-        }
-        if (bloodSplatter.classList.contains('active')) bloodSplatter.classList.remove('active');
-      }
-    }
-
+    if (!ghostBackdrop.classList.contains('visible')) ghostBackdrop.classList.add('visible');
+    if (bloodSplatter.classList.contains('active')) bloodSplatter.classList.remove('active');
     sceneManager.updateAtmosphere(elapsed, true, 99);
   }
 
