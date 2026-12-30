@@ -35,10 +35,35 @@ html, body {
 #game-canvas {
   position: fixed;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  width: 100vw;
+  height: 100dvh;
+  z-index: 0;
   display: block;
   filter: contrast(1.06) saturate(0.84);
+}
+
+/* Dark horror scrollbars (replaces bright default Windows scrollbars) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(166, 28, 28, 0.55) rgba(8, 9, 11, 0.45);
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: rgba(8, 9, 11, 0.5);
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(166, 28, 28, 0.55);
+  border-radius: 3px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(204, 41, 41, 0.85);
 }
 
 #haunt-fog {
@@ -68,16 +93,36 @@ html, body {
   background-size: cover;
   background-position: 55% 32%;
   opacity: 0;
+  visibility: hidden;
   transform-origin: 55% 36%;
   will-change: transform, filter;
   image-rendering: -webkit-optimize-contrast;
   backface-visibility: hidden;
-  transition: opacity 0.65s ease;
-  animation: re3dDepth 16s ease-in-out infinite alternate, hauntedFlicker 10s steps(1, end) infinite;
+  transition: opacity 0.45s ease, visibility 0.45s ease;
+  animation: none;
 }
 
 #ghost-backdrop.visible {
   opacity: 1;
+  visibility: visible;
+  animation: re3dDepth 16s ease-in-out infinite alternate, hauntedFlicker 10s steps(1, end) infinite;
+}
+
+/* Ensure the live 3D WebGL scene is completely unobstructed during gameplay */
+body.in-game #ghost-backdrop,
+body.in-game #haunt-fog,
+body.in-game #ash-layer,
+body.in-game #cursor-light {
+  display: none;
+  animation: none;
+}
+
+body.in-game #toast-layer {
+  top: 66px;
+}
+
+body.in-game .hud-top-right {
+  top: 58px;
 }
 
 @keyframes re3dDepth {
@@ -372,8 +417,9 @@ html, body {
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  z-index: 40;
+  z-index: 28;
   pointer-events: none;
+  max-width: min(560px, 90vw);
 }
 
 .toast {
@@ -1235,7 +1281,7 @@ html, body {
   margin-bottom: 10px;
 }
 
-input:not([type="checkbox"]), select {
+input:not([type="checkbox"]):not([type="range"]), select {
   flex: 1;
   min-width: 0;
   width: 100%;
@@ -1263,6 +1309,39 @@ input[type="checkbox"] {
   height: 14px;
   accent-color: var(--accent-bright);
   margin-right: 6px;
+  cursor: pointer;
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  background: rgba(230, 224, 212, 0.16);
+  border: none;
+  outline: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  background: var(--accent-bright);
+  border: 1px solid #efeae0;
+  box-shadow: 0 0 8px rgba(204, 41, 41, 0.7);
+  cursor: pointer;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 0;
+  background: var(--accent-bright);
+  border: 1px solid #efeae0;
+  box-shadow: 0 0 8px rgba(204, 41, 41, 0.7);
   cursor: pointer;
 }
 
@@ -1726,7 +1805,7 @@ button.primary:hover::after {
     margin: 6px 0 14px;
     padding-bottom: 10px;
   }
-  input:not([type="checkbox"]), select {
+  input:not([type="checkbox"]):not([type="range"]), select {
     font-size: 16px; /* Prevents iOS Safari auto-zoom on focus */
     padding: 10px;
   }
@@ -1765,4 +1844,66 @@ button.primary:hover::after {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Adaptive Device Performance Tiers (auto-set by PerformanceProfile.ts) */
+html[data-perf="balanced"] #ghost-backdrop.visible {
+  animation: re3dDepthFast 20s ease-in-out infinite alternate;
+}
+
+html[data-perf="balanced"] #vignette::before,
+html[data-perf="balanced"] .auth-panel::before {
+  animation: none;
+  opacity: 0.025;
+}
+
+html[data-perf="balanced"] .glass-panel,
+html[data-perf="balanced"] .auth-panel,
+html[data-perf="balanced"] #sound-toggle {
+  backdrop-filter: blur(4px);
+}
+
+/* Smooth tier: removes heavy CPU/GPU software filters (feConvolveMatrix, animated feTurbulence,
+   large backdrop blurs, and screen blend layers) while keeping the full horror aesthetic & animations crisp. */
+html[data-perf="smooth"] #ghost-backdrop.visible {
+  will-change: transform;
+  animation: smoothHeroDrift 22s ease-in-out infinite alternate;
+  filter: brightness(0.96) contrast(1.14) saturate(1.06);
+}
+
+html[data-perf="smooth"] #haunt-fog,
+html[data-perf="smooth"] #ash-layer,
+html[data-perf="smooth"] #cursor-light,
+html[data-perf="smooth"] #vignette::before,
+html[data-perf="smooth"] .auth-panel::before,
+html[data-perf="smooth"] .auth-panel::after {
+  display: none;
+  animation: none;
+}
+
+html[data-perf="smooth"] #vignette {
+  animation: none;
+}
+
+html[data-perf="smooth"] .glass-panel,
+html[data-perf="smooth"] .auth-panel,
+html[data-perf="smooth"] #sound-toggle {
+  backdrop-filter: none;
+}
+
+html[data-perf="smooth"] .auth-panel {
+  background:
+    radial-gradient(ellipse 90% 55% at 50% 0%, rgba(166, 28, 28, 0.24) 0%, transparent 62%),
+    rgba(8, 9, 11, 0.9);
+  animation: panelRimPulse 6s ease-in-out infinite;
+}
+
+@keyframes re3dDepthFast {
+  0% { transform: scale(1.01); filter: brightness(0.94) contrast(1.14) saturate(1.06); }
+  100% { transform: scale(1.038); filter: brightness(1.0) contrast(1.18) saturate(1.08); }
+}
+
+@keyframes smoothHeroDrift {
+  0% { transform: scale(1.01); }
+  100% { transform: scale(1.035); }
 }

@@ -1,3 +1,5 @@
+import type { QualityMode } from '../game/PerformanceProfile.js';
+
 export interface PauseModalCallbacks {
   onResume: () => void;
   onEnableVoice: (btn: HTMLButtonElement) => void;
@@ -6,6 +8,7 @@ export interface PauseModalCallbacks {
   onSensitivity: (val: number) => void;
   onVolume: (val: number) => void;
   onBrightness: (val: number) => void;
+  onQuality: (mode: QualityMode) => void;
 }
 
 export class PauseModal {
@@ -30,6 +33,14 @@ export class PauseModal {
             </label>
             <label>Brightness <strong id="val-bright" style="float:right; color:#d4a44e;">1.08</strong>
               <input id="opt-bright" type="range" min="0.7" max="1.8" step="0.05" value="1.08" style="width:100%; margin-top:4px;" />
+            </label>
+            <label>Graphics <strong id="val-perf" style="float:right; color:#a8d1a0; font-family:var(--font-mono); font-size:0.68rem;">AUTO</strong>
+              <select id="opt-quality" style="width:100%; margin-top:4px; padding:7px 10px; font-size:0.78rem;">
+                <option value="auto" selected>Auto (Best for this device)</option>
+                <option value="smooth">Smooth (Best FPS / Low-end)</option>
+                <option value="balanced">Balanced</option>
+                <option value="high">High (Dedicated GPU)</option>
+              </select>
             </label>
             <button id="opt-reset" style="padding:5px 10px; font-size:0.68rem; align-self:flex-end;">Reset Defaults</button>
           </div>
@@ -64,11 +75,16 @@ export class PauseModal {
       brightVal.textContent = v.toFixed(2);
       callbacks.onBrightness(v);
     });
+    (this.el.querySelector('#opt-quality') as HTMLSelectElement).addEventListener('change', (e) => {
+      const mode = (e.target as HTMLSelectElement).value as QualityMode;
+      callbacks.onQuality(mode);
+    });
     this.el.querySelector('#opt-reset')?.addEventListener('click', () => {
-      this.setControlValues({ sensitivity: 2.4, volume: 0.85, brightness: 1.08 });
+      this.setControlValues({ sensitivity: 2.4, volume: 0.85, brightness: 1.08, quality: 'auto' });
       callbacks.onSensitivity(2.4);
       callbacks.onVolume(0.85);
       callbacks.onBrightness(1.08);
+      callbacks.onQuality('auto');
     });
 
     this.el.querySelector('#pause-resume')?.addEventListener('click', () => callbacks.onResume());
@@ -100,7 +116,17 @@ export class PauseModal {
     }
   }
 
-  public setControlValues(vals: { sensitivity?: number; volume?: number; brightness?: number }): void {
+  public setPerfBadge(text: string): void {
+    const el = this.el.querySelector('#val-perf');
+    if (el) el.textContent = text;
+  }
+
+  public setControlValues(vals: {
+    sensitivity?: number;
+    volume?: number;
+    brightness?: number;
+    quality?: QualityMode;
+  }): void {
     if (typeof vals.sensitivity === 'number') {
       (this.el.querySelector('#opt-sens') as HTMLInputElement).value = String(vals.sensitivity);
       const sv = this.el.querySelector('#val-sens');
@@ -115,6 +141,9 @@ export class PauseModal {
       (this.el.querySelector('#opt-bright') as HTMLInputElement).value = String(vals.brightness);
       const bv = this.el.querySelector('#val-bright');
       if (bv) bv.textContent = vals.brightness.toFixed(2);
+    }
+    if (vals.quality) {
+      (this.el.querySelector('#opt-quality') as HTMLSelectElement).value = vals.quality;
     }
   }
 }

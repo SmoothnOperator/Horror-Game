@@ -12,6 +12,7 @@ const settingsSchema = z.object({
   volume: z.number().finite().min(0).max(1).optional(),
   brightness: z.number().finite().min(0.4).max(2.5).optional(),
   muted: z.boolean().optional(),
+  quality: z.enum(['auto', 'smooth', 'balanced', 'high']).optional(),
 });
 
 function extractToken(authHeader?: string): string | undefined {

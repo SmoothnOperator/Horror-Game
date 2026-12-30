@@ -32,6 +32,9 @@ import type { MatchTimelineEvent } from '../net/socket.js';
 
 export class HudView {
   private lastHtml = '';
+  private lastRenderAt = 0;
+  private lastRealm = '';
+  private lastAlive = true;
 
   public renderPlaying(
     root: HTMLElement,
@@ -46,6 +49,16 @@ export class HudView {
   ): void {
     const me = snapshot.players.find((p) => p.userId === myUserId);
     if (!me) return;
+
+    // Throttle string-template HUD rebuilds to ~12 Hz (instant on realm/alive transitions)
+    const now = performance.now();
+    const stateFlipped = me.realm !== this.lastRealm || me.alive !== this.lastAlive;
+    if (!stateFlipped && this.lastHtml !== '' && now - this.lastRenderAt < 85) {
+      return;
+    }
+    this.lastRenderAt = now;
+    this.lastRealm = me.realm;
+    this.lastAlive = me.alive;
 
     const roomName = getRoomName(me.x, me.z);
     const distCircle = Math.hypot(SEANCE_CIRCLE.x - me.x, SEANCE_CIRCLE.z - me.z);
