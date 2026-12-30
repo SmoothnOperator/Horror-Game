@@ -12,6 +12,7 @@ import type {
   LoreNoteItem,
   OpenRoomInfo,
   PlayerProfileStats,
+  ServerHealth,
 } from '../net/socket.js';
 
 declare global {
@@ -49,6 +50,7 @@ export interface LobbyHandlers {
   onCreateRoom: (difficulty: Difficulty) => void;
   onResumeRun: () => void;
   onDiscardSave: () => void;
+  onQuickPlay: (difficulty: Difficulty) => void;
   onJoinRoom: (code: string) => void;
   onToggleReady: (ready: boolean) => void;
   onToggleRole: (role: 'investigator' | 'watcher') => void;
@@ -117,7 +119,7 @@ export class LobbyView {
     root.innerHTML = `
       <div class="auth-screen">
         <div class="auth-panel">
-          <div class="hero-title">The Tether</div>
+          <div class="hero-title" data-text="THE TETHER">The Tether</div>
           <div class="hero-sub">Astral Projection Horror</div>
 
           <div class="row" style="margin-bottom:14px; flex-wrap:wrap;">
@@ -235,11 +237,14 @@ export class LobbyView {
     openRooms: OpenRoomInfo[],
     loreNotes: LoreNoteItem[],
     achievements: AchievementItem[],
+    serverHealth: ServerHealth | null,
     activeTab: 'lobbies' | 'journal' | 'achievements',
     error: string,
     handlers: LobbyHandlers,
   ): void {
     const unlockedAch = new Set(achievements.map((a) => a.achievementId));
+    const myStats = user.isGuest ? null : profileStats ?? leaderboard.find((e) => e.userId === user.id) ?? null;
+    const estLevel = myStats && !user.isGuest ? (profileStats?.level ?? 1 + Math.floor(((myStats.matchesWon ?? 0) * 160 + (myStats.totalRelics ?? 0) * 35) / 250)) : 1;
 
     const saveStatusBadge = user.isGuest
       ? `<div style="border-left:2px solid var(--warn); background:rgba(176,152,98,0.1); padding:7px 9px; font-size:0.68rem; color:#e0cf9f; line-height:1.4;">
@@ -276,9 +281,9 @@ export class LobbyView {
     const rows = leaderboard
       .map(
         (e, i) => `
-        <tr>
+        <tr class="${!user.isGuest && e.userId === user.id ? 'lb-me' : ''}">
           <td style="font-family:var(--font-mono); color:var(--muted);">#${i + 1}</td>
-          <td>${escapeHtml(e.username)}</td>
+          <td>${escapeHtml(e.username)} ${!user.isGuest && e.userId === user.id ? '<span style="color:#ff8f8f; font-size:0.65rem; letter-spacing:0.1em;">[YOU]</span>' : ''}</td>
           <td>${e.matchesWon}/${e.matchesPlayed}</td>
           <td>${e.totalRelics}</td>
           <td style="font-family:var(--font-mono);">${e.fastestEscapeSec !== null ? `${e.fastestEscapeSec}s` : '—'}</td>
@@ -347,7 +352,8 @@ export class LobbyView {
               <option value="insanity">Mode: Insanity (Dark + No Bell)</option>
               <option value="endless">Mode: Endless Haunt (2× Drain)</option>
             </select>
-            <button id="create-btn" class="primary" style="width:100%; padding:11px;">Create Room</button>
+            <button id="create-btn" class="primary" style="width:100%; padding:11px; margin-bottom:6px;">Create Room</button>
+            <button id="quickplay-btn" style="width:100%; padding:9px;">Quick Play</button>
           </div>
 
           <div class="row" style="margin-bottom:0;">
@@ -371,9 +377,37 @@ export class LobbyView {
           </div>
 
           <div class="error-msg">${escapeHtml(error)}</div>
+
+          <div class="server-pulse">
+            <span class="pulse-dot" style="background:${serverHealth?.ok ? 'var(--ok)' : '#888'}; box-shadow:${serverHealth?.ok ? '0 0 8px var(--ok)' : 'none'};"></span>
+            ${
+              serverHealth?.ok
+                ? `ONLINE · ${serverHealth.activeRooms} ROOMS · ${serverHealth.connectedPlayers} PLAYING`
+                : 'CONNECTING...'
+            }
+          </div>
         </aside>
 
         <section class="glass-panel hub-main">
+          <div class="stats-strip">
+            <div class="stat-box">
+              <div class="stat-label">Level</div>
+              <div class="stat-val">${estLevel}</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Escapes</div>
+              <div class="stat-val">${myStats?.matchesWon ?? 0}/${myStats?.matchesPlayed ?? 0}</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Relics</div>
+              <div class="stat-val">${myStats?.totalRelics ?? 0}</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Best Time</div>
+              <div class="stat-val">${myStats?.fastestEscapeSec !== null && myStats?.fastestEscapeSec !== undefined ? `${myStats.fastestEscapeSec}s` : '—'}</div>
+            </div>
+          </div>
+
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
             <span style="font-family:var(--font-display); font-size:1.15rem; letter-spacing:0.12em;">
               ${activeTab === 'journal' ? 'Lore Journal' : activeTab === 'achievements' ? 'Investigator Badges' : 'Open Lobbies & Leaderboard'}
@@ -399,6 +433,13 @@ export class LobbyView {
                     </tbody>
                   </table>
                 </div>
+                <div class="challenge-card">
+                  <div>
+                    <div style="font-size:0.64rem; color:var(--accent-bright); letter-spacing:0.14em; text-transform:uppercase;">Daily Challenge</div>
+                    <div style="margin-top:2px;">Anchor 3 relics inside <em>The Veil</em> and escape alive</div>
+                  </div>
+                  <span style="font-family:var(--font-mono); color:var(--warn);">+120 XP</span>
+                </div>
               `
           }
         </section>
@@ -410,6 +451,10 @@ export class LobbyView {
     root.querySelector('#create-btn')?.addEventListener('click', () => {
       const diff = (root.querySelector('#diff-select') as HTMLSelectElement).value as Difficulty;
       handlers.onCreateRoom(diff);
+    });
+    root.querySelector('#quickplay-btn')?.addEventListener('click', () => {
+      const diff = (root.querySelector('#diff-select') as HTMLSelectElement).value as Difficulty;
+      handlers.onQuickPlay(diff);
     });
     root.querySelector('#join-btn')?.addEventListener('click', () => {
       const code = (root.querySelector('#code-input') as HTMLInputElement).value.trim().toUpperCase();

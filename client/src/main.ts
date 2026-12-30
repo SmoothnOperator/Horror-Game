@@ -34,6 +34,7 @@ import {
   fetchPlayerProfileStats,
   fetchSavedState,
   fetchServerConfig,
+  fetchServerHealth,
   forceSaveKeepalive,
   joinRoomAsync,
   loadSavedSession,
@@ -52,6 +53,7 @@ import {
   type MatchTimelineEvent,
   type OpenRoomInfo,
   type PlayerProfileStats,
+  type ServerHealth,
 } from './net/socket.js';
 import { ChatOverlay } from './ui/ChatOverlay.js';
 import { HudView } from './ui/HudView.js';
@@ -66,7 +68,7 @@ const bloodSplatter = document.getElementById('blood-splatter') as HTMLElement;
 const HERO_GRADIENT =
   'linear-gradient(90deg, rgba(4,5,4,0.9) 0%, rgba(4,5,4,0.48) 36%, rgba(4,5,4,0.08) 72%, rgba(4,5,4,0.32) 100%), linear-gradient(180deg, rgba(4,5,4,0.4) 0%, transparent 24%, transparent 72%, rgba(4,5,4,0.72) 100%)';
 const ghostBackdrop = document.getElementById('ghost-backdrop') as HTMLElement;
-ghostBackdrop.style.backgroundImage = `${HERO_GRADIENT}, url('${import.meta.env.BASE_URL}hallway-ghost.jpg')`;
+ghostBackdrop.style.backgroundImage = `${HERO_GRADIENT}, url('${import.meta.env.BASE_URL}haunted-bg.jpg?v=2')`;
 const ghostVideo = document.getElementById('ghost-video') as HTMLVideoElement;
 ghostVideo.style.display = 'none';
 const toasts = new ToastManager(document.getElementById('toast-layer') as HTMLElement);
@@ -93,6 +95,7 @@ let savedRun: PlayerSavedRun | null = null;
 let lastSavedAt: number | null = null;
 let pendingSettingsPatch: Partial<PlayerSettings> = {};
 let settingsSaveTimer: number | null = null;
+let serverHealth: ServerHealth | null = null;
 let matchTimeline: MatchTimelineEvent[] = [];
 let activeTab: 'lobbies' | 'journal' | 'achievements' = 'lobbies';
 let uiError = '';
@@ -268,10 +271,11 @@ function showAlert(msg: string, ms = 4200): void {
   }, ms);
 }
 
-async function refreshHomeData(): Promise<void> {
+async function refreshHomeData(shouldApplySettings = false): Promise<void> {
   const tasks: Promise<unknown>[] = [
     fetchLeaderboard().then((d) => { leaderboard = d; }).catch(() => {}),
     fetchOpenRooms().then((d) => { openRooms = d; }).catch(() => {}),
+    fetchServerHealth().then((d) => { serverHealth = d; }).catch(() => {}),
   ];
   if (session) {
     tasks.push(fetchLoreNotes(session.token).then((d) => { loreNotes = d; }).catch(() => {}));
@@ -290,7 +294,7 @@ async function refreshHomeData(): Promise<void> {
           .then((saveState) => {
             savedRun = saveState.savedRun;
             lastSavedAt = saveState.savedRun?.savedAt ?? null;
-            applySavedSettings(saveState.settings || {});
+            if (shouldApplySettings) applySavedSettings(saveState.settings || {});
           })
           .catch(() => {}),
       );
@@ -304,7 +308,7 @@ async function completeSignIn(newSession: AuthSession): Promise<void> {
   session = newSession;
   pauseModal.setGuestMode(newSession.user.isGuest);
   initSocket();
-  await refreshHomeData();
+  await refreshHomeData(true);
   if (!newSession.user.isGuest && savedRun) {
     showAlert('Saved run found — click Continue to pick up where you left off.', 4200);
   }
@@ -375,6 +379,21 @@ const lobbyHandlers: LobbyHandlers = {
       savedRun = null;
       lastSavedAt = null;
       showAlert('Saved run discarded.', 2400);
+      renderUI();
+    }
+  },
+  onQuickPlay: async (difficulty: Difficulty) => {
+    if (!socket) return;
+    try {
+      uiError = '';
+      const rooms = await fetchOpenRooms();
+      if (rooms.length > 0) {
+        await joinRoomAsync(socket, rooms[0].roomCode);
+      } else {
+        await createRoomAsync(socket, difficulty);
+      }
+    } catch (err) {
+      uiError = err instanceof Error ? err.message : 'Quick Play failed.';
       renderUI();
     }
   },
@@ -579,6 +598,7 @@ function renderUI(): void {
       openRooms,
       loreNotes,
       achievements,
+      serverHealth,
       activeTab,
       uiError,
       lobbyHandlers,
@@ -755,7 +775,7 @@ function animate(now: number): void {
       session = { token: session.token, user: verifiedUser };
       pauseModal.setGuestMode(false);
       initSocket();
-      await refreshHomeData();
+      await refreshHomeData(true);
       const inviteCode = new URLSearchParams(window.location.search).get('room');
       if (inviteCode && socket) {
         try {
@@ -767,5 +787,13 @@ function animate(now: number): void {
     }
   }
   renderUI();
+  // Auto-refresh open lobbies & live server pulse every 5s while on Home Hub
+  window.setInterval(() => {
+    if (session && !snapshot) {
+      void refreshHomeData().then(() => {
+        if (session && !snapshot) renderUI();
+      });
+    }
+  }, 5000);
   requestAnimationFrame(animate);
 })();
