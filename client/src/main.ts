@@ -158,6 +158,7 @@ let alertText = '';
 let alertTimer: number | null = null;
 let rttMs: number | null = null;
 let lastPingCheck = 0;
+let wasAliveLocally = true;
 let chatMessages: ChatMessage[] = [];
 let spectateIndex = 0;
 let lastFrame = performance.now();
@@ -563,6 +564,19 @@ function initSocket(): void {
   socket.on('room:state', (next) => {
     const prevStatus = snapshot?.status;
     snapshot = next;
+    const meNow = session ? next.players.find((p) => p.userId === session!.user.id) : null;
+    if (next.status === 'playing' && meNow) {
+      if (wasAliveLocally && !meNow.alive) {
+        audio.playStinger();
+        bloodSplatter.classList.remove('jumpscare-flash');
+        void bloodSplatter.offsetWidth; // restart CSS animation
+        bloodSplatter.classList.add('jumpscare-flash');
+        window.setTimeout(() => bloodSplatter.classList.remove('jumpscare-flash'), 700);
+      }
+      wasAliveLocally = meNow.alive;
+    } else if (next.status !== 'playing') {
+      wasAliveLocally = true;
+    }
     if (next.status === 'playing' && prevStatus !== 'playing') {
       ghostBackdrop.classList.remove('visible');
       if (soundToggleBtn) soundToggleBtn.style.display = 'none';

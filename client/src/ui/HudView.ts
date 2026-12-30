@@ -183,6 +183,21 @@ export class HudView {
         }
 
         ${prompt ? `<div class="hud-prompt">${escapeHtml(prompt)}</div>` : ''}
+        ${
+          !me.alive
+            ? `<div class="vhs-spectate" aria-hidden="true">
+                 <div class="vhs-top">
+                   <span class="vhs-rec"><span class="vhs-dot"></span>REC</span>
+                   <span class="vhs-cam">CAM 02 · ${timerStr}</span>
+                 </div>
+                 <div class="vhs-corner tl"></div>
+                 <div class="vhs-corner tr"></div>
+                 <div class="vhs-corner bl"></div>
+                 <div class="vhs-corner br"></div>
+                 <div class="vhs-bottom">SIGNAL WEAK · [← / →] SWITCH FEED</div>
+               </div>`
+            : ''
+        }
         <div class="hud-crosshair"></div>
 
         <div class="hud-bars">
@@ -250,15 +265,31 @@ export class HudView {
     `;
 
     const timelineHtml = timeline.length
-      ? `<ul class="player-list" style="max-height:140px; overflow-y:auto; text-align:left; margin:10px 0 14px;">
-          ${timeline
-            .map((e) => {
-              const mm = String(Math.floor(e.elapsedSec / 60)).padStart(2, '0');
-              const ss = String(Math.floor(e.elapsedSec % 60)).padStart(2, '0');
-              return `<li><span><strong>${mm}:${ss}</strong> · ${escapeHtml(e.message)}</span></li>`;
-            })
-            .join('')}
-        </ul>`
+      ? `<div class="replay-timeline">
+          <div class="replay-title">Match Replay Timeline</div>
+          <ul class="replay-list">
+            ${timeline
+              .map((e) => {
+                const mm = String(Math.floor(e.elapsedSec / 60)).padStart(2, '0');
+                const ss = String(Math.floor(e.elapsedSec % 60)).padStart(2, '0');
+                const msg = e.message.toLowerCase();
+                const dotCls =
+                  msg.includes('relic') || msg.includes('anchor')
+                    ? 'relic'
+                    : msg.includes('rescue') || msg.includes('revive') || msg.includes('bell')
+                      ? 'rescue'
+                      : msg.includes('down') || msg.includes('claim') || msg.includes('kill')
+                        ? 'danger'
+                        : 'info';
+                return `<li class="replay-item">
+                  <span class="replay-dot ${dotCls}"></span>
+                  <span class="replay-time">${mm}:${ss}</span>
+                  <span class="replay-msg">${escapeHtml(e.message)}</span>
+                </li>`;
+              })
+              .join('')}
+          </ul>
+        </div>`
       : '';
 
     root.innerHTML = `
