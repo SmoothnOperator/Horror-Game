@@ -46,7 +46,7 @@ const bloodSplatter = document.getElementById('blood-splatter') as HTMLElement;
 const HERO_GRADIENT =
   'linear-gradient(90deg, rgba(4,5,4,0.9) 0%, rgba(4,5,4,0.48) 36%, rgba(4,5,4,0.08) 72%, rgba(4,5,4,0.32) 100%), linear-gradient(180deg, rgba(4,5,4,0.4) 0%, transparent 24%, transparent 72%, rgba(4,5,4,0.72) 100%)';
 const ghostBackdrop = document.getElementById('ghost-backdrop') as HTMLElement;
-ghostBackdrop.style.backgroundImage = `${HERO_GRADIENT}, url('${import.meta.env.BASE_URL}hallway-ghost.jpg')`;
+ghostBackdrop.style.backgroundImage = `${HERO_GRADIENT}, url('${import.meta.env.BASE_URL}haunted-bg.jpg')`;
 const ghostVideo = document.getElementById('ghost-video') as HTMLVideoElement;
 ghostVideo.style.display = 'none';
 const toasts = new ToastManager(document.getElementById('toast-layer') as HTMLElement);

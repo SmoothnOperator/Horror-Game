@@ -67,7 +67,7 @@ html, body {
   z-index: 1;
   background-color: #050605;
   background-size: cover;
-  background-position: 62% center;
+  background-position: 50% 25%;
   opacity: 0;
   transform: scale(1.02);
   transition: opacity 0.6s ease;
