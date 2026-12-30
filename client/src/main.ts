@@ -552,6 +552,9 @@ const lobbyHandlers: LobbyHandlers = {
     clearLocalSession();
     renderUI();
   },
+  onOpenSettings: () => {
+    pauseModal.setOpen(true);
+  },
 };
 
 function initSocket(): void {

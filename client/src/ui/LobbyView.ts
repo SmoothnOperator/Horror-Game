@@ -63,6 +63,7 @@ export interface LobbyHandlers {
   onSetTab: (tab: 'lobbies' | 'journal' | 'achievements') => void;
   onSignOut: () => void;
   onDeleteAccount: () => void;
+  onOpenSettings: () => void;
 }
 
 export class LobbyView {
@@ -315,12 +316,27 @@ export class LobbyView {
           .map(
             (r) => `
           <li>
-            <span><strong style="font-family:var(--font-mono);">${escapeHtml(r.roomCode)}</strong> · ${r.difficulty} (${r.playerCount}/${r.maxPlayers})</span>
+            <span style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <strong style="font-family:var(--font-mono);">${escapeHtml(r.roomCode)}</strong>
+              <span class="diff-badge diff-${escapeHtml(r.difficulty)}">${escapeHtml(r.difficulty)}</span>
+              <span style="color:var(--muted);">${r.playerCount}/${r.maxPlayers}</span>
+            </span>
             <button data-join-code="${escapeHtml(r.roomCode)}" style="padding:4px 10px; font-size:0.76rem;">Join</button>
           </li>`,
           )
           .join('')
       : '<li style="color:var(--muted); justify-content:center;">No open lobbies right now — create one on the left.</li>';
+
+    const currentXp = !user.isGuest ? (profileStats?.xp ?? ((myStats?.matchesWon ?? 0) * 160 + (myStats?.totalRelics ?? 0) * 35)) : 0;
+    const xpInLevel = currentXp % 250;
+    const xpPct = Math.min(100, Math.round((xpInLevel / 250) * 100));
+
+    const now = new Date();
+    const nextUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+    const msLeft = Math.max(0, nextUtc - now.getTime());
+    const hrsLeft = String(Math.floor(msLeft / 3_600_000)).padStart(2, '0');
+    const minsLeft = String(Math.floor((msLeft % 3_600_000) / 60_000)).padStart(2, '0');
+    const dailyResetLabel = `RESETS IN ${hrsLeft}H ${minsLeft}M`;
 
     const journalHtml = loreNotes
       .map(
@@ -386,6 +402,7 @@ export class LobbyView {
             <button id="tab-journal" class="nav-btn ${activeTab === 'journal' ? 'active' : ''}">Lore Journal ${user.isGuest ? '(Unsaved)' : ''}</button>
             <button id="tab-ach" class="nav-btn ${activeTab === 'achievements' ? 'active' : ''}">Badges (${unlockedAch.size}/${ACHIEVEMENT_CATALOG.length})</button>
             <button id="refresh-lb-btn" class="nav-btn">↻ Refresh Data</button>
+            <button id="open-settings-btn" class="nav-btn">Settings &amp; Audio</button>
             <button id="signout-btn" class="nav-btn" style="color:${user.isGuest ? '#e0cf9f' : '#ff9494'};">
               ${user.isGuest ? 'Sign In With Gmail To Save' : 'Sign Out'}
             </button>
@@ -413,6 +430,10 @@ export class LobbyView {
             <div class="stat-box">
               <div class="stat-label">Level</div>
               <div class="stat-val">${estLevel}</div>
+              <div class="xp-bar-track" title="${xpInLevel} / 250 XP to next level">
+                <div class="xp-bar-fill" style="width:${xpPct}%;"></div>
+              </div>
+              <div class="xp-bar-label">${xpInLevel} / 250 XP</div>
             </div>
             <div class="stat-box">
               <div class="stat-label">Escapes</div>
@@ -428,22 +449,27 @@ export class LobbyView {
             </div>
           </div>
 
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:10px; flex-wrap:wrap;">
             <span style="font-family:var(--font-display); font-size:1.15rem; letter-spacing:0.12em;">
               ${activeTab === 'journal' ? 'Lore Journal' : activeTab === 'achievements' ? 'Investigator Badges' : 'Open Lobbies & Leaderboard'}
             </span>
+            ${
+              activeTab === 'lobbies'
+                ? '<span class="live-auto-pill"><span class="live-auto-dot"></span>LIVE · AUTO 5S</span>'
+                : ''
+            }
           </div>
 
           ${continueCard}
 
           ${
             activeTab === 'journal'
-              ? `<ul class="player-list" style="flex:1;">${journalHtml}</ul>`
+              ? `<ul class="player-list hub-table-panel" style="flex:1;">${journalHtml}</ul>`
               : activeTab === 'achievements'
-                ? `<ul class="player-list" style="flex:1;">${achHtml}</ul>`
+                ? `<ul class="player-list hub-table-panel" style="flex:1;">${achHtml}</ul>`
                 : `
-                <ul class="player-list">${openRoomsHtml}</ul>
-                <div style="overflow-y:auto; flex:1; margin-top:10px;">
+                <ul class="player-list hub-table-panel">${openRoomsHtml}</ul>
+                <div class="hub-table-panel" style="overflow-y:auto; flex:1; margin-top:10px;">
                   <table class="leaderboard-table">
                     <thead>
                       <tr><th>#</th><th>Investigator</th><th>W/P</th><th>Relics</th><th>Best</th></tr>
@@ -464,7 +490,10 @@ export class LobbyView {
                     <div style="font-size:0.64rem; color:var(--warn); letter-spacing:0.14em; text-transform:uppercase;">Daily Challenge</div>
                     <div style="margin-top:2px;">Anchor 3 relics inside <em>The Veil</em> and escape alive</div>
                   </div>
-                  <span style="font-family:var(--font-mono); color:var(--warn);">+120 XP</span>
+                  <div style="text-align:right; flex-shrink:0;">
+                    <div style="font-family:var(--font-mono); color:var(--warn);">+120 XP</div>
+                    <div style="font-family:var(--font-mono); font-size:0.62rem; color:var(--muted); margin-top:2px;">${dailyResetLabel}</div>
+                  </div>
                 </div>
               `
           }
@@ -514,6 +543,9 @@ export class LobbyView {
     root.querySelector('#tab-ach')?.addEventListener('click', () => handlers.onSetTab('achievements'));
     root.querySelector('#refresh-lb-btn')?.addEventListener('click', () => {
       handlers.onRefreshLeaderboard();
+    });
+    root.querySelector('#open-settings-btn')?.addEventListener('click', () => {
+      handlers.onOpenSettings();
     });
     root.querySelector('#signout-btn')?.addEventListener('click', () => {
       if (user.isGuest) this.authMode = 'login';
