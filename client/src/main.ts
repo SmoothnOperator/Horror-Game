@@ -786,10 +786,10 @@ function animate(now: number): void {
         entityDist < 4 ? 5 : entityDist < 7 ? 4 : entityDist < 11 ? 3 : entityDist < 15 ? 2 : 1;
       sceneManager.setRealmVisuals(camTarget.realm);
       sceneManager.ambientLight.intensity = !snapshot.powerOn
-        ? 0.08
+        ? 0.2
         : camTarget.realm === 'veil'
-          ? 0.32
-          : 0.52;
+          ? 0.52
+          : 0.78;
       sceneManager.updateAtmosphere(now * 0.001, controller.lanternOn && me.battery > 0.5, entityDist);
       audio.setRealm(camTarget.realm === 'veil');
       audio.updateHeartbeat(entityDist);

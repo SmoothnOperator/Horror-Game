@@ -14,5 +14,7 @@ services:
         value: /app/data/game.db
       - key: CLIENT_ORIGIN
         sync: false
+      - key: DATABASE_URL
+        sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false

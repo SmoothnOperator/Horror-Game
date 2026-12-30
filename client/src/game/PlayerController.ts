@@ -28,7 +28,12 @@ export class PlayerController {
       if (!this.active) return;
       callbacks.onFirstInput();
       if (document.pointerLockElement !== canvas) {
-        canvas.requestPointerLock?.();
+        try {
+          const lockResult = canvas.requestPointerLock?.() as unknown as Promise<void> | undefined;
+          lockResult?.catch?.(() => {});
+        } catch {
+          // Embedded webviews / restricted iframes may reject pointer lock
+        }
       }
     });
 

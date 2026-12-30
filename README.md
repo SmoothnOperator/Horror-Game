@@ -56,6 +56,21 @@ npm run bots -- <ROOM_CODE> 3
 - `npm run db:init` / `npm run db:seed` — Initialize or seed `server/data/game.db`
 - `npm run bots -- <ROOM_CODE> [count]` — Spawn headless multiplayer test bots
 
+## Production Setup (Gmail OAuth & PostgreSQL)
+1. **Google / Gmail Sign-In**
+   - In Google Cloud Console, create an **OAuth 2.0 Web Client ID** and add `https://smoothnoperator.github.io` (and `http://localhost:5173` for local dev) under *Authorized JavaScript origins*.
+   - Set `GOOGLE_CLIENT_ID` in Render (`the-tether-server`) environment variables.
+   - Set `VITE_GOOGLE_CLIENT_ID` as a GitHub Actions repository **Variable** (already wired in `.github/workflows/pages.yml`).
+2. **Persistent PostgreSQL Schema (Neon / Supabase)**
+   - Create a free PostgreSQL database and set `DATABASE_URL` in your env (and on Render).
+   - Apply the schema once:
+     ```bash
+     DATABASE_URL="postgres://..." npm run db:init:pg --workspace=server
+     ```
+   - *(Local dev keeps using zero-install SQLite at `server/data/game.db`; Render's free tier resets local disk on redeploy, so run against PostgreSQL before public launch.)*
+3. **Repository Backend Note**
+   - The **live** multiplayer game server is in `server/`. The `backend/` directory is a separate standalone Fastify reference template (not used by the Vite client).
+
 ## 4-Member Team Split
 | Member | Role | Owned Folders |
 | :--- | :--- | :--- |
