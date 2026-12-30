@@ -86,10 +86,14 @@ window.addEventListener(
       const rootStyle = document.documentElement.style;
       rootStyle.setProperty('--mx', `${pendingMx.toFixed(1)}%`);
       rootStyle.setProperty('--my', `${pendingMy.toFixed(1)}%`);
-      const px = ((pendingMx - 50) / 50) * -8;
-      const py = ((pendingMy - 50) / 50) * -6;
+      const px = ((pendingMx - 50) / 50) * -10;
+      const py = ((pendingMy - 50) / 50) * -7;
+      const rx = ((pendingMx - 50) / 50) * 2.2;
+      const ry = ((pendingMy - 50) / 50) * -1.6;
       rootStyle.setProperty('--px', `${px.toFixed(1)}px`);
       rootStyle.setProperty('--py', `${py.toFixed(1)}px`);
+      rootStyle.setProperty('--rx', `${rx.toFixed(2)}deg`);
+      rootStyle.setProperty('--ry', `${ry.toFixed(2)}deg`);
     });
   },
   { passive: true },
