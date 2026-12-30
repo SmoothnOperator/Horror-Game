@@ -45,6 +45,8 @@ const vignette = document.getElementById('vignette') as HTMLElement;
 const bloodSplatter = document.getElementById('blood-splatter') as HTMLElement;
 const ghostBackdrop = document.getElementById('ghost-backdrop') as HTMLElement;
 ghostBackdrop.style.backgroundImage = `linear-gradient(90deg, rgba(4,5,4,0.9) 0%, rgba(4,5,4,0.48) 36%, rgba(4,5,4,0.08) 72%, rgba(4,5,4,0.32) 100%), linear-gradient(180deg, rgba(4,5,4,0.4) 0%, transparent 24%, transparent 72%, rgba(4,5,4,0.72) 100%), url('${import.meta.env.BASE_URL}hero-haunted.jpg')`;
+const ghostVideo = document.getElementById('ghost-video') as HTMLVideoElement;
+ghostVideo.src = `${import.meta.env.BASE_URL}ghost-face.mp4`;
 const toasts = new ToastManager(document.getElementById('toast-layer') as HTMLElement);
 let lastDollScareAt = 0;
 let camLookX = 1.65;
@@ -315,6 +317,8 @@ function initSocket(): void {
     snapshot = next;
     if (next.status === 'playing' && prevStatus !== 'playing') {
       ghostBackdrop.classList.remove('visible');
+      ghostVideo.classList.remove('visible');
+      ghostVideo.pause();
       audio.unlock();
       controller.setActive(true);
     } else if (next.status !== 'playing') {
@@ -409,6 +413,8 @@ function renderUI(): void {
   }
 
   ghostBackdrop.classList.remove('visible');
+  ghostVideo.classList.remove('visible');
+  ghostVideo.pause();
 
   if (snapshot.status === 'ended') {
     vignette.className = '';
@@ -532,19 +538,35 @@ function animate(now: number): void {
       hudView.renderPlaying(uiRoot, snapshot, session.user.id, alertText, rttMs, chatMessages, emfLevel);
     }
   } else {
-    // 13.5s looping intro: (0-4.5s) Haunted Photo -> (4.5-10s) 3D Doll Walks (follow behind) -> (10-13.5s) Face Zoom + Blood Split
+    // 18.5s looping intro: (0-4.5s) Haunted Photo -> (4.5-9.5s) Ghost Face Video -> (9.5-15s) 3D Doll Walks -> (15-18.5s) Face Zoom + Blood Split
     const elapsed = now * 0.001;
     updateCursedDollAnimation(sceneManager.house, elapsed, dt);
 
-    const cycle = elapsed % 13.5;
+    const cycle = elapsed % 18.5;
     const isPhotoPhase = cycle < 4.5;
-    const isZoomPhase = cycle >= 10.0;
+    const isVideoPhase = cycle >= 4.5 && cycle < 9.5;
+    const isZoomPhase = cycle >= 15.0;
 
     if (isPhotoPhase) {
       if (!ghostBackdrop.classList.contains('visible')) ghostBackdrop.classList.add('visible');
+      if (ghostVideo.classList.contains('visible')) {
+        ghostVideo.classList.remove('visible');
+        ghostVideo.pause();
+      }
+      if (bloodSplatter.classList.contains('active')) bloodSplatter.classList.remove('active');
+    } else if (isVideoPhase) {
+      if (ghostBackdrop.classList.contains('visible')) ghostBackdrop.classList.remove('visible');
+      if (!ghostVideo.classList.contains('visible')) {
+        ghostVideo.classList.add('visible');
+        void ghostVideo.play().catch(() => {});
+      }
       if (bloodSplatter.classList.contains('active')) bloodSplatter.classList.remove('active');
     } else {
       if (ghostBackdrop.classList.contains('visible')) ghostBackdrop.classList.remove('visible');
+      if (ghostVideo.classList.contains('visible')) {
+        ghostVideo.classList.remove('visible');
+        ghostVideo.pause();
+      }
 
       const doll = sceneManager.house.cursedDollRoot;
       const dx = doll.position.x;
