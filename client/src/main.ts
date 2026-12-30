@@ -106,6 +106,7 @@ const audio = new AudioEngine();
 const bgMusic = new BgMusic();
 const soundToggleBtn = document.getElementById('sound-toggle') as HTMLButtonElement | null;
 const soundToggleLabel = document.getElementById('sound-toggle-label') as HTMLElement | null;
+const teamCredits = document.getElementById('team-credits') as HTMLElement | null;
 let isSoundMuted = false;
 
 function syncSoundToggleUI(muted: boolean): void {
@@ -563,6 +564,7 @@ function initSocket(): void {
     if (next.status === 'playing' && prevStatus !== 'playing') {
       ghostBackdrop.classList.remove('visible');
       if (soundToggleBtn) soundToggleBtn.style.display = 'none';
+      if (teamCredits) teamCredits.style.display = 'none';
       audio.unlock();
       controller.setActive(true);
     } else if (next.status !== 'playing') {
@@ -639,6 +641,9 @@ function initSocket(): void {
 function renderUI(): void {
   if (soundToggleBtn) {
     soundToggleBtn.style.display = snapshot?.status === 'playing' ? 'none' : 'inline-flex';
+  }
+  if (teamCredits) {
+    teamCredits.style.display = snapshot?.status === 'playing' ? 'none' : 'block';
   }
   if (!session) {
     vignette.className = '';
