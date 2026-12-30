@@ -719,13 +719,13 @@ function renderCharacterDossierCard(charDef: ReturnType<typeof getCharacterDef>)
   return `
     <div class="char-dossier-card">
       <div class="char-dossier-head">
-        <div class="char-portrait-badge" aria-hidden="true">
-          <svg width="34" height="34" viewBox="0 0 36 36">
-            <circle cx="18" cy="11" r="6" fill="#dec6b2"/>
-            <path d="M11 10 C12 4, 24 4, 25 10 C23 7, 14 7, 11 10 Z" fill="#181312"/>
-            <path d="M6 33 C7 21, 13 18, 18 18 C23 18, 29 21, 30 33 Z" fill="#181c24" stroke="#7b9ec4" stroke-width="0.9"/>
-            <polygon points="18,22 20.5,25 18,28 15.5,25" fill="#9fc2ff"/>
-          </svg>
+        <div class="char-portrait-badge">
+          <img
+            src="${import.meta.env.BASE_URL}${charDef.portraitUrl}"
+            alt="${escapeHtml(charDef.name)}"
+            class="char-portrait-img"
+            loading="lazy"
+          />
         </div>
         <div>
           <div class="char-dossier-name">${escapeHtml(charDef.name)} <span class="char-age-pill">20 YRS</span></div>

@@ -21,6 +21,7 @@ export interface CharacterDefinition {
   perkName: string;
   perkDescription: string;
   accentHex: string;
+  portraitUrl: string;
   customModelUrl: string | null;
   modifiers: CharacterModifiers;
 }
@@ -48,11 +49,13 @@ export const CHARACTER_CATALOG: Record<CharacterId, CharacterDefinition> = {
     age: 20,
     title: 'The Estranged Heir',
     bio: "Mrs. Vance's 20-year-old grandson who returned to the sealed manor searching for answers behind his childhood astral nightmares.",
-    outfitSummary: 'Dark wool overcoat, charcoal hoodie, silver heirloom locket, fingerless gloves',
+    outfitSummary:
+      'Weathered charcoal wool overcoat, dark hoodie, silver medallion, chest EMF radio, brown leather satchel, salt pouch, brass hip lantern & right-thigh revolver holster',
     weaponName: 'Silver-Salt Revolver',
     perkName: 'Bloodline Tether',
     perkDescription: '20% slower Tether Integrity drain in The Veil & +5 Tether restored on return.',
     accentHex: '#7b9ec4',
+    portraitUrl: 'characters/investigator-portrait.jpg',
     customModelUrl: null,
     modifiers: {
       veilTetherDrainMult: 0.8,

@@ -189,7 +189,7 @@ let lastInputSend = 0;
 let isMovingLocally = false;
 let lastSampledForward = 0;
 let lastSampledRight = 0;
-let cameraMode: 'first' | 'third' = 'first';
+let cameraMode: 'first' | 'third' = 'third';
 let subtitleData: { speaker: string; text: string } | null = null;
 let subtitleTimer: number | null = null;
 let localSpeakingUntil = 0;
@@ -321,6 +321,10 @@ const pauseModal = new PauseModal({
   onQuality: (mode) => {
     setQualityMode(mode, true);
   },
+  onCameraMode: (mode) => {
+    cameraMode = mode;
+    scheduleSettingsSave({ cameraMode });
+  },
 });
 updatePerfBadge();
 
@@ -432,6 +436,7 @@ const controller = new PlayerController(canvas, {
   },
   onToggleCamera: () => {
     cameraMode = cameraMode === 'first' ? 'third' : 'first';
+    pauseModal.setControlValues({ cameraMode });
     scheduleSettingsSave({ cameraMode });
     showAlert(
       cameraMode === 'third'
@@ -956,6 +961,7 @@ function animate(now: number): void {
         ? aliveTeammates[spectateIndex % aliveTeammates.length]
         : me;
 
+      const wasFirstFrame = !localPosReady;
       if (!localPosReady) {
         smoothLocalX = camTarget.x;
         smoothLocalZ = camTarget.z;
@@ -1015,7 +1021,7 @@ function animate(now: number): void {
           0.20,
         );
 
-        const desiredBack = isAimingNow ? 1.38 : 2.12;
+        const desiredBack = isAimingNow ? 1.36 : 2.18;
         const desiredCamX = clampedShoulder.x - fx * desiredBack;
         const desiredCamZ = clampedShoulder.z - fz * desiredBack;
         const clampedCam = clampRayToWalls(
@@ -1028,15 +1034,19 @@ function animate(now: number): void {
         );
 
         const thirdPersonY =
-          (camTarget.crouching ? 1.18 : 1.72) - activePitch * 0.58 + bob * 0.45;
+          (camTarget.crouching ? 1.20 : 1.76) - activePitch * 0.60 + bob * 0.45;
         const clampedCamY = Math.max(0.45, Math.min(3.25, thirdPersonY));
 
-        sceneManager.camera.position.x +=
-          (clampedCam.x - sceneManager.camera.position.x) * Math.min(1, dt * 18);
-        sceneManager.camera.position.y +=
-          (clampedCamY - sceneManager.camera.position.y) * Math.min(1, dt * 14);
-        sceneManager.camera.position.z +=
-          (clampedCam.z - sceneManager.camera.position.z) * Math.min(1, dt * 18);
+        if (wasFirstFrame) {
+          sceneManager.camera.position.set(clampedCam.x, clampedCamY, clampedCam.z);
+        } else {
+          sceneManager.camera.position.x +=
+            (clampedCam.x - sceneManager.camera.position.x) * Math.min(1, dt * 18);
+          sceneManager.camera.position.y +=
+            (clampedCamY - sceneManager.camera.position.y) * Math.min(1, dt * 14);
+          sceneManager.camera.position.z +=
+            (clampedCam.z - sceneManager.camera.position.z) * Math.min(1, dt * 18);
+        }
         sceneManager.camera.rotation.y = activeYaw;
         sceneManager.camera.rotation.x = activePitch * 0.88 - 0.05;
 

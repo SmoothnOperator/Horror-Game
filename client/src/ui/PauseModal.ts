@@ -9,6 +9,7 @@ export interface PauseModalCallbacks {
   onVolume: (val: number) => void;
   onBrightness: (val: number) => void;
   onQuality: (mode: QualityMode) => void;
+  onCameraMode: (mode: 'first' | 'third') => void;
 }
 
 export class PauseModal {
@@ -33,6 +34,12 @@ export class PauseModal {
             </label>
             <label>Brightness <strong id="val-bright" style="float:right; color:#d4a44e;">1.08</strong>
               <input id="opt-bright" type="range" min="0.7" max="1.8" step="0.05" value="1.08" style="width:100%; margin-top:4px;" />
+            </label>
+            <label>Camera View <strong style="float:right; color:#9fc2ff; font-family:var(--font-mono); font-size:0.68rem;">[V] TOGGLE</strong>
+              <select id="opt-camera" style="width:100%; margin-top:4px; padding:7px 10px; font-size:0.78rem;">
+                <option value="third" selected>3rd Person (Over-the-Shoulder)</option>
+                <option value="first">1st Person (Close Horror)</option>
+              </select>
             </label>
             <label>Graphics <strong id="val-perf" style="float:right; color:#a8d1a0; font-family:var(--font-mono); font-size:0.68rem;">AUTO</strong>
               <select id="opt-quality" style="width:100%; margin-top:4px; padding:7px 10px; font-size:0.78rem;">
@@ -79,12 +86,23 @@ export class PauseModal {
       const mode = (e.target as HTMLSelectElement).value as QualityMode;
       callbacks.onQuality(mode);
     });
+    (this.el.querySelector('#opt-camera') as HTMLSelectElement).addEventListener('change', (e) => {
+      const mode = (e.target as HTMLSelectElement).value as 'first' | 'third';
+      callbacks.onCameraMode(mode);
+    });
     this.el.querySelector('#opt-reset')?.addEventListener('click', () => {
-      this.setControlValues({ sensitivity: 2.4, volume: 0.85, brightness: 1.08, quality: 'auto' });
+      this.setControlValues({
+        sensitivity: 2.4,
+        volume: 0.85,
+        brightness: 1.08,
+        quality: 'auto',
+        cameraMode: 'third',
+      });
       callbacks.onSensitivity(2.4);
       callbacks.onVolume(0.85);
       callbacks.onBrightness(1.08);
       callbacks.onQuality('auto');
+      callbacks.onCameraMode('third');
     });
 
     this.el.querySelector('#pause-resume')?.addEventListener('click', () => callbacks.onResume());
@@ -126,6 +144,7 @@ export class PauseModal {
     volume?: number;
     brightness?: number;
     quality?: QualityMode;
+    cameraMode?: 'first' | 'third';
   }): void {
     if (typeof vals.sensitivity === 'number') {
       (this.el.querySelector('#opt-sens') as HTMLInputElement).value = String(vals.sensitivity);
@@ -144,6 +163,9 @@ export class PauseModal {
     }
     if (vals.quality) {
       (this.el.querySelector('#opt-quality') as HTMLSelectElement).value = vals.quality;
+    }
+    if (vals.cameraMode) {
+      (this.el.querySelector('#opt-camera') as HTMLSelectElement).value = vals.cameraMode;
     }
   }
 }

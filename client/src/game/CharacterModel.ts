@@ -37,6 +37,8 @@ export interface JulianCharacterRig {
   headPivot: THREE.Group;
   jaw: THREE.Mesh;
   locketMat: THREE.MeshStandardMaterial;
+  emfLedMat: THREE.MeshBasicMaterial;
+  holsteredRevolver: THREE.Group;
   coatTailBack: THREE.Mesh;
   coatTailLeft: THREE.Mesh;
   coatTailRight: THREE.Mesh;
@@ -64,6 +66,12 @@ export interface JulianCharacterRig {
   activeActivity: CharacterActivityKind;
   talkingTimer: number;
   customMixer: THREE.AnimationMixer | null;
+  customActions?: {
+    idle?: THREE.AnimationAction;
+    walk?: THREE.AnimationAction;
+    run?: THREE.AnimationAction;
+  };
+  activeCustomClip?: string;
 }
 
 export interface FirstPersonHandsRig {
@@ -85,6 +93,7 @@ export interface FirstPersonHandsRig {
 
 let cachedFaceTex: THREE.CanvasTexture | null = null;
 let cachedCoatTex: THREE.CanvasTexture | null = null;
+let cachedLeatherTex: THREE.CanvasTexture | null = null;
 let cachedMistTex: THREE.CanvasTexture | null = null;
 
 function getJulianFaceTexture(): THREE.CanvasTexture {
@@ -94,71 +103,86 @@ function getJulianFaceTexture(): THREE.CanvasTexture {
   c.height = 256;
   const ctx = c.getContext('2d')!;
 
-  // Base pale sleepless 20-year-old skin tone
-  ctx.fillStyle = '#dec6b2';
+  // Warm medium-brown skin tone matching the investigator turnaround sheet
+  ctx.fillStyle = '#b6825c';
   ctx.fillRect(0, 0, 256, 256);
 
-  // Subtle jawline & temple shading (SphereGeometry UV centers front at u=0.5 -> x=128)
-  const grad = ctx.createRadialGradient(128, 126, 24, 128, 130, 118);
-  grad.addColorStop(0, 'rgba(235, 206, 184, 0.35)');
-  grad.addColorStop(1, 'rgba(155, 122, 102, 0.42)');
+  // Natural cheekbone highlight & temple/jaw contour shading (u=0.5 -> x=128)
+  const grad = ctx.createRadialGradient(128, 124, 22, 128, 130, 118);
+  grad.addColorStop(0, 'rgba(208, 154, 114, 0.42)');
+  grad.addColorStop(0.65, 'rgba(165, 112, 76, 0.12)');
+  grad.addColorStop(1, 'rgba(84, 52, 34, 0.56)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 256, 256);
 
-  // Sleepless under-eye fatigue shadows
-  ctx.fillStyle = 'rgba(84, 62, 72, 0.32)';
+  // Subtle under-eye intensity shadow
+  ctx.fillStyle = 'rgba(66, 40, 28, 0.34)';
   ctx.beginPath();
-  ctx.ellipse(104, 122, 13, 6, 0.08, 0, Math.PI * 2);
-  ctx.ellipse(152, 122, 13, 6, -0.08, 0, Math.PI * 2);
+  ctx.ellipse(104, 122, 13, 5.5, 0.08, 0, Math.PI * 2);
+  ctx.ellipse(152, 122, 13, 5.5, -0.08, 0, Math.PI * 2);
   ctx.fill();
 
-  // Sclera & dark hazel-brown irises
-  ctx.fillStyle = '#f2eee9';
+  // Sclera & deep dark-brown irises
+  ctx.fillStyle = '#ede7e1';
   ctx.beginPath();
-  ctx.ellipse(104, 116, 10, 5.5, 0, 0, Math.PI * 2);
-  ctx.ellipse(152, 116, 10, 5.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(104, 116, 10, 5.2, 0, 0, Math.PI * 2);
+  ctx.ellipse(152, 116, 10, 5.2, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = '#261b18';
+  ctx.fillStyle = '#1b110d';
   ctx.beginPath();
-  ctx.arc(104, 116, 4.8, 0, Math.PI * 2);
-  ctx.arc(152, 116, 4.8, 0, Math.PI * 2);
+  ctx.arc(104, 116, 4.9, 0, Math.PI * 2);
+  ctx.arc(152, 116, 4.9, 0, Math.PI * 2);
   ctx.fill();
 
   // Crisp eye catchlight
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.arc(102.5, 114.5, 1.5, 0, Math.PI * 2);
-  ctx.arc(150.5, 114.5, 1.5, 0, Math.PI * 2);
+  ctx.arc(102.5, 114.5, 1.4, 0, Math.PI * 2);
+  ctx.arc(150.5, 114.5, 1.4, 0, Math.PI * 2);
   ctx.fill();
 
-  // Focused dark eyebrows
-  ctx.strokeStyle = '#1b1514';
-  ctx.lineWidth = 4.2;
+  // Sharp dark eyebrows
+  ctx.strokeStyle = '#140f0d';
+  ctx.lineWidth = 4.6;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(91, 105);
-  ctx.lineTo(115, 107);
-  ctx.moveTo(165, 105);
-  ctx.lineTo(141, 107);
+  ctx.moveTo(90, 105);
+  ctx.lineTo(116, 107);
+  ctx.moveTo(166, 105);
+  ctx.lineTo(140, 107);
   ctx.stroke();
 
-  // Subtle nose bridge & nostril shadow
-  ctx.strokeStyle = 'rgba(120, 86, 70, 0.45)';
+  // Sculpted nose bridge & nostril shadow
+  ctx.strokeStyle = 'rgba(84, 52, 34, 0.5)';
   ctx.lineWidth = 2.4;
   ctx.beginPath();
   ctx.moveTo(128, 114);
-  ctx.lineTo(126, 142);
-  ctx.lineTo(132, 144);
+  ctx.lineTo(126, 141);
+  ctx.lineTo(132, 143);
   ctx.stroke();
 
-  // Composed young-adult mouth
-  ctx.strokeStyle = '#8e5d56';
+  // Neat thin dark mustache matching reference portrait
+  ctx.strokeStyle = 'rgba(22, 16, 14, 0.85)';
   ctx.lineWidth = 3.2;
   ctx.beginPath();
-  ctx.moveTo(115, 162);
-  ctx.quadraticCurveTo(128, 165, 141, 162);
+  ctx.moveTo(113, 155);
+  ctx.quadraticCurveTo(122, 151, 128, 153);
+  ctx.quadraticCurveTo(134, 151, 143, 155);
   ctx.stroke();
+
+  // Composed mouth & light chin stubble shadow
+  ctx.strokeStyle = '#6f4138';
+  ctx.lineWidth = 3.1;
+  ctx.beginPath();
+  ctx.moveTo(116, 163);
+  ctx.quadraticCurveTo(128, 165.5, 140, 163);
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(46, 28, 20, 0.16)';
+  ctx.beginPath();
+  ctx.ellipse(128, 180, 18, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
 
   cachedFaceTex = new THREE.CanvasTexture(c);
   return cachedFaceTex;
@@ -170,25 +194,54 @@ function getOvercoatTexture(): THREE.CanvasTexture {
   c.width = 128;
   c.height = 128;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#161920';
+  // Weathered olive-charcoal heavy wool trenchcoat matching turnaround sheet
+  ctx.fillStyle = '#2b2d2a';
   ctx.fillRect(0, 0, 128, 128);
 
-  // Subtle wool herringbone weave & seam lines
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+  // Fine tweed/wool herringbone weave & subtle dust weathering near hem
+  ctx.strokeStyle = 'rgba(218, 210, 194, 0.045)';
   ctx.lineWidth = 1;
-  for (let y = 0; y < 128; y += 6) {
+  for (let y = 0; y < 128; y += 5) {
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(128, y + 3);
     ctx.stroke();
   }
-  ctx.fillStyle = 'rgba(8, 9, 12, 0.45)';
+  const dust = ctx.createLinearGradient(0, 88, 0, 128);
+  dust.addColorStop(0, 'rgba(92, 74, 56, 0)');
+  dust.addColorStop(1, 'rgba(92, 74, 56, 0.28)');
+  ctx.fillStyle = dust;
+  ctx.fillRect(0, 88, 128, 40);
+
+  ctx.fillStyle = 'rgba(12, 13, 12, 0.42)';
   ctx.fillRect(62, 0, 3, 128);
 
   cachedCoatTex = new THREE.CanvasTexture(c);
   cachedCoatTex.wrapS = THREE.RepeatWrapping;
   cachedCoatTex.wrapT = THREE.RepeatWrapping;
   return cachedCoatTex;
+}
+
+function getLeatherTexture(): THREE.CanvasTexture {
+  if (cachedLeatherTex) return cachedLeatherTex;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#5c3a23';
+  ctx.fillRect(0, 0, 128, 128);
+
+  // Worn distressed saddle-leather grain & creases
+  for (let i = 0; i < 45; i++) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(138, 94, 58, 0.14)' : 'rgba(34, 19, 10, 0.22)';
+    const x = (i * 29) % 128;
+    const y = (i * 43) % 128;
+    ctx.fillRect(x, y, 18, 6);
+  }
+  cachedLeatherTex = new THREE.CanvasTexture(c);
+  cachedLeatherTex.wrapS = THREE.RepeatWrapping;
+  cachedLeatherTex.wrapT = THREE.RepeatWrapping;
+  return cachedLeatherTex;
 }
 
 function getMistTexture(): THREE.CanvasTexture {
@@ -336,33 +389,48 @@ export function createJulianCharacterRig(options?: {
   const coatMat = new THREE.MeshStandardMaterial({
     map: getOvercoatTexture(),
     color: 0xffffff,
-    roughness: 0.84,
-    metalness: 0.06,
+    roughness: 0.88,
+    metalness: 0.04,
   });
   const hoodieMat = new THREE.MeshStandardMaterial({
-    color: 0x282c34,
-    roughness: 0.88,
+    color: 0x222423,
+    roughness: 0.9,
   });
   const trouserMat = new THREE.MeshStandardMaterial({
-    color: 0x1a1d24,
-    roughness: 0.86,
+    color: 0x202221,
+    roughness: 0.88,
+  });
+  const leatherMat = new THREE.MeshStandardMaterial({
+    map: getLeatherTexture(),
+    color: 0xffffff,
+    roughness: 0.66,
+    metalness: 0.08,
+  });
+  const brassMat = new THREE.MeshStandardMaterial({
+    color: 0xb28a44,
+    metalness: 0.82,
+    roughness: 0.3,
+  });
+  const pouchMat = new THREE.MeshStandardMaterial({
+    color: 0xd8cdb8,
+    roughness: 0.92,
   });
   const bootMat = new THREE.MeshStandardMaterial({
-    color: 0x19120f,
-    roughness: 0.64,
-    metalness: 0.12,
+    color: 0x2b231d,
+    roughness: 0.68,
+    metalness: 0.1,
   });
   const skinMat = new THREE.MeshStandardMaterial({
-    color: 0xdec6b2,
+    color: 0xb6825c,
     roughness: 0.72,
   });
   const hairMat = new THREE.MeshStandardMaterial({
-    color: 0x171211,
-    roughness: 0.82,
+    color: 0x120f0e,
+    roughness: 0.78,
   });
   const gloveMat = new THREE.MeshStandardMaterial({
-    color: 0x1c1d22,
-    roughness: 0.76,
+    color: 0x22201e,
+    roughness: 0.74,
   });
   const locketMat = new THREE.MeshStandardMaterial({
     color: 0xd5deea,
@@ -371,13 +439,16 @@ export function createJulianCharacterRig(options?: {
     metalness: 0.9,
     roughness: 0.2,
   });
+  const emfLedMat = new THREE.MeshBasicMaterial({ color: 0x68b074 });
 
-  // Pelvis root at standing hip height (0.92m)
+  // Pelvis root at standing hip height (0.92m) — smooth organic human contour
   const pelvis = new THREE.Group();
   pelvis.position.y = 0.92;
   proceduralRoot.add(pelvis);
 
-  const hipBlock = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.14, 0.20), trouserMat);
+  const hipBlock = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.13, 6, 12), trouserMat);
+  hipBlock.rotation.z = Math.PI / 2;
+  hipBlock.scale.set(1.0, 1.0, 0.88);
   hipBlock.castShadow = true;
   pelvis.add(hipBlock);
 
@@ -386,30 +457,44 @@ export function createJulianCharacterRig(options?: {
   torso.position.y = 0.06;
   pelvis.add(torso);
 
-  // Inner charcoal hoodie chest
-  const innerChest = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.48, 0.21), hoodieMat);
+  // Contoured V-taper inner charcoal hoodie chest
+  const innerChest = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.145, 0.48, 14), hoodieMat);
+  innerChest.scale.set(1.0, 1.0, 0.68);
   innerChest.position.y = 0.24;
   innerChest.castShadow = true;
   torso.add(innerChest);
 
   // Draped hoodie hood resting on upper back
-  const backHood = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), hoodieMat);
-  backHood.scale.set(1.15, 0.68, 0.75);
+  const backHood = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), hoodieMat);
+  backHood.scale.set(1.18, 0.68, 0.78);
   backHood.position.set(0, 0.46, 0.11);
   torso.add(backHood);
 
-  // Tailored dark wool overcoat back + side/front lapels (open down center-front -Z)
-  const coatBack = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.50, 0.11), coatMat);
-  coatBack.position.set(0, 0.25, 0.075);
-  coatBack.castShadow = true;
-  torso.add(coatBack);
+  // Tailored dark wool overcoat shell (curved cylindrical wrap open down center-front -Z)
+  const coatShell = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.205, 0.185, 0.50, 16, 1, false, -Math.PI * 0.76, Math.PI * 1.52),
+    coatMat,
+  );
+  coatShell.rotation.y = Math.PI;
+  coatShell.scale.set(1.0, 1.0, 0.74);
+  coatShell.position.set(0, 0.245, 0.005);
+  coatShell.castShadow = true;
+  torso.add(coatShell);
 
-  const lapelLeft = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.49, 0.24), coatMat);
-  lapelLeft.position.set(-0.135, 0.245, -0.01);
-  lapelLeft.castShadow = true;
+  const lapelLeft = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.42, 5, 8), coatMat);
+  lapelLeft.position.set(-0.088, 0.245, -0.115);
+  lapelLeft.rotation.z = -0.06;
   const lapelRight = lapelLeft.clone();
-  lapelRight.position.x = 0.135;
+  lapelRight.position.x = 0.088;
+  lapelRight.rotation.z = 0.06;
   torso.add(lapelLeft, lapelRight);
+
+  // Rounded anatomical coat shoulders
+  const leftCoatShoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.064, 10, 10), coatMat);
+  leftCoatShoulderCap.position.set(-0.215, 0.445, 0);
+  const rightCoatShoulderCap = leftCoatShoulderCap.clone();
+  rightCoatShoulderCap.position.x = 0.215;
+  torso.add(leftCoatShoulderCap, rightCoatShoulderCap);
 
   // Raised storm collar
   const collar = new THREE.Mesh(
@@ -420,22 +505,151 @@ export function createJulianCharacterRig(options?: {
   collar.position.set(0, 0.50, 0.01);
   torso.add(collar);
 
-  // Silver Vance Heirloom Locket & chain resting on chest (-Z front)
-  const locket = new THREE.Mesh(new THREE.OctahedronGeometry(0.028, 0), locketMat);
-  locket.scale.set(1, 1.25, 0.45);
-  locket.position.set(0, 0.34, -0.118);
+  // Circular silver medallion pendant + cord & hoodie drawstrings on chest (-Z front)
+  const locket = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.008, 14), locketMat);
+  locket.rotation.x = Math.PI / 2;
+  locket.position.set(0, 0.34, -0.122);
   torso.add(locket);
 
-  // Articulated swaying lower coat tails
-  const coatTailBack = new THREE.Mesh(new THREE.BoxGeometry(0.37, 0.44, 0.045), coatMat);
-  coatTailBack.position.set(0, -0.19, 0.115);
+  for (const side of [-1, 1]) {
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.14, 5), hoodieMat);
+    cord.position.set(side * 0.032, 0.41, -0.118);
+    cord.rotation.z = side * 0.24;
+    torso.add(cord);
+
+    const drawstring = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.13, 5), hoodieMat);
+    drawstring.position.set(side * 0.048, 0.36, -0.114);
+    torso.add(drawstring);
+  }
+
+  // Diagonal worn brown leather crossbody satchel strap (Right Shoulder +X -> Left Hip -X)
+  const strapFront = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.56, 0.014), leatherMat);
+  strapFront.position.set(0.01, 0.24, -0.128);
+  strapFront.rotation.z = -0.62;
+  torso.add(strapFront);
+
+  const strapBack = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.56, 0.014), leatherMat);
+  strapBack.position.set(-0.01, 0.24, 0.128);
+  strapBack.rotation.z = 0.62;
+  torso.add(strapBack);
+
+  const strapBuckle = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.032, 0.018), brassMat);
+  strapBuckle.position.set(0.04, 0.28, -0.132);
+  strapBuckle.rotation.z = -0.62;
+  torso.add(strapBuckle);
+
+  // Clip-on EMF Detector / Radio on Left Chest (-X, matching turnaround sheet)
+  const emfGroup = new THREE.Group();
+  emfGroup.position.set(-0.115, 0.36, -0.132);
+  emfGroup.rotation.z = 0.14;
+  const emfBody = new THREE.Mesh(
+    new THREE.BoxGeometry(0.068, 0.105, 0.034),
+    new THREE.MeshStandardMaterial({ color: 0x343532, roughness: 0.72, metalness: 0.25 }),
+  );
+  emfGroup.add(emfBody);
+  const emfMeter = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.046, 0.028),
+    new THREE.MeshBasicMaterial({ color: 0xd8d0be }),
+  );
+  emfMeter.position.set(0, 0.024, -0.018);
+  emfMeter.rotation.y = Math.PI;
+  emfGroup.add(emfMeter);
+  const emfLed = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.008, 0.006), emfLedMat);
+  emfLed.position.set(0, -0.004, -0.018);
+  emfGroup.add(emfLed);
+  const emfDial = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.011, 0.011, 0.01, 10),
+    new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.5 }),
+  );
+  emfDial.rotation.x = Math.PI / 2;
+  emfDial.position.set(0, -0.028, -0.018);
+  emfGroup.add(emfDial);
+  const emfAntenna = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.0025, 0.003, 0.11, 6),
+    new THREE.MeshStandardMaterial({ color: 0x8e939a, metalness: 0.85, roughness: 0.3 }),
+  );
+  emfAntenna.position.set(-0.02, 0.10, 0);
+  emfGroup.add(emfAntenna);
+  torso.add(emfGroup);
+
+  // Waist Brown Leather Utility Belt, Brass Buckle & Silver-Salt Cartridge Loops
+  const waistBelt = new THREE.Mesh(new THREE.CylinderGeometry(0.168, 0.172, 0.048, 16), leatherMat);
+  waistBelt.scale.set(1.0, 1.0, 0.78);
+  waistBelt.position.set(0, 0.02, 0);
+  pelvis.add(waistBelt);
+
+  const beltBuckle = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.052, 0.02), brassMat);
+  beltBuckle.position.set(0.01, 0.02, -0.135);
+  pelvis.add(beltBuckle);
+
+  for (let i = 0; i < 6; i++) {
+    const round = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.036, 6), locketMat);
+    round.position.set(0.055 + i * 0.017, 0.02, -0.128 + i * 0.006);
+    pelvis.add(round);
+  }
+
+  // Left-Hip Aged Leather Messenger Satchel + Tied Off-White Cloth Salt Pouch
+  const satchelGroup = new THREE.Group();
+  satchelGroup.position.set(-0.21, -0.04, 0.05);
+  satchelGroup.rotation.y = 0.28;
+  const satchelBody = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.22, 0.21), leatherMat);
+  satchelBody.castShadow = true;
+  satchelGroup.add(satchelBody);
+  const satchelFlap = new THREE.Mesh(new THREE.BoxGeometry(0.102, 0.12, 0.215), leatherMat);
+  satchelFlap.position.set(-0.004, 0.052, 0);
+  satchelGroup.add(satchelFlap);
+  for (const bz of [-0.055, 0.055]) {
+    const sb = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.024, 0.022), brassMat);
+    sb.position.set(-0.052, -0.012, bz);
+    satchelGroup.add(sb);
+  }
+  // Tied off-white salt pouch strapped to front of satchel
+  const saltPouch = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.085, 6, 10), pouchMat);
+  saltPouch.position.set(-0.012, -0.01, -0.125);
+  saltPouch.rotation.x = 0.12;
+  satchelGroup.add(saltPouch);
+  const pouchTie = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.005, 5, 10), leatherMat);
+  pouchTie.rotation.x = Math.PI / 2;
+  pouchTie.position.set(-0.012, 0.032, -0.122);
+  satchelGroup.add(pouchTie);
+  pelvis.add(satchelGroup);
+
+  // Decorative Hip Lantern Clip (small brass hook at front-left belt)
+  const hipLanternHook = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.005, 6, 10), brassMat);
+  hipLanternHook.position.set(-0.08, -0.02, -0.132);
+  pelvis.add(hipLanternHook);
+
+  // Right-Thigh Brown Leather Revolver Drop-Holster & Leg Strap
+  const holsterGroup = new THREE.Group();
+  holsterGroup.position.set(0.185, -0.14, -0.02);
+  const holsterPouch = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.026, 0.21, 8), leatherMat);
+  holsterPouch.scale.set(0.72, 1.0, 1.15);
+  holsterGroup.add(holsterPouch);
+  const holsterThighStrap = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.011, 5, 14), leatherMat);
+  holsterThighStrap.rotation.x = Math.PI / 2;
+  holsterThighStrap.position.set(-0.085, -0.05, 0.01);
+  holsterGroup.add(holsterThighStrap);
+  const holsteredRevolver = new THREE.Group();
+  const hGrip = new THREE.Mesh(
+    new THREE.BoxGeometry(0.032, 0.085, 0.044),
+    new THREE.MeshStandardMaterial({ color: 0x3c2317, roughness: 0.72 }),
+  );
+  hGrip.position.set(0, 0.115, 0.022);
+  hGrip.rotation.x = -0.35;
+  holsteredRevolver.add(hGrip);
+  holsterGroup.add(holsteredRevolver);
+  pelvis.add(holsterGroup);
+
+  // Articulated swaying lower weathered trenchcoat tails (longer silhouette matching reference)
+  const coatTailBack = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.56, 0.045), coatMat);
+  coatTailBack.position.set(0, -0.25, 0.118);
   coatTailBack.castShadow = true;
   torso.add(coatTailBack);
 
-  const coatTailLeft = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.42, 0.21), coatMat);
-  coatTailLeft.position.set(-0.14, -0.18, 0.0);
+  const coatTailLeft = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.52, 0.22), coatMat);
+  coatTailLeft.position.set(-0.145, -0.23, 0.0);
   const coatTailRight = coatTailLeft.clone();
-  coatTailRight.position.x = 0.14;
+  coatTailRight.position.x = 0.145;
   torso.add(coatTailLeft, coatTailRight);
 
   // Neck & 20-year-old head facing -Z
@@ -459,34 +673,51 @@ export function createJulianCharacterRig(options?: {
   headMesh.castShadow = true;
   headPivot.add(headMesh);
 
-  // Subtle lower jaw/chin mesh for talking motion
-  const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.048, 0.09), skinMat);
-  jaw.position.set(0, 0.095, -0.042);
+  // Rounded lower jaw/chin, 3D nose bridge & ears for natural human silhouette
+  const jaw = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.032, 6, 10), skinMat);
+  jaw.rotation.z = Math.PI / 2;
+  jaw.position.set(0, 0.098, -0.042);
   headPivot.add(jaw);
 
-  // Layered messy 20-year-old dark hair
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.042, 6), skinMat);
+  nose.rotation.x = -Math.PI / 2.3;
+  nose.position.set(0, 0.168, -0.126);
+  headPivot.add(nose);
+
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), skinMat);
+    ear.scale.set(0.45, 1.15, 0.72);
+    ear.position.set(side * 0.116, 0.17, -0.005);
+    headPivot.add(ear);
+  }
+
+  // Clean short swept-back dark hair with tapered sides & nape (matching front/3-4/back turnaround)
   const hairCrown = new THREE.Mesh(
-    new THREE.SphereGeometry(0.132, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.62),
+    new THREE.SphereGeometry(0.132, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.58),
     hairMat,
   );
-  hairCrown.scale.set(0.96, 1.06, 1.04);
-  hairCrown.position.set(0, 0.19, 0.012);
-  hairCrown.rotation.x = -0.18;
+  hairCrown.scale.set(0.95, 1.04, 1.03);
+  hairCrown.position.set(0, 0.192, 0.012);
+  hairCrown.rotation.x = -0.22;
   headPivot.add(hairCrown);
 
-  const hairLocks: Array<[number, number, number, number, number, number]> = [
-    [-0.045, 0.255, -0.105, 0.35, 0.12, -0.22],
-    [0.018, 0.262, -0.112, 0.42, -0.08, 0.15],
-    [0.068, 0.248, -0.092, 0.32, -0.25, 0.28],
-    [-0.112, 0.195, -0.03, 0.1, 0.0, 0.18],
-    [0.112, 0.195, -0.03, 0.1, 0.0, -0.18],
-    [0.0, 0.165, 0.118, -0.25, 0.0, 0.0],
-  ];
-  for (const [hx, hy, hz, rx, ry, rz] of hairLocks) {
-    const lock = new THREE.Mesh(new THREE.ConeGeometry(0.038, 0.115, 6), hairMat);
-    lock.position.set(hx, hy, hz);
-    lock.rotation.set(rx + Math.PI, ry, rz);
-    headPivot.add(lock);
+  // Swept top quiff volume (parted slightly to one side)
+  const hairQuiff = new THREE.Mesh(new THREE.SphereGeometry(0.088, 12, 10), hairMat);
+  hairQuiff.scale.set(1.18, 0.58, 1.08);
+  hairQuiff.position.set(-0.012, 0.282, -0.025);
+  hairQuiff.rotation.set(0.18, 0.15, -0.12);
+  headPivot.add(hairQuiff);
+
+  // Tapered back nape & sideburns
+  const hairBack = new THREE.Mesh(new THREE.SphereGeometry(0.118, 12, 10), hairMat);
+  hairBack.scale.set(0.92, 0.92, 0.65);
+  hairBack.position.set(0, 0.168, 0.072);
+  headPivot.add(hairBack);
+
+  for (const side of [-1, 1]) {
+    const sideBurn = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.055, 0.036), hairMat);
+    sideBurn.position.set(side * 0.112, 0.185, -0.018);
+    headPivot.add(sideBurn);
   }
 
   // Cold breath mist puffs in front of Julian's mouth
@@ -527,7 +758,7 @@ export function createJulianCharacterRig(options?: {
   leftShoulder.position.set(-0.225, 0.44, 0);
   torso.add(leftShoulder);
 
-  const leftUpperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.045, 0.27, 8), coatMat);
+  const leftUpperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.19, 6, 10), coatMat);
   leftUpperArm.position.y = -0.135;
   leftUpperArm.castShadow = true;
   leftShoulder.add(leftUpperArm);
@@ -536,11 +767,11 @@ export function createJulianCharacterRig(options?: {
   leftElbow.position.y = -0.26;
   leftShoulder.add(leftElbow);
 
-  const leftForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.038, 0.24, 8), coatMat);
+  const leftForearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.041, 0.17, 6, 10), coatMat);
   leftForearm.position.y = -0.12;
   leftElbow.add(leftForearm);
 
-  const leftGlove = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.058, 0.064), gloveMat);
+  const leftGlove = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, 0.026, 5, 8), gloveMat);
   leftGlove.position.y = -0.255;
   leftElbow.add(leftGlove);
 
@@ -570,7 +801,7 @@ export function createJulianCharacterRig(options?: {
   rightShoulder.position.set(0.225, 0.44, 0);
   torso.add(rightShoulder);
 
-  const rightUpperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.045, 0.27, 8), coatMat);
+  const rightUpperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.19, 6, 10), coatMat);
   rightUpperArm.position.y = -0.135;
   rightUpperArm.castShadow = true;
   rightShoulder.add(rightUpperArm);
@@ -579,11 +810,11 @@ export function createJulianCharacterRig(options?: {
   rightElbow.position.y = -0.26;
   rightShoulder.add(rightElbow);
 
-  const rightForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.038, 0.24, 8), coatMat);
+  const rightForearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.041, 0.17, 6, 10), coatMat);
   rightForearm.position.y = -0.12;
   rightElbow.add(rightForearm);
 
-  const rightGlove = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.058, 0.064), gloveMat);
+  const rightGlove = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, 0.026, 5, 8), gloveMat);
   rightGlove.position.y = -0.255;
   rightElbow.add(rightGlove);
 
@@ -607,28 +838,44 @@ export function createJulianCharacterRig(options?: {
     hip.position.set(xOffset, -0.03, 0);
     pelvis.add(hip);
 
-    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.056, 0.44, 9), trouserMat);
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.33, 6, 10), trouserMat);
     thigh.position.y = -0.22;
     thigh.castShadow = true;
     hip.add(thigh);
+
+    // Side cargo pocket on outer thigh
+    const sideSign = xOffset < 0 ? -1 : 1;
+    const cargoPocket = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.11, 0.085), trouserMat);
+    cargoPocket.position.set(sideSign * 0.056, -0.23, 0.005);
+    hip.add(cargoPocket);
 
     const knee = new THREE.Group();
     knee.position.y = -0.44;
     hip.add(knee);
 
-    const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.046, 0.39, 9), trouserMat);
+    const calf = new THREE.Mesh(new THREE.CapsuleGeometry(0.050, 0.30, 6, 10), trouserMat);
     calf.position.y = -0.195;
     calf.castShadow = true;
     knee.add(calf);
 
-    const bootAnkle = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.09, 0.13), bootMat);
-    bootAnkle.position.set(0, -0.405, 0);
+    // Laced weathered combat boot + thick tread sole
+    const bootAnkle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.054, 0.13, 10), bootMat);
+    bootAnkle.position.set(0, -0.38, 0);
     knee.add(bootAnkle);
 
-    const bootToe = new THREE.Mesh(new THREE.BoxGeometry(0.098, 0.068, 0.19), bootMat);
-    bootToe.position.set(0, -0.416, -0.048);
+    const bootToe = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.115, 5, 10), bootMat);
+    bootToe.rotation.x = Math.PI / 2;
+    bootToe.scale.set(1.06, 1.0, 0.72);
+    bootToe.position.set(0, -0.415, -0.048);
     bootToe.castShadow = true;
     knee.add(bootToe);
+
+    const bootSole = new THREE.Mesh(
+      new THREE.BoxGeometry(0.095, 0.022, 0.21),
+      new THREE.MeshStandardMaterial({ color: 0x12100f, roughness: 0.92 }),
+    );
+    bootSole.position.set(0, -0.442, -0.036);
+    knee.add(bootSole);
 
     return { hip, knee };
   };
@@ -654,6 +901,8 @@ export function createJulianCharacterRig(options?: {
     headPivot,
     jaw,
     locketMat,
+    emfLedMat,
+    holsteredRevolver,
     coatTailBack,
     coatTailLeft,
     coatTailRight,
@@ -701,11 +950,35 @@ function loadOptionalCustomModel(rig: JulianCharacterRig, modelUrl: string): voi
         child.receiveShadow = true;
       }
     });
+
+    // Auto-normalize any dropped-in GLB/FBX to 1.78m height & ground feet at y = 0
+    const box = new THREE.Box3().setFromObject(obj);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+    if (size.y > 0.01) {
+      const scale = 1.78 / size.y;
+      obj.scale.multiplyScalar(scale);
+      const scaledBox = new THREE.Box3().setFromObject(obj);
+      obj.position.y -= scaledBox.min.y;
+    }
+    // Standard GLTF characters face +Z; rotate 180° so character faces -Z matching Three.js camera forward
+    obj.rotation.y = Math.PI;
+
     rig.proceduralRoot.visible = false;
     rig.root.add(obj);
     if (animations.length > 0) {
       rig.customMixer = new THREE.AnimationMixer(obj);
-      rig.customMixer.clipAction(animations[0]).play();
+      const byName = (re: RegExp) => animations.find((a) => re.test(a.name));
+      const idleClip = byName(/idle|stand|breath/i) ?? animations[0];
+      const walkClip = byName(/walk|move/i);
+      const runClip = byName(/run|sprint/i);
+      rig.customActions = {
+        idle: idleClip ? rig.customMixer.clipAction(idleClip) : undefined,
+        walk: walkClip ? rig.customMixer.clipAction(walkClip) : undefined,
+        run: runClip ? rig.customMixer.clipAction(runClip) : undefined,
+      };
+      rig.customActions.idle?.play();
+      rig.activeCustomClip = 'idle';
     }
   };
 
@@ -755,6 +1028,27 @@ export function animateJulianRig(
 ): void {
   if (rig.customMixer) {
     rig.customMixer.update(dt);
+    if (rig.customActions) {
+      const want =
+        input.moveSpeed > 0.2
+          ? input.sprinting && rig.customActions.run
+            ? 'run'
+            : rig.customActions.walk
+              ? 'walk'
+              : 'idle'
+          : 'idle';
+      if (want !== rig.activeCustomClip) {
+        const prev = rig.activeCustomClip
+          ? rig.customActions[rig.activeCustomClip as 'idle' | 'walk' | 'run']
+          : undefined;
+        const next = rig.customActions[want];
+        if (next) {
+          next.reset().fadeIn(0.2).play();
+          prev?.fadeOut(0.2);
+          rig.activeCustomClip = want;
+        }
+      }
+    }
   }
 
   if (rig.recoilTimer > 0) rig.recoilTimer = Math.max(0, rig.recoilTimer - dt);
@@ -817,6 +1111,18 @@ export function animateJulianRig(
     : input.realm === 'veil'
       ? 0.95
       : 0.3;
+
+  // Reactive chest EMF meter LED (green = safe, amber = near, pulsing red = danger)
+  if (input.entityDist < 7.5) {
+    rig.emfLedMat.color.setHex(Math.sin(elapsedSec * 18) > 0 ? 0xff2e2e : 0x6b1212);
+  } else if (input.entityDist < 14) {
+    rig.emfLedMat.color.setHex(0xd4a44e);
+  } else {
+    rig.emfLedMat.color.setHex(0x68b074);
+  }
+
+  // Show revolver grip in right-thigh holster only when not actively aiming/firing
+  rig.holsteredRevolver.visible = !input.aiming && rig.shootPoseTimer <= 0;
 
   // Muzzle flash visibility
   const flashOn = rig.recoilTimer > 0.1;
@@ -973,14 +1279,14 @@ export function createFirstPersonHandsRig(): FirstPersonHandsRig {
 
   const coatMat = new THREE.MeshStandardMaterial({
     map: getOvercoatTexture(),
-    roughness: 0.84,
+    roughness: 0.88,
   });
   const gloveMat = new THREE.MeshStandardMaterial({
-    color: 0x1c1d22,
-    roughness: 0.75,
+    color: 0x22201e,
+    roughness: 0.74,
   });
   const skinMat = new THREE.MeshStandardMaterial({
-    color: 0xdec6b2,
+    color: 0xb6825c,
     roughness: 0.72,
   });
 

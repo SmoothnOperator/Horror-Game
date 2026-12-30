@@ -50,7 +50,7 @@ export class HudView {
     emfLevel: number,
     isGuest = false,
     lastSavedAt: number | null = null,
-    cameraMode: 'first' | 'third' = 'first',
+    cameraMode: 'first' | 'third' = 'third',
     aiming = false,
     subtitle: { speaker: string; text: string } | null = null,
     isSpeaking = false,
