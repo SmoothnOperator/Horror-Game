@@ -43,8 +43,13 @@ const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const uiRoot = document.getElementById('ui-root') as HTMLElement;
 const vignette = document.getElementById('vignette') as HTMLElement;
 const bloodSplatter = document.getElementById('blood-splatter') as HTMLElement;
+const HERO_GRADIENT =
+  'linear-gradient(90deg, rgba(4,5,4,0.9) 0%, rgba(4,5,4,0.48) 36%, rgba(4,5,4,0.08) 72%, rgba(4,5,4,0.32) 100%), linear-gradient(180deg, rgba(4,5,4,0.4) 0%, transparent 24%, transparent 72%, rgba(4,5,4,0.72) 100%)';
+const HERO_IMG_1 = `${HERO_GRADIENT}, url('${import.meta.env.BASE_URL}hero-haunted.jpg')`;
+const HERO_IMG_2 = `${HERO_GRADIENT}, url('${import.meta.env.BASE_URL}hallway-ghost.jpg')`;
 const ghostBackdrop = document.getElementById('ghost-backdrop') as HTMLElement;
-ghostBackdrop.style.backgroundImage = `linear-gradient(90deg, rgba(4,5,4,0.9) 0%, rgba(4,5,4,0.48) 36%, rgba(4,5,4,0.08) 72%, rgba(4,5,4,0.32) 100%), linear-gradient(180deg, rgba(4,5,4,0.4) 0%, transparent 24%, transparent 72%, rgba(4,5,4,0.72) 100%), url('${import.meta.env.BASE_URL}hero-haunted.jpg')`;
+ghostBackdrop.style.backgroundImage = HERO_IMG_1;
+let currentHeroBg = HERO_IMG_1;
 const ghostVideo = document.getElementById('ghost-video') as HTMLVideoElement;
 ghostVideo.src = `${import.meta.env.BASE_URL}ghost-face.mp4`;
 const toasts = new ToastManager(document.getElementById('toast-layer') as HTMLElement);
@@ -538,16 +543,22 @@ function animate(now: number): void {
       hudView.renderPlaying(uiRoot, snapshot, session.user.id, alertText, rttMs, chatMessages, emfLevel);
     }
   } else {
-    // 18.5s looping intro: (0-4.5s) Haunted Photo -> (4.5-9.5s) Ghost Face Video -> (9.5-15s) 3D Doll Walks -> (15-18.5s) Face Zoom + Blood Split
+    // 22s looping intro: (0-4s) Haunted Doll Photo -> (4-8s) Hallway Ghost Photo -> (8-13s) Ghost Face Video -> (13-18.5s) 3D Doll Walks -> (18.5-22s) Face Zoom + Blood Split
     const elapsed = now * 0.001;
     updateCursedDollAnimation(sceneManager.house, elapsed, dt);
 
-    const cycle = elapsed % 18.5;
-    const isPhotoPhase = cycle < 4.5;
-    const isVideoPhase = cycle >= 4.5 && cycle < 9.5;
-    const isZoomPhase = cycle >= 15.0;
+    const cycle = elapsed % 22.0;
+    const isPhoto1 = cycle < 4.0;
+    const isPhoto2 = cycle >= 4.0 && cycle < 8.0;
+    const isVideoPhase = cycle >= 8.0 && cycle < 13.0;
+    const isZoomPhase = cycle >= 18.5;
 
-    if (isPhotoPhase) {
+    if (isPhoto1 || isPhoto2) {
+      const wantBg = isPhoto1 ? HERO_IMG_1 : HERO_IMG_2;
+      if (currentHeroBg !== wantBg) {
+        currentHeroBg = wantBg;
+        ghostBackdrop.style.backgroundImage = wantBg;
+      }
       if (!ghostBackdrop.classList.contains('visible')) ghostBackdrop.classList.add('visible');
       if (ghostVideo.classList.contains('visible')) {
         ghostVideo.classList.remove('visible');
