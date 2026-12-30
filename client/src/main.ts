@@ -69,8 +69,6 @@ const HERO_GRADIENT =
   'linear-gradient(90deg, rgba(4,5,4,0.9) 0%, rgba(4,5,4,0.48) 36%, rgba(4,5,4,0.08) 72%, rgba(4,5,4,0.32) 100%), linear-gradient(180deg, rgba(4,5,4,0.4) 0%, transparent 24%, transparent 72%, rgba(4,5,4,0.72) 100%)';
 const ghostBackdrop = document.getElementById('ghost-backdrop') as HTMLElement;
 ghostBackdrop.style.backgroundImage = `${HERO_GRADIENT}, url('${import.meta.env.BASE_URL}haunted-bg.jpg?v=2')`;
-const ghostVideo = document.getElementById('ghost-video') as HTMLVideoElement;
-ghostVideo.style.display = 'none';
 const toasts = new ToastManager(document.getElementById('toast-layer') as HTMLElement);
 let lastDollScareAt = 0;
 
@@ -501,8 +499,6 @@ function initSocket(): void {
     snapshot = next;
     if (next.status === 'playing' && prevStatus !== 'playing') {
       ghostBackdrop.classList.remove('visible');
-      ghostVideo.classList.remove('visible');
-      ghostVideo.pause();
       audio.unlock();
       controller.setActive(true);
     } else if (next.status !== 'playing') {
@@ -614,8 +610,6 @@ function renderUI(): void {
   }
 
   ghostBackdrop.classList.remove('visible');
-  ghostVideo.classList.remove('visible');
-  ghostVideo.pause();
 
   if (snapshot.status === 'ended') {
     vignette.className = '';
