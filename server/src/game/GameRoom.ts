@@ -18,6 +18,7 @@ import {
   type MatchOutcome,
   type PingType,
   type PlayerInput,
+  type PlayerSavedRun,
   type PlayerState,
   type RelicState,
   type RoomSnapshot,
@@ -27,7 +28,14 @@ import {
   type SocketData,
   type WorldPing,
 } from '@tether/shared';
-import { recordMatchEnd, recordMatchEvent, recordMatchStart } from '../db/repositories.js';
+import {
+  clearPlayerRun,
+  isGuestUserId,
+  recordMatchEnd,
+  recordMatchEvent,
+  recordMatchStart,
+  savePlayerRun,
+} from '../db/repositories.js';
 import { EntityAI } from './EntityAI.js';
 import { HorrorDirector } from './HorrorDirector.js';
 
@@ -68,6 +76,7 @@ export class GameRoom {
   private io: TypedIO | null;
   private disconnectTimers = new Map<string, NodeJS.Timeout>();
   private watcherCooldowns = new Map<string, number>();
+  private lastAutoSaveSec = 0;
 
   constructor(roomCode: string, hostId: string, difficulty: Difficulty, io: TypedIO | null) {
     this.roomCode = roomCode;
@@ -198,6 +207,9 @@ export class GameRoom {
     if (!player) return;
 
     player.connected = false;
+    if (this.status === 'playing' && player.alive && !isGuestUserId(userId)) {
+      this.persistPlayerCheckpoint(userId);
+    }
     if (this.status === 'lobby') {
       this.removePlayer(userId, onEmpty);
       return;
@@ -217,8 +229,11 @@ export class GameRoom {
     this.broadcastSnapshot();
   }
 
-  public removePlayer(userId: string, onEmpty: () => void): void {
+  public removePlayer(userId: string, onEmpty: () => void, saveBeforeLeave = true): void {
     const p = this.players.get(userId);
+    if (p && saveBeforeLeave && this.status === 'playing' && p.alive && !isGuestUserId(userId)) {
+      this.persistPlayerCheckpoint(userId);
+    }
     if (p) this.dropRelic(p);
     this.players.delete(userId);
     this.bodies.delete(userId);
@@ -302,16 +317,157 @@ export class GameRoom {
       p.lastProcessedInput = 0;
     }
 
-    recordMatchStart({
-      matchId: this.matchId,
-      roomCode: this.roomCode,
-      difficulty: this.difficulty,
-      matchSeed: this.matchSeed,
-    });
+    this.lastAutoSaveSec = 0;
+    if (this.hasPersistentPlayers()) {
+      recordMatchStart({
+        matchId: this.matchId,
+        roomCode: this.roomCode,
+        difficulty: this.difficulty,
+        matchSeed: this.matchSeed,
+      });
+    }
 
     this.startLoop();
     this.broadcastSnapshot();
     this.emitAlert('whisper', 'The house breathes. Enter the Seance Chamber to project into The Veil.');
+    return { ok: true };
+  }
+
+  public hasPersistentPlayers(): boolean {
+    return [...this.players.values()].some((p) => !isGuestUserId(p.userId));
+  }
+
+  public buildSavedRunForPlayer(userId: string): PlayerSavedRun | null {
+    if (this.status !== 'playing' || isGuestUserId(userId)) return null;
+    const p = this.players.get(userId);
+    if (!p || !p.alive) return null;
+    const body = this.bodies.get(userId) ?? null;
+    return {
+      savedAt: Date.now(),
+      difficulty: this.difficulty,
+      mutators: { ...this.mutators },
+      powerOn: this.powerOn,
+      matchSeed: this.matchSeed,
+      elapsedSec: Math.round(this.elapsedSec * 10) / 10,
+      relicsDeposited: this.relicsDeposited,
+      player: {
+        x: Math.round(p.x * 100) / 100,
+        y: p.y,
+        z: Math.round(p.z * 100) / 100,
+        yaw: p.yaw,
+        pitch: p.pitch,
+        realm: p.realm,
+        lanternOn: p.lanternOn,
+        crouching: p.crouching,
+        hidingSpotId: p.hidingSpotId,
+        stamina: Math.round(p.stamina * 10) / 10,
+        battery: Math.round(p.battery * 10) / 10,
+        saltCharges: p.saltCharges,
+        sanity: Math.round(p.sanity * 10) / 10,
+        tetherIntegrity: Math.round(p.tetherIntegrity * 10) / 10,
+        carryingRelicId: p.carryingRelicId,
+        relicsCollected: p.relicsCollected,
+        rescues: p.rescues,
+      },
+      body: body ? { ...body } : null,
+      relics: this.relics.map((r) => ({ ...r })),
+      doors: this.doors.map((d) => ({ ...d })),
+      saltBarriers: this.saltBarriers.map((s) => ({ ...s })),
+      entity: { ...this.entityAI.state },
+    };
+  }
+
+  public persistPlayerCheckpoint(userId: string): boolean {
+    const savedRun = this.buildSavedRunForPlayer(userId);
+    if (!savedRun) return false;
+    try {
+      const ok = savePlayerRun(userId, savedRun);
+      if (ok && this.io) {
+        for (const s of this.io.sockets.sockets.values()) {
+          if (s.data.userId === userId && s.data.roomCode === this.roomCode) {
+            s.emit('save:status', { savedAt: savedRun.savedAt, ok: true });
+          }
+        }
+      }
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
+  public persistAllCheckpoints(): void {
+    for (const p of this.players.values()) {
+      if (!isGuestUserId(p.userId) && p.alive) {
+        this.persistPlayerCheckpoint(p.userId);
+      }
+    }
+  }
+
+  public restoreFromSavedRun(saved: PlayerSavedRun, userId: string, username: string): { ok: boolean } {
+    this.difficulty = saved.difficulty;
+    this.mutators = { ...saved.mutators };
+    this.powerOn = saved.powerOn;
+    this.matchSeed = saved.matchSeed;
+    this.elapsedSec = saved.elapsedSec;
+    this.relicsDeposited = saved.relicsDeposited;
+    this.lastAutoSaveSec = saved.elapsedSec;
+    this.outcome = null;
+    this.status = 'playing';
+    this.matchId = crypto.randomUUID();
+    this.pings = [];
+
+    this.doors = saved.doors.map((d) => ({ ...d }));
+    this.relics = saved.relics.map((r) => ({
+      ...r,
+      carrierId: r.carrierId ? userId : null,
+    }));
+    this.saltBarriers = saved.saltBarriers.map((s) => ({ ...s }));
+    this.entityAI = new EntityAI(this.difficulty);
+    this.entityAI.state = {
+      ...saved.entity,
+      targetPlayerId: null,
+    };
+    this.director = new HorrorDirector();
+
+    const p = this.addPlayer(userId, username);
+    p.x = saved.player.x;
+    p.y = saved.player.y;
+    p.z = saved.player.z;
+    p.yaw = saved.player.yaw;
+    p.pitch = saved.player.pitch;
+    p.realm = saved.player.realm;
+    p.lanternOn = saved.player.lanternOn;
+    p.crouching = saved.player.crouching;
+    p.hidingSpotId = saved.player.hidingSpotId;
+    p.stamina = saved.player.stamina;
+    p.battery = saved.player.battery;
+    p.saltCharges = saved.player.saltCharges;
+    p.sanity = saved.player.sanity;
+    p.tetherIntegrity = saved.player.tetherIntegrity;
+    p.carryingRelicId = saved.player.carryingRelicId;
+    p.relicsCollected = saved.player.relicsCollected;
+    p.rescues = saved.player.rescues;
+    p.alive = true;
+    p.ready = true;
+    p.connected = true;
+
+    this.bodies.clear();
+    if (saved.body && p.realm === 'veil') {
+      this.bodies.set(userId, { ...saved.body, playerId: userId, username });
+    }
+
+    if (!isGuestUserId(userId)) {
+      recordMatchStart({
+        matchId: this.matchId,
+        roomCode: this.roomCode,
+        difficulty: this.difficulty,
+        matchSeed: this.matchSeed,
+      });
+    }
+
+    this.startLoop();
+    this.broadcastSnapshot();
+    this.emitAlert('whisper', 'Welcome back. Resumed from your last auto-save checkpoint.');
     return { ok: true };
   }
 
@@ -882,6 +1038,12 @@ export class GameRoom {
     const now = Date.now();
     this.pings = this.pings.filter((ping) => ping.expiresAt > now);
 
+    // Periodic auto-save checkpoint every 5 seconds for signed-in players
+    if (this.elapsedSec - this.lastAutoSaveSec >= 5) {
+      this.lastAutoSaveSec = this.elapsedSec;
+      this.persistAllCheckpoints();
+    }
+
     // Check failure condition (investigators defeated)
     const investigators = [...this.players.values()].filter((p) => p.role === 'investigator');
     const anyAlive = (investigators.length > 0 ? investigators : [...this.players.values()]).some((p) => p.alive);
@@ -906,6 +1068,17 @@ export class GameRoom {
     this.stopLoop();
 
     if (this.matchId) {
+      // Clear mid-run checkpoint once match concludes so players don't resume a finished run
+      for (const p of this.players.values()) {
+        if (!isGuestUserId(p.userId)) {
+          try {
+            clearPlayerRun(p.userId);
+          } catch {
+            // Non-fatal
+          }
+        }
+      }
+
       recordMatchEnd({
         matchId: this.matchId,
         outcome,
@@ -980,6 +1153,9 @@ export class GameRoom {
         recordMatchEvent({ matchId: this.matchId, elapsedSec: this.elapsedSec, eventType: kind, message, x, z });
       } catch {
         // Non-fatal: never interrupt the live game tick on telemetry write
+      }
+      if (kind === 'relic_picked' || kind === 'relic_deposited' || kind === 'tether_rescued') {
+        this.persistAllCheckpoints();
       }
     }
     this.io?.to(this.roomCode).emit('world:alert', { kind, message, x, y, z });

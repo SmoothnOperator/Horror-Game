@@ -19,7 +19,7 @@ export class PauseModal {
       <div class="screen" style="background:rgba(4,4,8,0.72);">
         <div class="card" style="max-width:410px;">
           <div class="title" style="font-size:1.65rem; text-align:center;">Paused</div>
-          <div class="subtitle" style="text-align:center;">The house waits for no one.</div>
+          <div id="pause-save-note" class="subtitle" style="text-align:center;">The house waits for no one.</div>
 
           <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:16px; font-size:0.82rem; color:#c8c2cc;">
             <label>Mouse Sensitivity
@@ -68,5 +68,30 @@ export class PauseModal {
     this.isOpen = open;
     this.el.style.display = open ? 'block' : 'none';
     if (open) document.exitPointerLock?.();
+  }
+
+  public setGuestMode(isGuest: boolean): void {
+    const note = this.el.querySelector('#pause-save-note');
+    const leaveBtn = this.el.querySelector('#pause-leave');
+    if (note) {
+      note.textContent = isGuest
+        ? 'Guest mode — progress is NOT saved.'
+        : 'Auto-save active — resume anytime.';
+    }
+    if (leaveBtn) {
+      leaveBtn.textContent = isGuest ? 'Leave Match (Unsaved)' : 'Save & Leave Match';
+    }
+  }
+
+  public setControlValues(vals: { sensitivity?: number; volume?: number; brightness?: number }): void {
+    if (typeof vals.sensitivity === 'number') {
+      (this.el.querySelector('#opt-sens') as HTMLInputElement).value = String(vals.sensitivity);
+    }
+    if (typeof vals.volume === 'number') {
+      (this.el.querySelector('#opt-vol') as HTMLInputElement).value = String(vals.volume);
+    }
+    if (typeof vals.brightness === 'number') {
+      (this.el.querySelector('#opt-bright') as HTMLInputElement).value = String(vals.brightness);
+    }
   }
 }

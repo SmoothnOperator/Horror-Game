@@ -41,6 +41,8 @@ export class HudView {
     rttMs: number | null,
     chatMessages: ChatMessage[],
     emfLevel: number,
+    isGuest = false,
+    lastSavedAt: number | null = null,
   ): void {
     const me = snapshot.players.find((p) => p.userId === myUserId);
     if (!me) return;
@@ -130,6 +132,15 @@ export class HudView {
         <div class="hud-top-right">
           <div class="hud-pill mono">${timerStr} · RELICS <strong>${snapshot.relicsDeposited}/${snapshot.relicsRequired}</strong></div>
           <div class="hud-pill mono">${escapeHtml(snapshot.roomCode)}${rttMs !== null ? ` · ${rttMs}ms` : ''}</div>
+          <div class="hud-pill mono" style="color:${isGuest ? '#e0cf9f' : '#a8d1a0'};">
+            ${
+              isGuest
+                ? 'GUEST · UNSAVED'
+                : lastSavedAt
+                  ? `SAVED ${new Date(lastSavedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                  : 'AUTO-SAVE ON'
+            }
+          </div>
           <div class="hud-pill mono" style="display:flex; align-items:center;">
             EMF <span class="emf-strip">${emfBars}</span>
             <span style="margin-left:10px;">SALT <strong>${me.saltCharges}</strong> · BAT <strong>${me.battery}%</strong></span>

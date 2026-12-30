@@ -1,4 +1,11 @@
-import type { ChatMessage, Difficulty, LeaderboardEntry, RoomSnapshot } from '@tether/shared';
+import type {
+  ChatMessage,
+  Difficulty,
+  LeaderboardEntry,
+  PlayerSavedRun,
+  PlayerSettings,
+  RoomSnapshot,
+} from '@tether/shared';
 import './styles.css';
 import { AudioEngine } from './game/AudioEngine.js';
 import { BgMusic } from './game/BgMusic.js';
@@ -13,19 +20,31 @@ import { RemoteEntities } from './game/RemoteEntities.js';
 import { SceneManager } from './game/SceneManager.js';
 import { ProximityVoiceClient } from './net/voice.js';
 import {
+  clearLocalSession,
+  clearSavedRun,
   connectSocket,
   createRoomAsync,
+  deleteAccountOnServer,
   fetchAchievements,
+  fetchCurrentUser,
   fetchLeaderboard,
   fetchLoreNotes,
   fetchMatchEvents,
   fetchOpenRooms,
+  fetchPlayerProfileStats,
+  fetchSavedState,
+  fetchServerConfig,
   fetchServerHealth,
+  forceSaveKeepalive,
   joinRoomAsync,
   loadSavedSession,
   loginAsGuest,
   loginWithEmail,
+  loginWithGoogle,
+  logoutOnServer,
   registerUser,
+  resumeRoomAsync,
+  savePlayerSettings,
   unlockLoreOnServer,
   type AchievementItem,
   type AuthSession,
@@ -33,6 +52,7 @@ import {
   type LoreNoteItem,
   type MatchTimelineEvent,
   type OpenRoomInfo,
+  type PlayerProfileStats,
   type ServerHealth,
 } from './net/socket.js';
 import { ChatOverlay } from './ui/ChatOverlay.js';
@@ -62,6 +82,7 @@ const lobbyView = new LobbyView();
 const hudView = new HudView();
 
 let session: AuthSession | null = loadSavedSession();
+let googleClientId: string | null = (import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim() || null;
 let socket: GameSocket | null = null;
 let voiceClient: ProximityVoiceClient | null = null;
 let snapshot: RoomSnapshot | null = null;
@@ -69,6 +90,11 @@ let leaderboard: LeaderboardEntry[] = [];
 let openRooms: OpenRoomInfo[] = [];
 let loreNotes: LoreNoteItem[] = [];
 let achievements: AchievementItem[] = [];
+let profileStats: PlayerProfileStats | null = null;
+let savedRun: PlayerSavedRun | null = null;
+let lastSavedAt: number | null = null;
+let pendingSettingsPatch: Partial<PlayerSettings> = {};
+let settingsSaveTimer: number | null = null;
 let serverHealth: ServerHealth | null = null;
 let matchTimeline: MatchTimelineEvent[] = [];
 let activeTab: 'lobbies' | 'journal' | 'achievements' = 'lobbies';
@@ -82,6 +108,38 @@ let spectateIndex = 0;
 let lastFrame = performance.now();
 let lastInputSend = 0;
 let isMovingLocally = false;
+
+function scheduleSettingsSave(patch: Partial<PlayerSettings>): void {
+  if (!session || session.user.isGuest) return;
+  pendingSettingsPatch = { ...pendingSettingsPatch, ...patch };
+  if (settingsSaveTimer) window.clearTimeout(settingsSaveTimer);
+  settingsSaveTimer = window.setTimeout(() => {
+    const toSave = pendingSettingsPatch;
+    pendingSettingsPatch = {};
+    settingsSaveTimer = null;
+    if (session && !session.user.isGuest) {
+      void savePlayerSettings(session.token, toSave);
+    }
+  }, 450);
+}
+
+function applySavedSettings(settings: Partial<PlayerSettings>): void {
+  if (typeof settings.sensitivity === 'number') {
+    controller.sensitivity = settings.sensitivity * 0.001;
+  }
+  if (typeof settings.volume === 'number') {
+    audio.setMasterVolume(settings.volume);
+    bgMusic.setVolume(settings.volume);
+  }
+  if (typeof settings.brightness === 'number') {
+    sceneManager.renderer.toneMappingExposure = settings.brightness;
+  }
+  if (typeof settings.muted === 'boolean') {
+    bgMusic.setMuted(settings.muted);
+  }
+  pauseModal.setControlValues(settings);
+}
+
 const pauseModal = new PauseModal({
   onResume: () => pauseModal.setOpen(false),
   onEnableVoice: async (btn) => {
@@ -102,24 +160,43 @@ const pauseModal = new PauseModal({
   },
   onLeave: () => {
     pauseModal.setOpen(false);
+    if (session && !session.user.isGuest && snapshot?.status === 'playing') {
+      socket?.emit('save:now');
+    }
     socket?.emit('room:leave');
     snapshot = null;
     chatOverlay.close((f) => { controller.chatFocused = f; });
     controller.setActive(false);
     void refreshHomeData().then(() => renderUI());
   },
-  onSensitivity: (val) => { controller.sensitivity = val * 0.001; },
+  onSensitivity: (val) => {
+    controller.sensitivity = val * 0.001;
+    scheduleSettingsSave({ sensitivity: val });
+  },
   onVolume: (val) => {
     audio.setMasterVolume(val);
     bgMusic.setVolume(val);
+    scheduleSettingsSave({ volume: val });
   },
-  onBrightness: (val) => { sceneManager.renderer.toneMappingExposure = val; },
+  onBrightness: (val) => {
+    sceneManager.renderer.toneMappingExposure = val;
+    scheduleSettingsSave({ brightness: val });
+  },
 });
 
 const chatOverlay = new ChatOverlay(
   (text) => socket?.emit('chat:send', { text }),
   (focused) => { controller.chatFocused = focused; },
 );
+
+// Best-effort checkpoint save on browser refresh / tab close for signed-in players only
+function handlePageLeave(): void {
+  if (session && !session.user.isGuest && snapshot?.status === 'playing') {
+    forceSaveKeepalive(session.token);
+  }
+}
+window.addEventListener('pagehide', handlePageLeave);
+window.addEventListener('beforeunload', handlePageLeave);
 
 window.addEventListener('keydown', (e) => {
   if (snapshot?.status !== 'playing') return;
@@ -135,6 +212,7 @@ window.addEventListener('keydown', (e) => {
   } else if ((e.key === 'm' || e.key === 'M') && !controller.chatFocused) {
     const isMuted = audio.toggleMute();
     bgMusic.setMuted(isMuted);
+    scheduleSettingsSave({ muted: isMuted });
     showAlert(isMuted ? 'Audio muted (M)' : 'Audio unmuted (M)', 1800);
   } else if (e.key === 'ArrowRight') {
     spectateIndex++;
@@ -152,12 +230,17 @@ const controller = new PlayerController(canvas, {
         if (Math.hypot(spot.x - me.x, spot.z - me.z) <= 2.4) {
           const existing = loreNotes.find((n) => n.id === spot.id);
           if (!existing?.unlocked) {
-            void unlockLoreOnServer(session.token, spot.id).then((ok) => {
-              if (ok) {
-                showAlert(`Lore unlocked: "${spot.title}" (check Journal in Lobby)`, 4200);
+            void unlockLoreOnServer(session.token, spot.id).then((res) => {
+              if (res.ok) {
+                showAlert(
+                  res.persisted
+                    ? `Lore saved: "${spot.title}"`
+                    : `Lore read: "${spot.title}" (Guest — not saved)`,
+                  4200,
+                );
                 const mesh = sceneManager.house.loreMeshes.get(spot.id);
                 if (mesh) mesh.visible = false;
-                void refreshHomeData();
+                if (res.persisted) void refreshHomeData();
               }
             });
           }
@@ -188,7 +271,7 @@ function showAlert(msg: string, ms = 4200): void {
   }, ms);
 }
 
-async function refreshHomeData(): Promise<void> {
+async function refreshHomeData(shouldApplySettings = false): Promise<void> {
   const tasks: Promise<unknown>[] = [
     fetchLeaderboard().then((d) => { leaderboard = d; }).catch(() => {}),
     fetchOpenRooms().then((d) => { openRooms = d; }).catch(() => {}),
@@ -196,31 +279,65 @@ async function refreshHomeData(): Promise<void> {
   ];
   if (session) {
     tasks.push(fetchLoreNotes(session.token).then((d) => { loreNotes = d; }).catch(() => {}));
-    tasks.push(fetchAchievements(session.user.id).then((d) => { achievements = d; }).catch(() => {}));
+    if (session.user.isGuest) {
+      achievements = [];
+      profileStats = null;
+      savedRun = null;
+      lastSavedAt = null;
+    } else {
+      tasks.push(fetchAchievements(session.user.id).then((d) => { achievements = d; }).catch(() => {}));
+      tasks.push(
+        fetchPlayerProfileStats(session.user.id).then((s) => { profileStats = s; }).catch(() => {}),
+      );
+      tasks.push(
+        fetchSavedState(session.token)
+          .then((saveState) => {
+            savedRun = saveState.savedRun;
+            lastSavedAt = saveState.savedRun?.savedAt ?? null;
+            if (shouldApplySettings) applySavedSettings(saveState.settings || {});
+          })
+          .catch(() => {}),
+      );
+    }
   }
   await Promise.all(tasks);
+}
+
+async function completeSignIn(newSession: AuthSession): Promise<void> {
+  uiError = '';
+  session = newSession;
+  pauseModal.setGuestMode(newSession.user.isGuest);
+  initSocket();
+  await refreshHomeData(true);
+  if (!newSession.user.isGuest && savedRun) {
+    showAlert('Saved run found — click Continue to pick up where you left off.', 4200);
+  }
+  renderUI();
 }
 
 const lobbyHandlers: LobbyHandlers = {
   onLogin: async (username: string) => {
     try {
-      uiError = '';
-      session = await loginAsGuest(username);
-      initSocket();
-      await refreshHomeData();
-      renderUI();
+      const guestSession = await loginAsGuest(username);
+      await completeSignIn(guestSession);
     } catch (err) {
       uiError = err instanceof Error ? err.message : 'Login failed.';
       renderUI();
     }
   },
+  onGoogleCredential: async (credential: string) => {
+    try {
+      const googleSession = await loginWithGoogle(credential);
+      await completeSignIn(googleSession);
+    } catch (err) {
+      uiError = err instanceof Error ? err.message : 'Google sign-in failed.';
+      renderUI();
+    }
+  },
   onRegister: async (username: string, email: string, password: string) => {
     try {
-      uiError = '';
-      session = await registerUser(username, email, password);
-      initSocket();
-      await refreshHomeData();
-      renderUI();
+      const regSession = await registerUser(username, email, password);
+      await completeSignIn(regSession);
     } catch (err) {
       uiError = err instanceof Error ? err.message : 'Registration failed.';
       renderUI();
@@ -228,11 +345,8 @@ const lobbyHandlers: LobbyHandlers = {
   },
   onLoginEmail: async (email: string, password: string) => {
     try {
-      uiError = '';
-      session = await loginWithEmail(email, password);
-      initSocket();
-      await refreshHomeData();
-      renderUI();
+      const emailSession = await loginWithEmail(email, password);
+      await completeSignIn(emailSession);
     } catch (err) {
       uiError = err instanceof Error ? err.message : 'Sign in failed.';
       renderUI();
@@ -245,6 +359,26 @@ const lobbyHandlers: LobbyHandlers = {
       await createRoomAsync(socket, difficulty);
     } catch (err) {
       uiError = err instanceof Error ? err.message : 'Could not create room.';
+      renderUI();
+    }
+  },
+  onResumeRun: async () => {
+    if (!socket || !session || session.user.isGuest) return;
+    try {
+      uiError = '';
+      await resumeRoomAsync(socket);
+    } catch (err) {
+      uiError = err instanceof Error ? err.message : 'Could not resume saved run.';
+      renderUI();
+    }
+  },
+  onDiscardSave: async () => {
+    if (!session || session.user.isGuest) return;
+    const ok = await clearSavedRun(session.token);
+    if (ok) {
+      savedRun = null;
+      lastSavedAt = null;
+      showAlert('Saved run discarded.', 2400);
       renderUI();
     }
   },
@@ -311,14 +445,46 @@ const lobbyHandlers: LobbyHandlers = {
     activeTab = tab;
     renderUI();
   },
-  onSignOut: () => {
+  onSignOut: async () => {
+    if (session) {
+      if (!session.user.isGuest && snapshot?.status === 'playing') {
+        socket?.emit('save:now');
+      }
+      await logoutOnServer(session.token);
+    }
     voiceClient?.dispose();
     socket?.disconnect();
     socket = null;
     session = null;
     snapshot = null;
+    savedRun = null;
+    profileStats = null;
+    achievements = [];
+    loreNotes = [];
+    lastSavedAt = null;
     uiError = '';
-    localStorage.removeItem('the_tether_session');
+    clearLocalSession();
+    renderUI();
+  },
+  onDeleteAccount: async () => {
+    if (!session || session.user.isGuest) return;
+    const confirmed = window.confirm(
+      'Permanently delete your account, saved run, lore, badges, and stats?',
+    );
+    if (!confirmed) return;
+    await deleteAccountOnServer(session.token);
+    voiceClient?.dispose();
+    socket?.disconnect();
+    socket = null;
+    session = null;
+    snapshot = null;
+    savedRun = null;
+    profileStats = null;
+    achievements = [];
+    loreNotes = [];
+    lastSavedAt = null;
+    uiError = '';
+    clearLocalSession();
     renderUI();
   },
 };
@@ -344,6 +510,12 @@ function initSocket(): void {
     }
     if (next.status !== 'playing') {
       renderUI();
+    }
+  });
+
+  socket.on('save:status', ({ savedAt, ok }) => {
+    if (ok && session && !session.user.isGuest) {
+      lastSavedAt = savedAt;
     }
   });
 
@@ -377,19 +549,25 @@ function initSocket(): void {
 
   socket.on('match:ended', async ({ matchId }) => {
     controller.setActive(false);
-    leaderboard = await fetchLeaderboard();
-    matchTimeline = await fetchMatchEvents(matchId).catch(() => []);
+    savedRun = null;
+    lastSavedAt = null;
+    await refreshHomeData();
+    if (session && !session.user.isGuest) {
+      matchTimeline = await fetchMatchEvents(matchId).catch(() => []);
+    } else {
+      matchTimeline = [];
+    }
     renderUI();
   });
 
   socket.on('connect_error', (err) => {
     if (err.message?.toLowerCase().includes('unauthorized')) {
-      localStorage.removeItem('the_tether_session');
+      clearLocalSession();
       socket?.disconnect();
       socket = null;
       session = null;
       snapshot = null;
-      uiError = 'Server restarted — please sign in again.';
+      uiError = 'Session expired — please sign in again.';
       renderUI();
       return;
     }
@@ -402,16 +580,20 @@ function renderUI(): void {
   if (!session) {
     vignette.className = '';
     ghostBackdrop.classList.add('visible');
-    lobbyView.renderAuth(uiRoot, uiError, lobbyHandlers);
+    lobbyView.renderAuth(uiRoot, uiError, googleClientId, lobbyHandlers);
     return;
   }
+
+  pauseModal.setGuestMode(session.user.isGuest);
 
   if (!snapshot) {
     vignette.className = '';
     ghostBackdrop.classList.add('visible');
     lobbyView.renderHome(
       uiRoot,
-      session.user.username,
+      session.user,
+      profileStats,
+      savedRun,
       leaderboard,
       openRooms,
       loreNotes,
@@ -554,7 +736,17 @@ function animate(now: number): void {
       remoteEntities.sync(snapshot, session.user.id, camTarget.realm, dt);
 
       vignette.className = entityDist < 8 ? 'danger' : camTarget.realm === 'veil' ? 'veil' : '';
-      hudView.renderPlaying(uiRoot, snapshot, session.user.id, alertText, rttMs, chatMessages, emfLevel);
+      hudView.renderPlaying(
+        uiRoot,
+        snapshot,
+        session.user.id,
+        alertText,
+        rttMs,
+        chatMessages,
+        emfLevel,
+        session.user.isGuest,
+        lastSavedAt,
+      );
     }
   } else {
     // Keep the red-lit hallway ghost image as the clean static cinematic backdrop
@@ -569,15 +761,28 @@ function animate(now: number): void {
 
 // Bootstrap
 (async () => {
-  if (session) {
-    initSocket();
-    await refreshHomeData();
-    const inviteCode = new URLSearchParams(window.location.search).get('room');
-    if (inviteCode && socket) {
-      try {
-        await joinRoomAsync(socket, inviteCode.toUpperCase());
-      } catch {
-        uiError = `Could not auto-join room ${inviteCode.toUpperCase()}.`;
+  const cfg = await fetchServerConfig();
+  if (!googleClientId && cfg.googleClientId) {
+    googleClientId = cfg.googleClientId;
+  }
+
+  if (session && !session.user.isGuest) {
+    const verifiedUser = await fetchCurrentUser(session.token);
+    if (!verifiedUser || verifiedUser.isGuest) {
+      clearLocalSession();
+      session = null;
+    } else {
+      session = { token: session.token, user: verifiedUser };
+      pauseModal.setGuestMode(false);
+      initSocket();
+      await refreshHomeData(true);
+      const inviteCode = new URLSearchParams(window.location.search).get('room');
+      if (inviteCode && socket) {
+        try {
+          await joinRoomAsync(socket, inviteCode.toUpperCase());
+        } catch {
+          uiError = `Could not auto-join room ${inviteCode.toUpperCase()}.`;
+        }
       }
     }
   }

@@ -1,8 +1,11 @@
 import { io, type Socket } from 'socket.io-client';
 import type {
+  AuthUserSummary,
   ClientToServerEvents,
   Difficulty,
   LeaderboardEntry,
+  PlayerSettings,
+  SavedStateResponse,
   ServerToClientEvents,
 } from '@tether/shared';
 
@@ -10,11 +13,17 @@ export type GameSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
 export interface AuthSession {
   token: string;
-  user: {
-    id: string;
-    username: string;
-    isGuest: boolean;
-  };
+  user: AuthUserSummary;
+}
+
+export interface PlayerProfileStats extends LeaderboardEntry {
+  xp?: number;
+  level?: number;
+}
+
+export interface ServerConfigInfo {
+  version: string;
+  googleClientId: string | null;
 }
 
 const SESSION_KEY = 'the_tether_session';
@@ -27,13 +36,65 @@ function apiUrl(path: string): string {
 export function loadSavedSession(): AuthSession | null {
   try {
     const raw = localStorage.getItem(SESSION_KEY);
-    return raw ? (JSON.parse(raw) as AuthSession) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as AuthSession;
+    // Never restore a guest session from localStorage
+    if (!parsed?.token || !parsed?.user || parsed.user.isGuest) {
+      localStorage.removeItem(SESSION_KEY);
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function clearLocalSession(): void {
+  try {
+    localStorage.removeItem(SESSION_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function persistSignedInSession(session: AuthSession): void {
+  if (session.user.isGuest) {
+    clearLocalSession();
+    return;
+  }
+  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+}
+
+export async function fetchServerConfig(): Promise<ServerConfigInfo> {
+  try {
+    const res = await fetch(apiUrl('/api/config'));
+    if (!res.ok) return { version: '0.1.0', googleClientId: null };
+    const data = (await res.json()) as { version?: string; googleClientId?: string | null };
+    return {
+      version: data.version || '0.1.0',
+      googleClientId: data.googleClientId || null,
+    };
+  } catch {
+    return { version: '0.1.0', googleClientId: null };
+  }
+}
+
+export async function fetchCurrentUser(token: string): Promise<AuthUserSummary | null> {
+  try {
+    const res = await fetch(apiUrl('/api/auth/me'), {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { user: AuthUserSummary };
+    return data.user;
   } catch {
     return null;
   }
 }
 
 export async function loginAsGuest(username: string): Promise<AuthSession> {
+  // Always clear any prior stored session so guest mode stores zero local state
+  clearLocalSession();
   const res = await fetch(apiUrl('/api/auth/guest'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -44,7 +105,21 @@ export async function loginAsGuest(username: string): Promise<AuthSession> {
     throw new Error(data.error || 'Login failed.');
   }
   const data = (await res.json()) as AuthSession;
-  localStorage.setItem(SESSION_KEY, JSON.stringify(data));
+  return data;
+}
+
+export async function loginWithGoogle(credential: string): Promise<AuthSession> {
+  const res = await fetch(apiUrl('/api/auth/google'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ credential }),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({ error: 'Google sign-in failed.' }));
+    throw new Error(data.error || 'Google sign-in failed.');
+  }
+  const data = (await res.json()) as AuthSession;
+  persistSignedInSession(data);
   return data;
 }
 
@@ -63,7 +138,7 @@ export async function registerUser(
     throw new Error(data.error || 'Registration failed.');
   }
   const data = (await res.json()) as AuthSession;
-  localStorage.setItem(SESSION_KEY, JSON.stringify(data));
+  persistSignedInSession(data);
   return data;
 }
 
@@ -78,8 +153,74 @@ export async function loginWithEmail(email: string, password: string): Promise<A
     throw new Error(data.error || 'Invalid credentials.');
   }
   const data = (await res.json()) as AuthSession;
-  localStorage.setItem(SESSION_KEY, JSON.stringify(data));
+  persistSignedInSession(data);
   return data;
+}
+
+export async function logoutOnServer(token: string): Promise<void> {
+  try {
+    await fetch(apiUrl('/api/auth/logout'), {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    // non-fatal
+  }
+}
+
+export async function deleteAccountOnServer(token: string): Promise<boolean> {
+  const res = await fetch(apiUrl('/api/auth/me'), {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return res.ok;
+}
+
+export async function fetchSavedState(token: string): Promise<SavedStateResponse> {
+  const res = await fetch(apiUrl('/api/saves/current'), {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) return { savedRun: null, settings: {}, updatedAt: null };
+  return (await res.json()) as SavedStateResponse;
+}
+
+export async function clearSavedRun(token: string): Promise<boolean> {
+  const res = await fetch(apiUrl('/api/saves/current'), {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return res.ok;
+}
+
+export async function savePlayerSettings(
+  token: string,
+  settings: Partial<PlayerSettings>,
+): Promise<boolean> {
+  const res = await fetch(apiUrl('/api/saves/settings'), {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(settings),
+  });
+  return res.ok;
+}
+
+export function forceSaveKeepalive(token: string): void {
+  try {
+    void fetch(apiUrl('/api/saves/current/save'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ token }),
+      keepalive: true,
+    });
+  } catch {
+    // best-effort save on page close
+  }
 }
 
 export interface OpenRoomInfo {
@@ -148,6 +289,15 @@ export async function fetchAchievements(userId: string): Promise<AchievementItem
   return data.achievements;
 }
 
+export async function fetchPlayerProfileStats(
+  userId: string,
+): Promise<PlayerProfileStats | null> {
+  const res = await fetch(apiUrl(`/api/stats/player/${encodeURIComponent(userId)}`));
+  if (!res.ok) return null;
+  const data = (await res.json()) as { stats: PlayerProfileStats };
+  return data.stats;
+}
+
 export async function fetchMatchEvents(matchId: string): Promise<MatchTimelineEvent[]> {
   const res = await fetch(apiUrl(`/api/stats/match/${encodeURIComponent(matchId)}/events`));
   if (!res.ok) return [];
@@ -155,7 +305,10 @@ export async function fetchMatchEvents(matchId: string): Promise<MatchTimelineEv
   return data.events;
 }
 
-export async function unlockLoreOnServer(token: string, noteId: string): Promise<boolean> {
+export async function unlockLoreOnServer(
+  token: string,
+  noteId: string,
+): Promise<{ ok: boolean; persisted: boolean }> {
   const res = await fetch(apiUrl('/api/lore/unlock'), {
     method: 'POST',
     headers: {
@@ -164,7 +317,9 @@ export async function unlockLoreOnServer(token: string, noteId: string): Promise
     },
     body: JSON.stringify({ noteId }),
   });
-  return res.ok;
+  if (!res.ok) return { ok: false, persisted: false };
+  const data = (await res.json().catch(() => ({}))) as { persisted?: boolean };
+  return { ok: true, persisted: data.persisted !== false };
 }
 
 export async function fetchLeaderboard(): Promise<LeaderboardEntry[]> {
@@ -190,6 +345,15 @@ export async function createRoomAsync(
     socket.emit('room:create', { difficulty }, (res) => {
       if (res.ok && res.data?.roomCode) resolve(res.data.roomCode);
       else reject(new Error(res.error || 'Failed to create room'));
+    });
+  });
+}
+
+export async function resumeRoomAsync(socket: GameSocket): Promise<string> {
+  return new Promise((resolve, reject) => {
+    socket.emit('room:resume', (res) => {
+      if (res.ok && res.data?.roomCode) resolve(res.data.roomCode);
+      else reject(new Error(res.error || 'Failed to resume saved run'));
     });
   });
 }

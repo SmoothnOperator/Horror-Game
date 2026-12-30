@@ -6,6 +6,9 @@ CREATE TABLE IF NOT EXISTS users (
   username TEXT NOT NULL UNIQUE,
   email TEXT UNIQUE,
   password_hash TEXT,
+  google_sub TEXT UNIQUE,
+  auth_provider TEXT NOT NULL DEFAULT 'local',
+  avatar_url TEXT,
   is_guest BOOLEAN NOT NULL DEFAULT TRUE,
   created_at BIGINT NOT NULL
 );
@@ -16,6 +19,13 @@ CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT NOT NULL UNIQUE,
   expires_at BIGINT NOT NULL,
   created_at BIGINT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS player_saves (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  run_state JSONB,
+  settings_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_at BIGINT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS matches (

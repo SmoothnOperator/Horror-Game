@@ -168,6 +168,63 @@ export interface LeaderboardEntry {
   fastestEscapeSec: number | null;
 }
 
+export interface PlayerSettings {
+  sensitivity: number;
+  volume: number;
+  brightness: number;
+  muted: boolean;
+}
+
+export interface PlayerSavedRun {
+  savedAt: number;
+  difficulty: Difficulty;
+  mutators: MatchMutators;
+  powerOn: boolean;
+  matchSeed: number;
+  elapsedSec: number;
+  relicsDeposited: number;
+  player: {
+    x: number;
+    y: number;
+    z: number;
+    yaw: number;
+    pitch: number;
+    realm: Realm;
+    lanternOn: boolean;
+    crouching: boolean;
+    hidingSpotId: string | null;
+    stamina: number;
+    battery: number;
+    saltCharges: number;
+    sanity: number;
+    tetherIntegrity: number;
+    carryingRelicId: string | null;
+    relicsCollected: number;
+    rescues: number;
+  };
+  body: BodyState | null;
+  relics: RelicState[];
+  doors: DoorState[];
+  saltBarriers: SaltBarrier[];
+  entity: EntityState;
+}
+
+export interface SavedStateResponse {
+  savedRun: PlayerSavedRun | null;
+  settings: Partial<PlayerSettings>;
+  updatedAt: number | null;
+}
+
+export interface AuthUserSummary {
+  id: string;
+  username: string;
+  email?: string | null;
+  avatarUrl?: string | null;
+  authProvider: 'guest' | 'local' | 'google';
+  isGuest: boolean;
+  createdAt?: number;
+}
+
 export const GAME_CONSTANTS = {
   SERVER_TICK_HZ: 20,
   TICK_MS: 50,
