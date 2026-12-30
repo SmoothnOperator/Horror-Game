@@ -583,7 +583,12 @@ export function buildVictorianHouse(): BuiltHouse {
     group.add(mesh);
   }
 
-  // Detailed Victorian doors with recessed panel + brass doorknob
+  // Detailed Victorian doors with recessed panel, brighter trim frame + brass doorknob
+  const frameMat = new THREE.MeshStandardMaterial({
+    color: 0x5c3c2b,
+    roughness: 0.62,
+    metalness: 0.12,
+  });
   const doorMeshes = new Map<string, THREE.Group>();
   for (const d of HOUSE_DOORS) {
     const dg = new THREE.Group();
@@ -608,6 +613,29 @@ export function buildVictorianHouse(): BuiltHouse {
     dg.userData = { closedX: d.x, closedZ: d.z, axis: d.axis };
     group.add(dg);
     doorMeshes.set(d.id, dg);
+
+    // Static doorway archway trim so open passages clearly stand out against walls
+    const jambH = d.height;
+    const halfW = d.width / 2 + 0.08;
+    const lintelGeo = isX
+      ? new THREE.BoxGeometry(d.width + 0.34, 0.18, 0.44)
+      : new THREE.BoxGeometry(0.44, 0.18, d.width + 0.34);
+    const lintel = new THREE.Mesh(lintelGeo, frameMat);
+    lintel.position.set(d.x, jambH + 0.09, d.z);
+    group.add(lintel);
+
+    const jambGeo = isX
+      ? new THREE.BoxGeometry(0.16, jambH, 0.42)
+      : new THREE.BoxGeometry(0.42, jambH, 0.16);
+    for (const side of [-1, 1]) {
+      const jamb = new THREE.Mesh(jambGeo, frameMat);
+      jamb.position.set(
+        isX ? d.x + side * halfW : d.x,
+        jambH / 2,
+        isX ? d.z : d.z + side * halfW,
+      );
+      group.add(jamb);
+    }
   }
 
   // Painted occult chalk Seance Circle
@@ -696,23 +724,44 @@ export function buildVictorianHouse(): BuiltHouse {
   carpet.receiveShadow = true;
   group.add(carpet);
 
-  // Swinging overhead chandelier in Central Corridor
+  // Swinging overhead chandelier in Central Corridor (with ceiling canopy & bounce fill)
   const chandelier = new THREE.Group();
+  const canopy = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24, 0.16, 0.1, 14),
+    brassMat,
+  );
+  canopy.position.y = -0.05;
+  chandelier.add(canopy);
   const chain = new THREE.Mesh(
     new THREE.CylinderGeometry(0.025, 0.025, 0.95, 6),
-    new THREE.MeshStandardMaterial({ color: 0x1a181a, metalness: 0.85 }),
+    new THREE.MeshStandardMaterial({ color: 0x3b3634, metalness: 0.8 }),
   );
-  chain.position.y = -0.45;
+  chain.position.y = -0.48;
   chandelier.add(chain);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.04, 10, 24), brassMat);
   ring.rotation.x = Math.PI / 2;
   ring.position.y = -0.95;
   chandelier.add(ring);
-  const cLight = new THREE.PointLight(0xffca80, 1.7, 14);
+  const ceilingBounce = new THREE.PointLight(0xffb468, 1.15, 7.5);
+  ceilingBounce.position.y = -0.42;
+  chandelier.add(ceilingBounce);
+  const cLight = new THREE.PointLight(0xffca80, 2.2, 16);
   cLight.position.y = -1.1;
   chandelier.add(cLight);
   chandelier.position.set(0, HOUSE_BOUNDS.wallHeight, 0.5);
   group.add(chandelier);
+
+  // Subtle wing sconces so side rooms and doorways remain readable in darkness
+  for (const [sx, sz, color] of [
+    [-11, 7.5, 0xffaa66],
+    [11, 7.5, 0xffbc7a],
+    [-11, -7.5, 0x9ab0ff],
+    [11, -7.5, 0x80a898],
+  ] as const) {
+    const sconce = new THREE.PointLight(color, 1.0, 12);
+    sconce.position.set(sx, 2.6, sz);
+    group.add(sconce);
+  }
 
   // Parlor fireplace warm ember glow
   const emberGlow = new THREE.PointLight(0xff5a22, 2.2, 11);

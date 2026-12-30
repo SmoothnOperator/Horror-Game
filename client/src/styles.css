@@ -1682,9 +1682,13 @@ button.primary:hover::after {
 }
 
 @media (max-width: 1440px), (max-height: 820px) {
+  .auth-screen {
+    padding: 16px clamp(20px, 5vw, 72px) 64px;
+  }
   .auth-panel {
     width: min(410px, 100%);
-    padding: 20px 22px;
+    max-height: calc(100dvh - 82px);
+    padding: 18px 20px;
   }
   .hero-title {
     font-size: clamp(1.9rem, 3.2vw, 2.55rem);

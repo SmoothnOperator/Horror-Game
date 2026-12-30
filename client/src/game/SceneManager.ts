@@ -21,8 +21,8 @@ export class SceneManager {
 
   constructor(canvas: HTMLCanvasElement) {
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x050605);
-    this.fog = new THREE.FogExp2(0x070807, 0.105);
+    this.scene.background = new THREE.Color(0x070809);
+    this.fog = new THREE.FogExp2(0x090a0b, 0.072);
     this.scene.fog = this.fog;
 
     this.camera = new THREE.PerspectiveCamera(
@@ -40,7 +40,7 @@ export class SceneManager {
     this.renderer.toneMappingExposure = 1.08;
     this.resize();
 
-    this.ambientLight = new THREE.HemisphereLight(0x524648, 0x161012, 0.46);
+    this.ambientLight = new THREE.HemisphereLight(0x6b6064, 0x24191b, 0.78);
     this.scene.add(this.ambientLight);
 
     // Player-attached flickering lantern flashlight with real shadows
@@ -118,21 +118,21 @@ export class SceneManager {
     this.currentRealm = realm;
 
     if (realm === 'veil') {
-      this.scene.background = new THREE.Color(0x040716);
-      this.fog.color.setHex(0x070d26);
-      this.fog.density = 0.145;
-      this.ambientLight.color.setHex(0x4b74d9);
-      this.ambientLight.intensity = 0.32;
+      this.scene.background = new THREE.Color(0x05091b);
+      this.fog.color.setHex(0x091130);
+      this.fog.density = 0.105;
+      this.ambientLight.color.setHex(0x5d88e8);
+      this.ambientLight.intensity = 0.52;
       this.house.wallMat.color.setHex(0x6e88cc);
       this.house.floorMat.color.setHex(0x526499);
       this.lanternLight.color.setHex(0x9fc2ff);
       (this.house.seanceRing.material as THREE.MeshBasicMaterial).color.setHex(0x5b8cff);
     } else {
-      this.scene.background = new THREE.Color(0x050605);
-      this.fog.color.setHex(0x070807);
-      this.fog.density = 0.105;
-      this.ambientLight.color.setHex(0x464a46);
-      this.ambientLight.intensity = 0.46;
+      this.scene.background = new THREE.Color(0x070809);
+      this.fog.color.setHex(0x090a0b);
+      this.fog.density = 0.072;
+      this.ambientLight.color.setHex(0x6b6064);
+      this.ambientLight.intensity = 0.78;
       this.house.wallMat.color.setHex(0xffffff);
       this.house.floorMat.color.setHex(0xffffff);
       this.lanternLight.color.setHex(0xffe1b5);

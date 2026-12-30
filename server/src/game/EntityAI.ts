@@ -38,7 +38,7 @@ export class EntityAI {
     const cfg = speedTable[difficulty] ?? speedTable.normal;
     this.patrolSpeed = cfg.patrol;
     this.huntSpeed = cfg.hunt;
-    const start = PATROL_WAYPOINTS[0];
+    const start = PATROL_WAYPOINTS[5] ?? PATROL_WAYPOINTS[0]; // Deep Cellar Vault so EMF is calm at Foyer spawn
     this.state = {
       x: start.x,
       y: 0,
@@ -48,7 +48,7 @@ export class EntityAI {
       realm: 'veil',
       targetPlayerId: null,
     };
-    this.stateTimer = 4.0;
+    this.stateTimer = 8.0;
   }
 
   public notifyNoise(event: NoiseEvent): void {

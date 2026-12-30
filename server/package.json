@@ -8,6 +8,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "node dist/index.js",
     "db:init": "tsx src/db/migrate.ts",
+    "db:init:pg": "tsx src/db/migrate-postgres.ts",
     "db:seed": "tsx src/db/seed.ts",
     "bots": "tsx src/tools/bots.ts",
     "test": "tsx --test src/**/*.test.ts"
@@ -17,6 +18,7 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "pg": "^8.13.1",
     "socket.io": "^4.8.1",
     "zod": "^3.24.1"
   },
@@ -24,6 +26,7 @@
     "@types/cors": "^2.8.17",
     "@types/express": "^5.0.0",
     "@types/node": "^22.15.0",
+    "@types/pg": "^8.11.10",
     "tsx": "^4.19.2",
     "typescript": "^5.7.3"
   }
