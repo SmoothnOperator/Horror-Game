@@ -633,7 +633,7 @@ const lobbyHandlers: LobbyHandlers = {
     if (voiceClient.enabled) {
       voiceClient.dispose();
       if (socket) voiceClient = new ProximityVoiceClient(socket);
-      toasts.push('Voice mic muted.', 'info');
+      toasts.show('Voice mic muted.');
       renderUI();
     } else {
       void voiceClient.enableMic().then((ok) => {
@@ -641,9 +641,9 @@ const lobbyHandlers: LobbyHandlers = {
           for (const p of snapshot.players) {
             if (p.userId !== session.user.id) void voiceClient.callPeer(p.userId);
           }
-          toasts.push('Voice mic enabled.', 'ok');
+          toasts.show('Voice mic enabled.');
         } else {
-          toasts.push('Could not access microphone.', 'warn');
+          toasts.show('Could not access microphone.');
         }
         renderUI();
       });
