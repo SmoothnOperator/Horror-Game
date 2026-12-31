@@ -73,6 +73,114 @@ export interface LobbyHandlers {
 
 export class LobbyView {
   private authMode: 'guest' | 'login' | 'register' = 'login';
+  private charModalEl: HTMLElement | null = null;
+  private charModalKeyHandler: ((e: KeyboardEvent) => void) | null = null;
+
+  public closeCharacterModal(): void {
+    if (this.charModalKeyHandler) {
+      window.removeEventListener('keydown', this.charModalKeyHandler);
+      this.charModalKeyHandler = null;
+    }
+    if (this.charModalEl) {
+      this.charModalEl.remove();
+      this.charModalEl = null;
+    }
+  }
+
+  private openCharacterModal(
+    charId: CharacterId,
+    currentSelectedId: CharacterId,
+    onConfirm: (id: CharacterId) => void,
+  ): void {
+    this.closeCharacterModal();
+    const charDef = getCharacterDef(charId);
+    const isCurrent = charDef.id === currentSelectedId;
+
+    const backdrop = document.createElement('div');
+    backdrop.className = 'char-modal-backdrop';
+    backdrop.setAttribute('role', 'dialog');
+    backdrop.setAttribute('aria-modal', 'true');
+    backdrop.setAttribute('aria-labelledby', 'char-modal-title');
+    backdrop.innerHTML = `
+      <div class="char-modal-card" style="--char-accent:${charDef.accentHex};">
+        <span class="corner-bracket tl" aria-hidden="true"></span>
+        <span class="corner-bracket tr" aria-hidden="true"></span>
+        <span class="corner-bracket bl" aria-hidden="true"></span>
+        <span class="corner-bracket br" aria-hidden="true"></span>
+        <button type="button" class="char-modal-close" data-char-modal-close aria-label="Close character details">×</button>
+        <div class="char-modal-body">
+          <div class="char-modal-portrait-wrap">
+            <img
+              src="${import.meta.env.BASE_URL}${charDef.portraitUrl}"
+              alt="${escapeHtml(charDef.name)}"
+              class="char-modal-portrait"
+            />
+            ${isCurrent ? '<span class="char-modal-current-badge">CURRENT</span>' : ''}
+          </div>
+          <div class="char-modal-info">
+            <div class="char-modal-kicker">${escapeHtml(charDef.title)}</div>
+            <h2 id="char-modal-title" class="char-modal-name">
+              ${escapeHtml(charDef.name)}
+              <span class="char-age-pill">${charDef.age} YRS</span>
+            </h2>
+            <p class="char-modal-bio">${escapeHtml(charDef.bio)}</p>
+            <div class="char-modal-meta-grid">
+              <div class="char-modal-meta-box">
+                <div class="char-modal-meta-label">Perk · ${escapeHtml(charDef.perkName)}</div>
+                <div class="char-modal-meta-value">${escapeHtml(charDef.perkDescription)}</div>
+              </div>
+              <div class="char-modal-meta-box">
+                <div class="char-modal-meta-label">Loadout</div>
+                <div class="char-modal-meta-value">${escapeHtml(charDef.weaponName)} &amp; Storm Lantern</div>
+              </div>
+            </div>
+            ${
+              charDef.outfitSummary
+                ? `<div class="char-modal-outfit"><span>Attire:</span> ${escapeHtml(charDef.outfitSummary)}</div>`
+                : ''
+            }
+            ${
+              charDef.videoUrl
+                ? `<details class="char-modal-video-wrap">
+                     <summary>▶ Watch Horror Scene</summary>
+                     <video src="${import.meta.env.BASE_URL}${charDef.videoUrl}" controls loop muted playsinline preload="metadata"></video>
+                   </details>`
+                : ''
+            }
+          </div>
+        </div>
+        <div class="char-modal-actions">
+          <button type="button" class="char-modal-cancel" data-char-modal-close>Cancel</button>
+          <button type="button" class="primary char-modal-choose" data-char-modal-confirm>
+            ${isCurrent ? `Keep ${escapeHtml(charDef.name)}` : `Choose ${escapeHtml(charDef.name)}`}
+          </button>
+        </div>
+      </div>
+    `;
+
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) this.closeCharacterModal();
+    });
+    backdrop.querySelectorAll('[data-char-modal-close]').forEach((btn) => {
+      btn.addEventListener('click', () => this.closeCharacterModal());
+    });
+    backdrop.querySelector('[data-char-modal-confirm]')?.addEventListener('click', () => {
+      this.closeCharacterModal();
+      onConfirm(charDef.id);
+    });
+
+    this.charModalKeyHandler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        this.closeCharacterModal();
+      }
+    };
+    window.addEventListener('keydown', this.charModalKeyHandler);
+
+    document.body.appendChild(backdrop);
+    this.charModalEl = backdrop;
+    (backdrop.querySelector('[data-char-modal-confirm]') as HTMLButtonElement | null)?.focus();
+  }
 
   public renderAuth(
     root: HTMLElement,
@@ -81,6 +189,7 @@ export class LobbyView {
     handlers: LobbyHandlers,
     serverHealth: ServerHealth | null = null,
   ): void {
+    this.closeCharacterModal();
     const mode = this.authMode;
     const googleIconSvg = `
       <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0;">
@@ -271,7 +380,7 @@ export class LobbyView {
     const unlockedAch = new Set(achievements.map((a) => a.achievementId));
     const charDef = getCharacterDef(selectedCharacterId ?? DEFAULT_CHARACTER_ID);
     const pickerHtml = renderCharacterPicker(charDef.id);
-    const dossierHtml = renderCharacterDossierCard(charDef);
+    const selectedSummaryHtml = renderSelectedCharacterSummary(charDef);
     const myStats = user.isGuest ? null : profileStats ?? leaderboard.find((e) => e.userId === user.id) ?? null;
     const estLevel = myStats && !user.isGuest ? (profileStats?.level ?? 1 + Math.floor(((myStats.matchesWon ?? 0) * 160 + (myStats.totalRelics ?? 0) * 35) / 250)) : 1;
 
@@ -386,7 +495,7 @@ export class LobbyView {
             <div class="subtitle" style="margin-bottom:8px;">Investigator: <strong style="color:#fff;">${escapeHtml(user.username)}</strong></div>
             ${saveStatusBadge}
             ${pickerHtml}
-            ${dossierHtml}
+            ${selectedSummaryHtml}
           </div>
 
           <div style="border-top:1px solid var(--line); padding-top:14px;">
@@ -546,7 +655,11 @@ export class LobbyView {
     root.querySelectorAll('[data-select-char]').forEach((el) => {
       el.addEventListener('click', () => {
         const cid = (el as HTMLElement).dataset.selectChar as CharacterId | undefined;
-        if (cid) handlers.onSelectCharacter(cid);
+        if (cid) {
+          this.openCharacterModal(cid, charDef.id, (chosenId) => {
+            handlers.onSelectCharacter(chosenId);
+          });
+        }
       });
     });
     root.querySelectorAll('[data-join-code]').forEach((el) => {
@@ -680,7 +793,11 @@ export class LobbyView {
     root.querySelectorAll('[data-select-char]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const cid = (btn as HTMLElement).dataset.selectChar as CharacterId | undefined;
-        if (cid) handlers.onSelectCharacter(cid);
+        if (cid) {
+          this.openCharacterModal(cid, myChar.id, (chosenId) => {
+            handlers.onSelectCharacter(chosenId);
+          });
+        }
       });
     });
     root.querySelectorAll('[data-kick]').forEach((btn) => {
@@ -764,36 +881,16 @@ function renderCharacterPicker(selectedId: CharacterId, compact = false): string
   return `<div class="char-picker-row ${compact ? 'compact' : ''}" role="group" aria-label="Select Investigator">${buttons}</div>`;
 }
 
-function renderCharacterDossierCard(charDef: ReturnType<typeof getCharacterDef>): string {
+function renderSelectedCharacterSummary(charDef: ReturnType<typeof getCharacterDef>): string {
   return `
-    <div class="char-dossier-card" style="--char-accent:${charDef.accentHex};">
-      <div class="char-dossier-head">
-        <div class="char-portrait-badge">
-          <img
-            src="${import.meta.env.BASE_URL}${charDef.portraitUrl}"
-            alt="${escapeHtml(charDef.name)}"
-            class="char-portrait-img"
-            loading="lazy"
-          />
-        </div>
-        <div>
-          <div class="char-dossier-name">${escapeHtml(charDef.name)} <span class="char-age-pill">${charDef.age} YRS</span></div>
-          <div class="char-dossier-title">${escapeHtml(charDef.title)}</div>
-        </div>
+    <div class="char-selected-summary" style="--char-accent:${charDef.accentHex};">
+      <div class="char-selected-summary-row">
+        <span class="char-selected-dot" aria-hidden="true"></span>
+        <span class="char-selected-text">
+          Selected: <strong>${escapeHtml(charDef.name)}</strong> (${charDef.age} YRS) · ${escapeHtml(charDef.perkName)}
+        </span>
       </div>
-      <div class="char-dossier-bio">${escapeHtml(charDef.bio)}</div>
-      ${
-        charDef.videoUrl
-          ? `<details style="margin-top:6px;">
-               <summary style="cursor:pointer;font-family:var(--font-mono);font-size:0.62rem;color:var(--char-accent);letter-spacing:0.08em;text-transform:uppercase;">▶ Watch Horror Scene</summary>
-               <video src="${import.meta.env.BASE_URL}${charDef.videoUrl}" controls loop muted playsinline preload="metadata" style="width:100%;margin-top:6px;border:1px solid var(--line);display:block;background:#050608;"></video>
-             </details>`
-          : ''
-      }
-      <div class="char-perk-tag">
-        <span>PERK · ${escapeHtml(charDef.perkName.toUpperCase())}</span>
-        <small>${escapeHtml(charDef.perkShortSummary)} · ${escapeHtml(charDef.weaponName)}</small>
-      </div>
+      <div class="char-selected-hint">Click any character to inspect &amp; choose</div>
     </div>
   `;
 }

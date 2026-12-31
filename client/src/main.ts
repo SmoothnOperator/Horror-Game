@@ -744,6 +744,7 @@ function initSocket(): void {
       wasAliveLocally = true;
     }
     if (next.status === 'playing' && prevStatus !== 'playing') {
+      lobbyView.closeCharacterModal();
       matchChatMessages = [];
       localPosReady = false;
       wasReloadingLocally = false;
@@ -910,6 +911,7 @@ function renderUI(): void {
   }
 
   ghostBackdrop.classList.remove('visible');
+  lobbyView.closeCharacterModal();
 
   if (snapshot.status === 'ended') {
     vignette.className = '';
