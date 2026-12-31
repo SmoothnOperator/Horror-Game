@@ -183,6 +183,7 @@ export interface PlayerSettings {
   brightness: number;
   muted: boolean;
   quality?: 'auto' | 'ultra' | 'smooth' | 'balanced' | 'high';
+  fpsCap?: 'auto' | 24 | 30 | 45 | 60;
   cameraMode?: 'first' | 'third';
 }
 

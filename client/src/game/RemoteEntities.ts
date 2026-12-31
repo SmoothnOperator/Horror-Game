@@ -43,6 +43,18 @@ export class RemoteEntities {
   private readonly shadowRunner: THREE.Mesh;
   private shadowRunnerTimer = 0;
   private readonly watcherMesh: THREE.Group;
+  private readonly watcherLight: THREE.PointLight;
+  private lowPowerMode = false;
+
+  public setLowPowerMode(low: boolean): void {
+    if (this.lowPowerMode === low) return;
+    this.lowPowerMode = low;
+    this.watcherLight.visible = !low;
+    for (const rig of this.playerRigs.values()) {
+      rig.lanternPointLight.visible = !low;
+      rig.muzzleLight.visible = !low;
+    }
+  }
 
   public triggerShadowRunner(): void {
     this.shadowRunnerTimer = 1.1;
@@ -158,9 +170,9 @@ export class RemoteEntities {
     rightEye.position.set(0.058, 2.31, 0.245);
     this.watcherMesh.add(leftEye, rightEye);
 
-    const watcherLight = new THREE.PointLight(0xff2222, 1.6, 5.5);
-    watcherLight.position.set(0, 2.2, 0.55);
-    this.watcherMesh.add(watcherLight);
+    this.watcherLight = new THREE.PointLight(0xff2222, 1.6, 5.5);
+    this.watcherLight.position.set(0, 2.2, 0.55);
+    this.watcherMesh.add(this.watcherLight);
 
     this.group.add(this.watcherMesh);
 
@@ -210,8 +222,12 @@ export class RemoteEntities {
       if (!rig) {
         rig = createJulianCharacterRig({
           characterId: p.characterId,
-          withLanternLight: !isLocal, // Local player already casts shadow-mapped SceneManager.lanternLight
+          withLanternLight: !isLocal && !this.lowPowerMode, // Local player uses SceneManager.lanternLight; Ultra Low disables extra PointLights
         });
+        if (this.lowPowerMode) {
+          rig.lanternPointLight.visible = false;
+          rig.muzzleLight.visible = false;
+        }
         rig.root.position.set(isLocal && localView ? localView.localX : p.x, 0, isLocal && localView ? localView.localZ : p.z);
         this.group.add(rig.root);
         this.playerRigs.set(p.userId, rig);

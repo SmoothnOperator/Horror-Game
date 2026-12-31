@@ -54,20 +54,21 @@ export class HudView {
     aiming = false,
     subtitle: { speaker: string; text: string } | null = null,
     isSpeaking = false,
+    throttleMs = 85,
   ): void {
     const me = snapshot.players.find((p) => p.userId === myUserId);
     if (!me) return;
     const myChar = getCharacterDef(me.characterId);
     const isReloading = me.reloadingUntilSec > snapshot.elapsedSec;
 
-    // Throttle string-template HUD rebuilds to ~12 Hz (instant on realm/alive/aim/view transitions)
+    // Throttle string-template HUD rebuilds based on device tier (instant on realm/alive/aim/view transitions)
     const now = performance.now();
     const stateFlipped =
       me.realm !== this.lastRealm ||
       me.alive !== this.lastAlive ||
       aiming !== this.lastAiming ||
       cameraMode !== this.lastCamMode;
-    if (!stateFlipped && this.lastHtml !== '' && now - this.lastRenderAt < 85) {
+    if (!stateFlipped && this.lastHtml !== '' && now - this.lastRenderAt < throttleMs) {
       return;
     }
     this.lastRenderAt = now;

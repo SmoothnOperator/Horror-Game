@@ -28,6 +28,8 @@ import {
   QUALITY_PRESETS,
   applyCssPerfTier,
   detectDeviceInfo,
+  type FpsCapMode,
+  type FpsCapValue,
   type QualityMode,
   type QualityTier,
 } from './game/PerformanceProfile.js';
@@ -93,17 +95,20 @@ const touchControls = new TouchControls(document.body);
 const deviceInfo = detectDeviceInfo(canvas);
 let qualityMode: QualityMode = 'auto';
 let activeQualityTier: QualityTier = deviceInfo.recommendedTier;
+let fpsCapMode: FpsCapMode = 'auto';
+let activeFpsCap: FpsCapValue = deviceInfo.recommendedFpsCap;
+let lastRenderFrame = 0;
 applyCssPerfTier(activeQualityTier);
 const frameGovernor = new FrameGovernor();
 
-// Subtle cursor lantern glow & hallway depth parallax on menu screens (skipped on Smooth tier to avoid repaints)
+// Subtle cursor lantern glow & hallway depth parallax on menu screens (skipped on Ultra Low & Smooth tiers to avoid repaints)
 let cursorRaf = 0;
 let pendingMx = 50;
 let pendingMy = 50;
 window.addEventListener(
   'mousemove',
   (e) => {
-    if (activeQualityTier === 'smooth' || snapshot?.status === 'playing') return;
+    if (activeQualityTier === 'ultra' || activeQualityTier === 'smooth' || snapshot?.status === 'playing') return;
     pendingMx = (e.clientX / Math.max(1, window.innerWidth)) * 100;
     pendingMy = (e.clientY / Math.max(1, window.innerHeight)) * 100;
     if (cursorRaf) return;
@@ -126,6 +131,7 @@ window.addEventListener(
 );
 const sceneManager = new SceneManager(canvas, QUALITY_PRESETS[activeQualityTier]);
 const remoteEntities = new RemoteEntities(sceneManager.scene);
+remoteEntities.setLowPowerMode(!QUALITY_PRESETS[activeQualityTier].enableHeroPointLights);
 const audio = new AudioEngine();
 const bgMusic = new BgMusic();
 const soundToggleBtn = document.getElementById('sound-toggle') as HTMLButtonElement | null;
@@ -245,8 +251,13 @@ function scheduleSettingsSave(patch: Partial<PlayerSettings>): void {
 function updatePerfBadge(): void {
   const tierLabel = QUALITY_PRESETS[activeQualityTier].label.toUpperCase();
   const fpsStr = snapshot?.status === 'playing' ? ` · ${frameGovernor.currentFps} FPS` : '';
+  const capLabel =
+    fpsCapMode === 'auto'
+      ? `AUTO (${activeFpsCap} CAP)`
+      : `${activeFpsCap} FPS`;
   pauseModal.setPerfBadge(
     qualityMode === 'auto' ? `AUTO (${tierLabel}${fpsStr})` : `${tierLabel}${fpsStr}`,
+    capLabel,
   );
 }
 
@@ -254,12 +265,26 @@ function setQualityMode(mode: QualityMode, persist = true): void {
   qualityMode = mode;
   frameGovernor.reset();
   activeQualityTier = mode === 'auto' ? deviceInfo.recommendedTier : mode;
+  if (fpsCapMode === 'auto') {
+    activeFpsCap = mode === 'auto' ? deviceInfo.recommendedFpsCap : QUALITY_PRESETS[activeQualityTier].targetFps;
+  }
   applyCssPerfTier(activeQualityTier);
   sceneManager.setDynamicScale(1.0);
   sceneManager.applyQuality(QUALITY_PRESETS[activeQualityTier]);
+  remoteEntities.setLowPowerMode(!QUALITY_PRESETS[activeQualityTier].enableHeroPointLights);
   updatePerfBadge();
   if (persist) {
     scheduleSettingsSave({ quality: mode });
+  }
+}
+
+function setFpsCapMode(mode: FpsCapMode, persist = true): void {
+  fpsCapMode = mode;
+  frameGovernor.reset();
+  activeFpsCap = mode === 'auto' ? QUALITY_PRESETS[activeQualityTier].targetFps : mode;
+  updatePerfBadge();
+  if (persist) {
+    scheduleSettingsSave({ fpsCap: mode });
   }
 }
 
@@ -283,6 +308,9 @@ function applySavedSettings(settings: Partial<PlayerSettings>): void {
   }
   if (settings.quality) {
     setQualityMode(settings.quality, false);
+  }
+  if (settings.fpsCap !== undefined) {
+    setFpsCapMode(settings.fpsCap, false);
   }
   if (settings.cameraMode === 'first' || settings.cameraMode === 'third') {
     cameraMode = settings.cameraMode;
@@ -334,6 +362,9 @@ const pauseModal = new PauseModal({
   },
   onQuality: (mode) => {
     setQualityMode(mode, true);
+  },
+  onFpsCap: (mode) => {
+    setFpsCapMode(mode, true);
   },
   onCameraMode: (mode) => {
     cameraMode = mode;
@@ -963,32 +994,22 @@ function renderUI(): void {
 
 function animate(now: number): void {
   requestAnimationFrame(animate);
-  const rawDtMs = now - lastFrame;
-  const dt = Math.min(0.05, rawDtMs / 1000);
-  lastFrame = now;
 
   if (snapshot && session && snapshot.status === 'playing') {
-    // Live FPS governor gently tunes graphics up/down in Auto mode without disrupting gameplay
-    if (!pauseModal.isOpen) {
-      frameGovernor.recordFrame(
-        rawDtMs,
-        qualityMode === 'auto',
-        activeQualityTier,
-        (next, reason) => {
-          activeQualityTier = next;
-          applyCssPerfTier(next);
-          sceneManager.applyQuality(QUALITY_PRESETS[next]);
-          updatePerfBadge();
-          if (reason === 'down') {
-            showAlert(`Auto-tuned graphics to ${QUALITY_PRESETS[next].label} for smoother FPS`, 2800);
-          }
-        },
-        (scaleMult) => {
-          sceneManager.setDynamicScale(scaleMult);
-          updatePerfBadge();
-        },
-      );
-    } else if (now - lastPerfBadgeUpdate >= 500) {
+    // Frame pacing FPS cap: skips excess vsync frames so low-end laptops stay cool, smooth & steady
+    const sinceLastRender = now - lastRenderFrame;
+    const minFrameMs = activeFpsCap >= 60 ? 0 : 1000 / activeFpsCap - 1.5;
+    if (minFrameMs > 0 && lastRenderFrame > 0 && sinceLastRender < minFrameMs) {
+      return;
+    }
+
+    const frameStart = performance.now();
+    const rawDtMs = lastRenderFrame > 0 ? sinceLastRender : 16.67;
+    const dt = Math.min(0.05, rawDtMs / 1000);
+    lastRenderFrame = now;
+    lastFrame = now;
+
+    if (pauseModal.isOpen && now - lastPerfBadgeUpdate >= 500) {
       lastPerfBadgeUpdate = now;
       updatePerfBadge();
     }
@@ -1243,17 +1264,55 @@ function animate(now: number): void {
         isAimingNow,
         subtitleData,
         isLocalSpeaking && now < localSpeakingUntil,
+        QUALITY_PRESETS[activeQualityTier].hudThrottleMs,
+      );
+    }
+
+    // Render frame and measure actual CPU/WebGL work cost for the auto FPS/quality governor
+    sceneManager.render();
+    const renderMs = performance.now() - frameStart;
+    if (!pauseModal.isOpen) {
+      frameGovernor.recordFrame(
+        rawDtMs,
+        renderMs,
+        {
+          autoQuality: qualityMode === 'auto',
+          autoFpsCap: fpsCapMode === 'auto',
+          currentTier: activeQualityTier,
+          maxAutoTier: deviceInfo.maxAutoTier,
+          currentFpsCap: activeFpsCap,
+        },
+        {
+          onTierChange: (next, reason) => {
+            activeQualityTier = next;
+            applyCssPerfTier(next);
+            sceneManager.applyQuality(QUALITY_PRESETS[next]);
+            remoteEntities.setLowPowerMode(!QUALITY_PRESETS[next].enableHeroPointLights);
+            updatePerfBadge();
+            if (reason === 'down') {
+              showAlert(`Auto-tuned graphics to ${QUALITY_PRESETS[next].label} for smoother play`, 2800);
+            }
+          },
+          onFpsCapChange: (nextCap, reason) => {
+            activeFpsCap = nextCap;
+            updatePerfBadge();
+            if (reason === 'down') {
+              showAlert(`Auto-reduced FPS limit to ${nextCap} FPS for smoother play`, 2800);
+            }
+          },
+          onScaleChange: (scaleMult) => {
+            sceneManager.setDynamicScale(scaleMult);
+            updatePerfBadge();
+          },
+        },
       );
     }
   } else {
+    lastRenderFrame = 0;
+    lastFrame = now;
     // Keep menus silky smooth: don't run hidden 3D atmosphere updates behind the backdrop
     if (!ghostBackdrop.classList.contains('visible')) ghostBackdrop.classList.add('visible');
     if (bloodSplatter.classList.contains('active')) bloodSplatter.classList.remove('active');
-  }
-
-  // Skip hidden 3D WebGL render on menu screens so menus stay silky smooth
-  if (snapshot?.status === 'playing') {
-    sceneManager.render();
   }
 }
 
