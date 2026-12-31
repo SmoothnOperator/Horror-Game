@@ -93,9 +93,127 @@ export interface FirstPersonHandsRig {
 }
 
 let cachedFaceTex: THREE.CanvasTexture | null = null;
+let cachedIraFaceTex: THREE.CanvasTexture | null = null;
 let cachedCoatTex: THREE.CanvasTexture | null = null;
+let cachedBlazerTex: THREE.CanvasTexture | null = null;
 let cachedLeatherTex: THREE.CanvasTexture | null = null;
 let cachedMistTex: THREE.CanvasTexture | null = null;
+
+function getIraFaceTexture(): THREE.CanvasTexture {
+  if (cachedIraFaceTex) return cachedIraFaceTex;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+
+  // Warm golden-brown South Asian skin tone matching Ira's portrait
+  ctx.fillStyle = '#bb845b';
+  ctx.fillRect(0, 0, 256, 256);
+
+  const grad = ctx.createRadialGradient(128, 122, 20, 128, 130, 118);
+  grad.addColorStop(0, 'rgba(222, 166, 124, 0.44)');
+  grad.addColorStop(0.65, 'rgba(176, 118, 82, 0.14)');
+  grad.addColorStop(1, 'rgba(92, 58, 40, 0.52)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Soft warm cheek blush
+  ctx.fillStyle = 'rgba(196, 108, 92, 0.22)';
+  ctx.beginPath();
+  ctx.ellipse(96, 136, 16, 10, 0, 0, Math.PI * 2);
+  ctx.ellipse(160, 136, 16, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Expressive almond eyes + dark-brown irises + winged upper lash line
+  ctx.fillStyle = '#f2ece6';
+  ctx.beginPath();
+  ctx.ellipse(104, 116, 10.5, 5.6, 0, 0, Math.PI * 2);
+  ctx.ellipse(152, 116, 10.5, 5.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#20130e';
+  ctx.beginPath();
+  ctx.arc(104, 116, 5.2, 0, Math.PI * 2);
+  ctx.arc(152, 116, 5.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(102.3, 114.2, 1.6, 0, Math.PI * 2);
+  ctx.arc(150.3, 114.2, 1.6, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Crisp dark upper lash liner
+  ctx.strokeStyle = '#120d0e';
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(92, 115);
+  ctx.quadraticCurveTo(104, 109, 114, 116);
+  ctx.moveTo(142, 116);
+  ctx.quadraticCurveTo(152, 109, 164, 115);
+  ctx.stroke();
+
+  // Full dark softly arched eyebrows
+  ctx.strokeStyle = '#171110';
+  ctx.lineWidth = 4.2;
+  ctx.beginPath();
+  ctx.moveTo(89, 105);
+  ctx.quadraticCurveTo(102, 101, 116, 106);
+  ctx.moveTo(167, 105);
+  ctx.quadraticCurveTo(154, 101, 140, 106);
+  ctx.stroke();
+
+  // Subtle sculpted nose contour
+  ctx.strokeStyle = 'rgba(92, 56, 38, 0.45)';
+  ctx.lineWidth = 2.1;
+  ctx.beginPath();
+  ctx.moveTo(128, 115);
+  ctx.lineTo(126.5, 141);
+  ctx.lineTo(131.5, 142.5);
+  ctx.stroke();
+
+  // Full natural dusky-rose lips (no mustache or stubble)
+  ctx.fillStyle = '#9e5856';
+  ctx.beginPath();
+  ctx.ellipse(128, 159, 12.5, 4.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ba706c';
+  ctx.beginPath();
+  ctx.ellipse(128, 161.5, 10.5, 3.2, 0, 0, Math.PI);
+  ctx.fill();
+  ctx.strokeStyle = '#683434';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(115, 159.5);
+  ctx.quadraticCurveTo(128, 161, 141, 159.5);
+  ctx.stroke();
+
+  cachedIraFaceTex = new THREE.CanvasTexture(c);
+  return cachedIraFaceTex;
+}
+
+function getCharcoalBlazerTexture(): THREE.CanvasTexture {
+  if (cachedBlazerTex) return cachedBlazerTex;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#36383b';
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.strokeStyle = 'rgba(225, 225, 230, 0.05)';
+  ctx.lineWidth = 1;
+  for (let y = 0; y < 128; y += 4) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(128, y + 2);
+    ctx.stroke();
+  }
+  cachedBlazerTex = new THREE.CanvasTexture(c);
+  cachedBlazerTex.wrapS = THREE.RepeatWrapping;
+  cachedBlazerTex.wrapT = THREE.RepeatWrapping;
+  return cachedBlazerTex;
+}
 
 function getJulianFaceTexture(): THREE.CanvasTexture {
   if (cachedFaceTex) return cachedFaceTex;
@@ -385,28 +503,40 @@ export function createJulianCharacterRig(options?: {
 }): JulianCharacterRig {
   const charDef = getCharacterDef(options?.characterId);
   const isKenji = charDef.id === 'kenji';
+  const isIra = charDef.id === 'ira';
   const root = new THREE.Group();
   const proceduralRoot = new THREE.Group();
+  if (isIra) {
+    // Proportionate 1.68m female investigator stature
+    proceduralRoot.scale.set(0.92, 0.96, 0.93);
+  }
   root.add(proceduralRoot);
 
-  const coatMat = isKenji
+  const coatMat = isIra
     ? new THREE.MeshStandardMaterial({
-        color: 0x1d1e20,
-        roughness: 0.92,
-        metalness: 0.02,
-      })
-    : new THREE.MeshStandardMaterial({
-        map: getOvercoatTexture(),
+        map: getCharcoalBlazerTexture(),
         color: 0xffffff,
-        roughness: 0.88,
+        roughness: 0.82,
         metalness: 0.04,
-      });
+      })
+    : isKenji
+      ? new THREE.MeshStandardMaterial({
+          color: 0x1d1e20,
+          roughness: 0.92,
+          metalness: 0.02,
+        })
+      : new THREE.MeshStandardMaterial({
+          map: getOvercoatTexture(),
+          color: 0xffffff,
+          roughness: 0.88,
+          metalness: 0.04,
+        });
   const hoodieMat = new THREE.MeshStandardMaterial({
-    color: isKenji ? 0x1c1d20 : 0x222423,
+    color: isIra ? 0x181a1c : isKenji ? 0x1c1d20 : 0x222423,
     roughness: 0.92,
   });
   const trouserMat = new THREE.MeshStandardMaterial({
-    color: isKenji ? 0x262729 : 0x202221,
+    color: isIra ? 0x242423 : isKenji ? 0x262729 : 0x202221,
     roughness: 0.9,
   });
   const leatherMat = new THREE.MeshStandardMaterial({
@@ -425,20 +555,20 @@ export function createJulianCharacterRig(options?: {
     roughness: 0.92,
   });
   const bootMat = new THREE.MeshStandardMaterial({
-    color: isKenji ? 0x161719 : 0x2b231d,
-    roughness: isKenji ? 0.78 : 0.68,
+    color: isIra || isKenji ? 0x161719 : 0x2b231d,
+    roughness: isIra || isKenji ? 0.76 : 0.68,
     metalness: 0.1,
   });
   const skinMat = new THREE.MeshStandardMaterial({
-    color: isKenji ? 0xddb696 : 0xb6825c,
+    color: isIra ? 0xbb845b : isKenji ? 0xddb696 : 0xb6825c,
     roughness: 0.72,
   });
   const hairMat = new THREE.MeshStandardMaterial({
-    color: 0x120f0e,
-    roughness: 0.78,
+    color: isIra ? 0x171211 : 0x120f0e,
+    roughness: 0.74,
   });
   const gloveMat = new THREE.MeshStandardMaterial({
-    color: 0x22201e,
+    color: isIra ? 0xbb845b : 0x22201e,
     roughness: 0.74,
   });
   const locketMat = new THREE.MeshStandardMaterial({
@@ -473,10 +603,11 @@ export function createJulianCharacterRig(options?: {
   innerChest.castShadow = true;
   torso.add(innerChest);
 
-  // Draped hoodie hood resting on upper back
+  // Draped hoodie hood resting on upper back (hidden on Ira's tailored blazer + turtleneck)
   const backHood = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), hoodieMat);
   backHood.scale.set(1.18, 0.68, 0.78);
   backHood.position.set(0, 0.46, 0.11);
+  backHood.visible = !isIra;
   torso.add(backHood);
 
   // Tailored dark wool overcoat shell (curved cylindrical wrap open down center-front -Z)
@@ -517,12 +648,22 @@ export function createJulianCharacterRig(options?: {
   collar.visible = !isKenji;
   torso.add(collar);
 
-  // Circular silver medallion pendant + cord & hoodie drawstrings on chest (-Z front)
+  // Circular silver medallion pendant (or Ira's Investigator ID Lanyard Badge) on chest (-Z front)
   const locket = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.008, 14), locketMat);
   locket.rotation.x = Math.PI / 2;
   locket.position.set(0, 0.34, -0.122);
-  locket.visible = !isKenji;
+  locket.visible = !isKenji && !isIra;
   torso.add(locket);
+
+  if (isIra) {
+    // High-neck black ribbed turtleneck collar + hanging dark leather Investigator ID Badge
+    const idBadge = new THREE.Mesh(
+      new THREE.BoxGeometry(0.044, 0.068, 0.008),
+      new THREE.MeshStandardMaterial({ color: 0x3b2a20, roughness: 0.65, metalness: 0.12 }),
+    );
+    idBadge.position.set(0, 0.25, -0.126);
+    torso.add(idBadge);
+  }
 
   for (const side of [-1, 1]) {
     const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.14, 5), hoodieMat);
@@ -583,7 +724,7 @@ export function createJulianCharacterRig(options?: {
   );
   emfAntenna.position.set(-0.02, 0.10, 0);
   emfGroup.add(emfAntenna);
-  emfGroup.visible = !isKenji;
+  emfGroup.visible = !isKenji && !isIra;
   torso.add(emfGroup);
 
   if (isKenji) {
@@ -693,19 +834,19 @@ export function createJulianCharacterRig(options?: {
   holsterGroup.add(holsteredRevolver);
   pelvis.add(holsterGroup);
 
-  // Articulated swaying lower weathered trenchcoat tails (longer silhouette matching reference)
+  // Articulated swaying lower weathered trenchcoat tails (hidden for Kenji hoodie & Ira hip-length blazer)
   const coatTailBack = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.56, 0.045), coatMat);
   coatTailBack.position.set(0, -0.25, 0.118);
   coatTailBack.castShadow = true;
-  coatTailBack.visible = !isKenji;
+  coatTailBack.visible = !isKenji && !isIra;
   torso.add(coatTailBack);
 
   const coatTailLeft = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.52, 0.22), coatMat);
   coatTailLeft.position.set(-0.145, -0.23, 0.0);
-  coatTailLeft.visible = !isKenji;
+  coatTailLeft.visible = !isKenji && !isIra;
   const coatTailRight = coatTailLeft.clone();
   coatTailRight.position.x = 0.145;
-  coatTailRight.visible = !isKenji;
+  coatTailRight.visible = !isKenji && !isIra;
   torso.add(coatTailLeft, coatTailRight);
 
   // Neck & 20-year-old head facing -Z
@@ -713,16 +854,19 @@ export function createJulianCharacterRig(options?: {
   headPivot.position.set(0, 0.52, 0);
   torso.add(headPivot);
 
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.066, 0.10, 10), skinMat);
+  const neck = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.056, 0.064, 0.105, 10),
+    isIra ? hoodieMat : skinMat,
+  );
   neck.position.y = 0.04;
   headPivot.add(neck);
 
   const headMat = new THREE.MeshStandardMaterial({
-    map: getJulianFaceTexture(),
+    map: isIra ? getIraFaceTexture() : getJulianFaceTexture(),
     roughness: 0.72,
   });
   const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.125, 18, 16), headMat);
-  headMesh.scale.set(0.92, 1.08, 0.98);
+  headMesh.scale.set(isIra ? 0.89 : 0.92, 1.06, 0.96);
   // Rotate sphere so UV center (u=0.5, +X by default in Three.js SphereGeometry) faces -Z!
   headMesh.rotation.y = Math.PI / 2;
   headMesh.position.y = 0.175;
@@ -730,50 +874,71 @@ export function createJulianCharacterRig(options?: {
   headPivot.add(headMesh);
 
   // Rounded lower jaw/chin, 3D nose bridge & ears for natural human silhouette
-  const jaw = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.032, 6, 10), skinMat);
+  const jaw = new THREE.Mesh(new THREE.CapsuleGeometry(isIra ? 0.038 : 0.044, 0.028, 6, 10), skinMat);
   jaw.rotation.z = Math.PI / 2;
   jaw.position.set(0, 0.098, -0.042);
   headPivot.add(jaw);
 
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.042, 6), skinMat);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(isIra ? 0.014 : 0.016, 0.04, 6), skinMat);
   nose.rotation.x = -Math.PI / 2.3;
-  nose.position.set(0, 0.168, -0.126);
+  nose.position.set(0, 0.168, -0.123);
   headPivot.add(nose);
 
   for (const side of [-1, 1]) {
     const ear = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), skinMat);
     ear.scale.set(0.45, 1.15, 0.72);
-    ear.position.set(side * 0.116, 0.17, -0.005);
+    ear.position.set(side * 0.114, 0.17, -0.005);
     headPivot.add(ear);
   }
 
-  // Clean short swept-back dark hair with tapered sides & nape (matching front/3-4/back turnaround)
+  // Hair: Center-parted collar-length dark wavy hair for Ira, or short swept-back hair for Julian/Kenji
   const hairCrown = new THREE.Mesh(
     new THREE.SphereGeometry(0.132, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.58),
     hairMat,
   );
-  hairCrown.scale.set(0.95, 1.04, 1.03);
+  hairCrown.scale.set(0.96, 1.05, 1.04);
   hairCrown.position.set(0, 0.192, 0.012);
   hairCrown.rotation.x = -0.22;
   headPivot.add(hairCrown);
 
-  // Swept top quiff volume (parted slightly to one side)
-  const hairQuiff = new THREE.Mesh(new THREE.SphereGeometry(0.088, 12, 10), hairMat);
-  hairQuiff.scale.set(1.18, 0.58, 1.08);
-  hairQuiff.position.set(-0.012, 0.282, -0.025);
-  hairQuiff.rotation.set(0.18, 0.15, -0.12);
-  headPivot.add(hairQuiff);
+  if (isIra) {
+    // Flowing collar-length back hair volume + left/right face-framing wavy locks resting on blazer shoulders
+    const backLob = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.136, 0.24, 14, 1, false, -Math.PI * 0.65, Math.PI * 1.3), hairMat);
+    backLob.position.set(0, 0.11, 0.022);
+    backLob.castShadow = true;
+    headPivot.add(backLob);
 
-  // Tapered back nape & sideburns
-  const hairBack = new THREE.Mesh(new THREE.SphereGeometry(0.118, 12, 10), hairMat);
-  hairBack.scale.set(0.92, 0.92, 0.65);
-  hairBack.position.set(0, 0.168, 0.072);
-  headPivot.add(hairBack);
+    for (const side of [-1, 1]) {
+      const topWave = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.17, 6, 10), hairMat);
+      topWave.position.set(side * 0.105, 0.135, -0.03);
+      topWave.rotation.z = side * -0.14;
+      topWave.rotation.x = 0.08;
+      headPivot.add(topWave);
 
-  for (const side of [-1, 1]) {
-    const sideBurn = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.055, 0.036), hairMat);
-    sideBurn.position.set(side * 0.112, 0.185, -0.018);
-    headPivot.add(sideBurn);
+      const lowerWave = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.13, 6, 10), hairMat);
+      lowerWave.position.set(side * 0.116, 0.045, -0.036);
+      lowerWave.rotation.z = side * 0.12;
+      headPivot.add(lowerWave);
+    }
+  } else {
+    // Swept top quiff volume (parted slightly to one side)
+    const hairQuiff = new THREE.Mesh(new THREE.SphereGeometry(0.088, 12, 10), hairMat);
+    hairQuiff.scale.set(1.18, 0.58, 1.08);
+    hairQuiff.position.set(-0.012, 0.282, -0.025);
+    hairQuiff.rotation.set(0.18, 0.15, -0.12);
+    headPivot.add(hairQuiff);
+
+    // Tapered back nape & sideburns
+    const hairBack = new THREE.Mesh(new THREE.SphereGeometry(0.118, 12, 10), hairMat);
+    hairBack.scale.set(0.92, 0.92, 0.65);
+    hairBack.position.set(0, 0.168, 0.072);
+    headPivot.add(hairBack);
+
+    for (const side of [-1, 1]) {
+      const sideBurn = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.055, 0.036), hairMat);
+      sideBurn.position.set(side * 0.112, 0.185, -0.018);
+      headPivot.add(sideBurn);
+    }
   }
 
   // Cold breath mist puffs in front of Julian's mouth
@@ -1015,7 +1180,10 @@ export function createJulianCharacterRig(options?: {
 }
 
 function loadOptionalCustomModel(rig: JulianCharacterRig, modelUrl: string): void {
-  const lower = modelUrl.toLowerCase();
+  const resolvedUrl = /^(https?:|data:|blob:)/i.test(modelUrl)
+    ? modelUrl
+    : `${import.meta.env.BASE_URL}${modelUrl.replace(/^\.?\//, '')}`;
+  const lower = resolvedUrl.toLowerCase();
   const onLoaded = (obj: THREE.Object3D, animations: THREE.AnimationClip[]) => {
     obj.traverse((child) => {
       if ((child as THREE.Mesh).isMesh) {
@@ -1058,7 +1226,7 @@ function loadOptionalCustomModel(rig: JulianCharacterRig, modelUrl: string): voi
   if (lower.endsWith('.fbx')) {
     const loader = new FBXLoader();
     loader.load(
-      modelUrl,
+      resolvedUrl,
       (fbx) => onLoaded(fbx, fbx.animations ?? []),
       undefined,
       () => {},
@@ -1066,7 +1234,7 @@ function loadOptionalCustomModel(rig: JulianCharacterRig, modelUrl: string): voi
   } else {
     const loader = new GLTFLoader();
     loader.load(
-      modelUrl,
+      resolvedUrl,
       (gltf) => onLoaded(gltf.scene, gltf.animations ?? []),
       undefined,
       () => {},

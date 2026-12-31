@@ -656,4 +656,42 @@ describe('The Tether Core Systems', () => {
     );
     room.stopLoop();
   });
+
+  it('supports selecting Ira (20) with Lantern Keeper battery, sanity, and 3-salt perks', () => {
+    const iraDef = getCharacterDef('ira');
+    assert.equal(iraDef.name, 'Ira');
+    assert.equal(iraDef.age, 20);
+    assert.equal(iraDef.modifiers.batteryDrainMult, 0.75);
+    assert.equal(iraDef.modifiers.sanityDrainMult, 0.85);
+    assert.equal(iraDef.modifiers.startingSaltCharges, 3);
+
+    const p = createGuestUser('IraPlayer');
+    const room = new GameRoom('IRA001', p.user.id, 'normal', null);
+    room.addPlayer(p.user.id, p.user.username);
+    assert.equal(room.setCharacter(p.user.id, 'ira').ok, true);
+    room.startMatch();
+
+    const state = room.players.get(p.user.id)!;
+    assert.equal(state.characterId, 'ira');
+    assert.equal(state.saltCharges, 3);
+
+    // Step 10s with lantern ON in physical house: baseline battery drain is 0.55/s * 10 = 5.5 -> Ira (0.75x) drains 4.125 (95.875 left)
+    room.queueInput(p.user.id, {
+      seq: 1,
+      forward: 0,
+      right: 0,
+      yaw: 0,
+      pitch: 0,
+      sprint: false,
+      crouch: false,
+      lanternOn: true,
+      aiming: false,
+    });
+    room.stepSimulation(10.0);
+    assert.ok(
+      state.battery > 95.5 && state.battery < 96.2,
+      `Expected ~95.88 battery with Lantern Keeper 0.75x drain, got ${state.battery}`,
+    );
+    room.stopLoop();
+  });
 });

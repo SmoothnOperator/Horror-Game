@@ -138,7 +138,7 @@ export class LobbyView {
           <span class="blood-drip d1" aria-hidden="true"></span>
           <span class="blood-drip d2" aria-hidden="true"></span>
           <span class="blood-drip d3" aria-hidden="true"></span>
-          <div class="hero-title" data-text="THE TETHER">The Tether</div>
+          <div class="hero-title" data-text="THE CURSED HOTEL">THE CURSED HOTEL</div>
           <div class="hero-sub">Astral Projection Horror</div>
 
           <div class="row" style="margin-bottom:14px; flex-wrap:wrap;">
@@ -382,7 +382,7 @@ export class LobbyView {
       <div class="hub-screen">
         <aside class="glass-panel hub-rail">
           <div>
-            <div class="title" style="font-size:1.55rem;">The Tether</div>
+            <div class="title" style="font-size:1.42rem;">THE CURSED HOTEL</div>
             <div class="subtitle" style="margin-bottom:8px;">Investigator: <strong style="color:#fff;">${escapeHtml(user.username)}</strong></div>
             ${saveStatusBadge}
             ${pickerHtml}
@@ -782,6 +782,14 @@ function renderCharacterDossierCard(charDef: ReturnType<typeof getCharacterDef>)
         </div>
       </div>
       <div class="char-dossier-bio">${escapeHtml(charDef.bio)}</div>
+      ${
+        charDef.videoUrl
+          ? `<details style="margin-top:6px;">
+               <summary style="cursor:pointer;font-family:var(--font-mono);font-size:0.62rem;color:var(--char-accent);letter-spacing:0.08em;text-transform:uppercase;">▶ Watch Horror Scene</summary>
+               <video src="${import.meta.env.BASE_URL}${charDef.videoUrl}" controls loop muted playsinline preload="metadata" style="width:100%;margin-top:6px;border:1px solid var(--line);display:block;background:#050608;"></video>
+             </details>`
+          : ''
+      }
       <div class="char-perk-tag">
         <span>PERK · ${escapeHtml(charDef.perkName.toUpperCase())}</span>
         <small>${escapeHtml(charDef.perkShortSummary)} · ${escapeHtml(charDef.weaponName)}</small>

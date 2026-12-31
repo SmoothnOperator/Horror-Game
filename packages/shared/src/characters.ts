@@ -1,4 +1,4 @@
-export const CHARACTER_IDS = ['julian_vance', 'kenji'] as const;
+export const CHARACTER_IDS = ['julian_vance', 'kenji', 'ira'] as const;
 
 export type CharacterId = (typeof CHARACTER_IDS)[number];
 
@@ -25,6 +25,7 @@ export interface CharacterDefinition {
   perkShortSummary: string;
   accentHex: string;
   portraitUrl: string;
+  videoUrl?: string | null;
   customModelUrl: string | null;
   modifiers: CharacterModifiers;
 }
@@ -96,6 +97,32 @@ export const CHARACTER_CATALOG: Record<CharacterId, CharacterDefinition> = {
       startingSaltCharges: 2,
     },
   },
+  ira: {
+    id: 'ira',
+    name: 'Ira',
+    age: 20,
+    title: 'The Lead Investigator',
+    bio: 'A bold 20-year-old paranormal investigator armed with an antique brass hurricane lantern and steady nerves, wearing a tailored charcoal blazer over a black turtleneck.',
+    outfitSummary:
+      'Tailored charcoal wool blazer jacket, high-neck ribbed black turtleneck, brown leather crossbody strap & utility pouch, chest investigator ID badge, dark fitted trousers & laced black leather boots',
+    weaponName: 'Silver-Salt Revolver',
+    perkName: 'Lantern Keeper',
+    perkDescription: '25% slower lantern battery drain, 15% slower sanity drain & +1 starting salt pouch.',
+    perkShortSummary: '-25% Battery · -15% Sanity Drain · 3 Salt',
+    accentHex: '#d49a45',
+    portraitUrl: 'characters/ira-portrait.jpg',
+    videoUrl: 'models/characters/ira_walk.mp4',
+    customModelUrl: null,
+    modifiers: {
+      veilTetherDrainMult: 1.0,
+      recallTetherBonus: 0,
+      sanityDrainMult: 0.85,
+      sprintStaminaDrainMult: 1.0,
+      batteryDrainMult: 0.75,
+      crouchSpeedMult: 1.0,
+      startingSaltCharges: 3,
+    },
+  },
 };
 
 export interface CharacterVoiceLines {
@@ -149,6 +176,22 @@ export const CHARACTER_VOICE_LINES: Record<CharacterId, CharacterVoiceLines> = {
     ringBell: 'Ringing the Recall Bell—pull back now!',
     pingDefault: 'On me—regroup by the light!',
     pingDanger: 'Contact ahead! Stay low!',
+  },
+  ira: {
+    enterHouse: 'Stay behind my lantern and keep your eyes on the shadows.',
+    enterVeil: 'Stepping into The Veil—hold the circle and guard my body.',
+    returnBody: 'I am back. The tether held steady.',
+    pickupRelic: 'I have an anchor relic—heading back to the Seance Circle!',
+    anchorRelic: 'Relic anchored. One step closer to breaking this curse.',
+    grandmotherNote: '3:14 AM... she documented every sign before the dark took over.',
+    lowSanity: 'Steady your breathing, Ira... do not let this place get inside your head.',
+    staggerWatcher: 'Direct hit! It is staggered—move now!',
+    reloading: 'Reloading silver rounds—watch the corridor!',
+    dryFire: 'Cylinder is empty! Out of silver rounds!',
+    pourSalt: 'Salt barrier poured. It will not cross this line.',
+    ringBell: 'Ringing the Recall Bell—come back to the light!',
+    pingDefault: 'Follow my lantern—over here!',
+    pingDanger: 'Entity ahead! Keep your distance!',
   },
 };
 

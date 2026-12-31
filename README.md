@@ -1,4 +1,4 @@
-# THE TETHER
+# THE CURSED HOTEL
 
 **Play Live:** https://smoothnoperator.github.io/Horror-Game/  
 **Multiplayer Server:** https://the-tether-server.onrender.com/healthz  

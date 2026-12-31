@@ -1,4 +1,4 @@
-# Production stack for The Tether (Game Server + PostgreSQL + Redis)
+# Production stack for THE CURSED HOTEL (Game Server + PostgreSQL + Redis)
 # Run with: docker compose up --build
 services:
   server:

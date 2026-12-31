@@ -672,7 +672,7 @@ body.in-game .hud-top-right {
 .auth-panel {
   position: relative;
   overflow: hidden;
-  width: min(400px, 100%);
+  width: min(440px, 100%);
   max-height: calc(100dvh - 40px);
   overflow-y: auto;
   background:
@@ -891,12 +891,12 @@ body.in-game .hud-top-right {
   position: relative;
   display: inline-block;
   font-family: var(--font-display);
-  font-size: clamp(2.6rem, 5vw, 3.8rem);
+  font-size: clamp(2.05rem, 3.8vw, 2.7rem);
   font-weight: 700;
-  letter-spacing: 0.24em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: #efeae0;
-  line-height: 1.02;
+  line-height: 1.08;
   text-shadow: 0 4px 24px rgba(0, 0, 0, 0.95), 0 0 18px rgba(166, 28, 28, 0.28);
   animation: titleBreathe 5.5s ease-in-out infinite, titleFlicker 7.5s linear infinite;
 }
@@ -924,11 +924,11 @@ body.in-game .hud-top-right {
 
 @keyframes titleBreathe {
   0%, 100% {
-    letter-spacing: 0.24em;
+    letter-spacing: 0.16em;
     text-shadow: 0 4px 24px rgba(0, 0, 0, 0.95), 0 0 16px rgba(166, 28, 28, 0.24);
   }
   50% {
-    letter-spacing: 0.27em;
+    letter-spacing: 0.175em;
     text-shadow: 0 4px 28px rgba(0, 0, 0, 0.98), 0 0 32px rgba(204, 41, 41, 0.62), 0 0 60px rgba(120, 12, 12, 0.42);
   }
 }
@@ -1685,7 +1685,8 @@ button.primary:hover::after {
 
 .char-picker-row.compact {
   margin-top: 8px;
-  max-width: 340px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 500px;
 }
 
 .char-picker-btn {
@@ -1874,11 +1875,11 @@ button.primary:hover::after {
     padding: 16px clamp(20px, 5vw, 72px) 64px;
   }
   .auth-panel {
-    width: min(370px, 100%);
+    width: min(410px, 100%);
     padding: 22px 22px;
   }
   .hero-title {
-    font-size: clamp(2.1rem, 4vw, 3rem);
+    font-size: clamp(1.85rem, 3.4vw, 2.35rem);
   }
   .hero-sub {
     margin: 8px 0 16px;

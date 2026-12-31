@@ -1,4 +1,4 @@
--- PostgreSQL schema for The Tether (Supabase / Neon free tier)
+-- PostgreSQL schema for THE CURSED HOTEL (Supabase / Neon free tier)
 -- Paste this into your Neon or Supabase SQL Editor to create all tables.
 
 CREATE TABLE IF NOT EXISTS users (

@@ -1,4 +1,4 @@
-# Multi-stage Dockerfile for The Tether multiplayer game server
+# Multi-stage Dockerfile for THE CURSED HOTEL multiplayer game server
 FROM node:24-alpine AS builder
 WORKDIR /app
 

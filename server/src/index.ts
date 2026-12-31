@@ -458,5 +458,5 @@ process.on('SIGINT', gracefulShutdown);
 process.on('SIGTERM', gracefulShutdown);
 
 server.listen(PORT, HOST, () => {
-  console.log(`[server] The Tether multiplayer server listening on http://localhost:${PORT}`);
+  console.log(`[server] THE CURSED HOTEL multiplayer server listening on http://localhost:${PORT}`);
 });

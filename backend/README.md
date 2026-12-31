@@ -1,6 +1,6 @@
 # Co-op Horror Game Backend *(Standalone Reference Template)*
 
-> **Note:** The live **The Tether** web game uses [`server/`](../server/), not this folder. Keep `backend/` only as a standalone Fastify/PostgreSQL/Redis reference template for future engine-agnostic/Godot clients.
+> **Note:** The live **THE CURSED HOTEL** web game uses [`server/`](../server/), not this folder. Keep `backend/` only as a standalone Fastify/PostgreSQL/Redis reference template for future engine-agnostic/Godot clients.
 
 Engine-agnostic **REST + WebSocket** backend built with **Node.js, TypeScript, Fastify 5, PostgreSQL, and Redis** for a **2–4 player co-op horror game**. Works with **Godot 4**, Unity, Unreal, Web/HTML5, mobile, and console clients via plain HTTPS/JSON + WebSockets and OpenAPI docs.
 
