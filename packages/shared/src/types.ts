@@ -182,7 +182,7 @@ export interface PlayerSettings {
   volume: number;
   brightness: number;
   muted: boolean;
-  quality?: 'auto' | 'smooth' | 'balanced' | 'high';
+  quality?: 'auto' | 'ultra' | 'smooth' | 'balanced' | 'high';
   cameraMode?: 'first' | 'third';
 }
 
