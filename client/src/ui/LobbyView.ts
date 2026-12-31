@@ -813,10 +813,10 @@ export class LobbyView {
     root.innerHTML = `
       <div class="ff-meetup ${this.meetupRightOpen ? '' : 'right-collapsed'}">
         <div class="ff-stage-bg" aria-hidden="true">
+          <img class="ff-bg-photo" src="${import.meta.env.BASE_URL}meetup-circle-bg.jpg" alt="" />
+          <div class="ff-bg-vignette"></div>
           <div class="ff-aurora"></div>
-          <div class="ff-spires"></div>
           <div class="ff-sigil-ring">
-            <img class="ff-sigil-img" src="${import.meta.env.BASE_URL}meetup-circle-bg.jpg" alt="" />
             <div class="ff-sigil-border"></div>
           </div>
           <div class="ff-ice-floor">

@@ -2516,6 +2516,26 @@ html[data-perf="ultra"] *::after {
   z-index: 0;
 }
 
+.ff-bg-photo {
+  position: absolute;
+  inset: -24px;
+  width: calc(100% + 48px);
+  height: calc(100% + 48px);
+  object-fit: cover;
+  object-position: center 44%;
+  filter: blur(6px) brightness(0.42) contrast(1.08) saturate(1.1);
+  opacity: 0.92;
+  transform: scale(1.02);
+}
+
+.ff-bg-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 68% 60% at 50% 42%, rgba(28, 6, 8, 0.16) 0%, rgba(7, 5, 6, 0.62) 72%, rgba(4, 4, 5, 0.9) 100%),
+    linear-gradient(180deg, rgba(5, 4, 5, 0.68) 0%, rgba(5, 4, 5, 0.12) 26%, rgba(5, 4, 5, 0.28) 70%, rgba(5, 4, 5, 0.88) 100%);
+}
+
 .ff-aurora {
   position: absolute;
   inset: -12% -10% 35% -10%;
@@ -2544,41 +2564,20 @@ html[data-perf="ultra"] *::after {
   height: 410px;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  border: 2px solid rgba(204, 41, 41, 0.52);
+  border: 1.5px solid rgba(204, 41, 41, 0.44);
   box-shadow:
-    inset 0 0 60px rgba(8, 4, 5, 0.72),
-    0 0 80px rgba(166, 28, 28, 0.36);
-  overflow: hidden;
-}
-
-.ff-sigil-img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 55% 42%;
-  opacity: 0.78;
-  filter: contrast(1.08) saturate(1.06) brightness(0.86);
-}
-
-.ff-sigil-ring::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(166, 28, 28, 0.08) 42%, rgba(7, 5, 6, 0.62) 84%, rgba(5, 4, 5, 0.92) 100%);
+    inset 0 0 60px rgba(166, 28, 28, 0.18),
+    0 0 70px rgba(166, 28, 28, 0.26);
   pointer-events: none;
 }
 
 .ff-sigil-border {
   position: absolute;
-  inset: 14px;
+  inset: 16px;
   border-radius: 50%;
-  border: 1px dashed rgba(230, 224, 212, 0.28);
+  border: 1px dashed rgba(230, 224, 212, 0.22);
   animation: ffSigilSpin 44s linear infinite;
   pointer-events: none;
-  z-index: 2;
 }
 
 @keyframes ffSigilSpin {
