@@ -138,6 +138,7 @@ const soundToggleBtn = document.getElementById('sound-toggle') as HTMLButtonElem
 const soundToggleLabel = document.getElementById('sound-toggle-label') as HTMLElement | null;
 const teamCredits = document.getElementById('team-credits') as HTMLElement | null;
 let isSoundMuted = false;
+let bgmVolumeLevel = 0.72;
 
 function syncSoundToggleUI(muted: boolean): void {
   isSoundMuted = muted;
@@ -687,6 +688,17 @@ const lobbyHandlers: LobbyHandlers = {
     }
     renderUI();
   },
+  onSetBgmVolume: (val: number) => {
+    bgmVolumeLevel = val;
+    bgMusic.setVolume(val);
+    if (val > 0 && !isSoundMuted) bgMusic.start();
+  },
+  onSetSpeakerVolume: (val: number) => {
+    voiceClient?.setSpeakerVolume(val);
+  },
+  onSetMicVolume: (val: number) => {
+    voiceClient?.setMicVolume(val);
+  },
   onSelectCharacter: (characterId: CharacterId) => {
     const validId = getCharacterDef(characterId).id;
     selectedCharacterId = validId;
@@ -982,6 +994,11 @@ function renderUI(): void {
       lobbyHandlers,
       Boolean(voiceClient?.enabled),
       voiceClient?.speakerEnabled ?? true,
+      {
+        bgmVolume: bgmVolumeLevel,
+        speakerVolume: voiceClient?.speakerVolume ?? 1,
+        micVolume: voiceClient?.micVolume ?? 1,
+      },
     );
     return;
   }

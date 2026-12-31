@@ -20,9 +20,14 @@ export class ProximityVoiceClient {
   private readonly peers = new Map<string, PeerEntry>();
   private readonly audioEls = new Map<string, HTMLAudioElement>();
   private localStream: MediaStream | null = null;
+  private rawMicStream: MediaStream | null = null;
+  private micCtx: AudioContext | null = null;
+  private micGainNode: GainNode | null = null;
   private localUserId: string | null = null;
   public enabled = false;
   public speakerEnabled = true;
+  public speakerVolume = 1.0; // 0..1
+  public micVolume = 1.0;     // 0..1.5
 
   private readonly onOffer = async ({ fromUserId, sdp }: { fromUserId: string; sdp: unknown }) => {
     const desc = sdp as RTCSessionDescriptionInit | null;
@@ -106,8 +111,9 @@ export class ProximityVoiceClient {
       };
     }
     try {
+      let rawStream: MediaStream;
       try {
-        this.localStream = await navigator.mediaDevices.getUserMedia({
+        rawStream = await navigator.mediaDevices.getUserMedia({
           audio: {
             echoCancellation: true,
             noiseSuppression: true,
@@ -120,8 +126,10 @@ export class ProximityVoiceClient {
           throw firstErr;
         }
         // Fallback for headsets/drivers that reject advanced constraints
-        this.localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        rawStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       }
+      this.rawMicStream = rawStream;
+      this.localStream = this.wrapMicWithGain(rawStream);
       this.enabled = true;
       this.attachLocalTracksToAllPeers();
       return { ok: true };
@@ -160,12 +168,47 @@ export class ProximityVoiceClient {
     });
   }
 
+  public setSpeakerVolume(normalized0to1: number): void {
+    this.speakerVolume = Math.max(0, Math.min(1, normalized0to1));
+    for (const el of this.audioEls.values()) {
+      el.volume = this.speakerVolume;
+      el.muted = !this.speakerEnabled || this.speakerVolume <= 0.001;
+    }
+  }
+
+  public setMicVolume(gain0to15: number): void {
+    this.micVolume = Math.max(0, Math.min(1.5, gain0to15));
+    if (this.micGainNode && this.micCtx) {
+      this.micGainNode.gain.setTargetAtTime(this.micVolume, this.micCtx.currentTime, 0.04);
+    }
+  }
+
+  private wrapMicWithGain(raw: MediaStream): MediaStream {
+    try {
+      const AudioCtx =
+        window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return raw;
+      const ctx = new AudioCtx();
+      const src = ctx.createMediaStreamSource(raw);
+      const gain = ctx.createGain();
+      gain.gain.value = this.micVolume;
+      const dest = ctx.createMediaStreamDestination();
+      src.connect(gain);
+      gain.connect(dest);
+      this.micCtx = ctx;
+      this.micGainNode = gain;
+      return dest.stream;
+    } catch {
+      return raw;
+    }
+  }
+
   public setSpeakerEnabled(enabled: boolean): void {
     this.speakerEnabled = enabled;
     for (const el of this.audioEls.values()) {
       el.muted = !enabled;
       if (enabled) {
-        el.volume = Math.max(0.01, el.volume || 1);
+        el.volume = this.speakerVolume;
         void el.play().catch(() => {});
       }
     }
@@ -224,8 +267,8 @@ export class ProximityVoiceClient {
 
   public resetAllVolumesFull(): void {
     for (const el of this.audioEls.values()) {
-      el.muted = !this.speakerEnabled;
-      el.volume = 1;
+      el.muted = !this.speakerEnabled || this.speakerVolume <= 0.001;
+      el.volume = this.speakerVolume;
       if (this.speakerEnabled) void el.play().catch(() => {});
     }
   }
@@ -233,9 +276,9 @@ export class ProximityVoiceClient {
   public updateVolume(targetUserId: string, distance: number, sameRealm: boolean): void {
     const el = this.audioEls.get(targetUserId);
     if (!el) return;
-    el.muted = !this.speakerEnabled;
+    el.muted = !this.speakerEnabled || this.speakerVolume <= 0.001;
     const distGain = Math.max(0, Math.min(1, 1 - distance / 18));
-    el.volume = sameRealm ? distGain : distGain * 0.3;
+    el.volume = (sameRealm ? distGain : distGain * 0.3) * this.speakerVolume;
   }
 
   public dispose(): void {
@@ -247,7 +290,14 @@ export class ProximityVoiceClient {
     for (const el of this.audioEls.values()) el.remove();
     this.audioEls.clear();
     this.localStream?.getTracks().forEach((t) => t.stop());
+    this.rawMicStream?.getTracks().forEach((t) => t.stop());
     this.localStream = null;
+    this.rawMicStream = null;
+    if (this.micCtx) {
+      void this.micCtx.close().catch(() => {});
+      this.micCtx = null;
+    }
+    this.micGainNode = null;
     this.enabled = false;
   }
 
