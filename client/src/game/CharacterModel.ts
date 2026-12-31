@@ -504,9 +504,10 @@ export function createJulianCharacterRig(options?: {
   const charDef = getCharacterDef(options?.characterId);
   const isKenji = charDef.id === 'kenji';
   const isIra = charDef.id === 'ira';
+  const isSophia = charDef.id === 'sophia';
   const root = new THREE.Group();
   const proceduralRoot = new THREE.Group();
-  if (isIra) {
+  if (isIra || isSophia) {
     // Proportionate 1.68m female investigator stature
     proceduralRoot.scale.set(0.92, 0.96, 0.93);
   }
@@ -519,34 +520,41 @@ export function createJulianCharacterRig(options?: {
         roughness: 0.82,
         metalness: 0.04,
       })
-    : isKenji
+    : isSophia
       ? new THREE.MeshStandardMaterial({
-          color: 0x1d1e20,
-          roughness: 0.92,
-          metalness: 0.02,
+          color: 0x18191c,
+          roughness: 0.42,
+          metalness: 0.18,
         })
-      : new THREE.MeshStandardMaterial({
-          map: getOvercoatTexture(),
-          color: 0xffffff,
-          roughness: 0.88,
-          metalness: 0.04,
-        });
+      : isKenji
+        ? new THREE.MeshStandardMaterial({
+            color: 0x1d1e20,
+            roughness: 0.92,
+            metalness: 0.02,
+          })
+        : new THREE.MeshStandardMaterial({
+            map: getOvercoatTexture(),
+            color: 0xffffff,
+            roughness: 0.88,
+            metalness: 0.04,
+          });
   const hoodieMat = new THREE.MeshStandardMaterial({
-    color: isIra ? 0x181a1c : isKenji ? 0x1c1d20 : 0x222423,
+    color: isIra || isSophia ? 0x181a1c : isKenji ? 0x1c1d20 : 0x222423,
     roughness: 0.92,
   });
   const trouserMat = new THREE.MeshStandardMaterial({
-    color: isIra ? 0x242423 : isKenji ? 0x262729 : 0x202221,
-    roughness: 0.9,
+    color: isSophia ? 0x191a1d : isIra ? 0x242423 : isKenji ? 0x262729 : 0x202221,
+    roughness: isSophia ? 0.44 : 0.9,
+    metalness: isSophia ? 0.14 : 0,
   });
   const leatherMat = new THREE.MeshStandardMaterial({
-    map: isKenji ? undefined : getLeatherTexture(),
-    color: isKenji ? 0x18191b : 0xffffff,
-    roughness: isKenji ? 0.82 : 0.66,
-    metalness: 0.08,
+    map: isKenji || isSophia ? undefined : getLeatherTexture(),
+    color: isKenji || isSophia ? 0x18191b : 0xffffff,
+    roughness: isSophia ? 0.52 : isKenji ? 0.82 : 0.66,
+    metalness: isSophia ? 0.16 : 0.08,
   });
   const brassMat = new THREE.MeshStandardMaterial({
-    color: isKenji ? 0x2e3034 : 0xb28a44,
+    color: isKenji || isSophia ? 0x3a3d42 : 0xb28a44,
     metalness: 0.82,
     roughness: 0.3,
   });
@@ -555,20 +563,20 @@ export function createJulianCharacterRig(options?: {
     roughness: 0.92,
   });
   const bootMat = new THREE.MeshStandardMaterial({
-    color: isIra || isKenji ? 0x161719 : 0x2b231d,
-    roughness: isIra || isKenji ? 0.76 : 0.68,
-    metalness: 0.1,
+    color: isIra || isKenji || isSophia ? 0x141517 : 0x2b231d,
+    roughness: isSophia ? 0.52 : isIra || isKenji ? 0.76 : 0.68,
+    metalness: isSophia ? 0.14 : 0.1,
   });
   const skinMat = new THREE.MeshStandardMaterial({
-    color: isIra ? 0xbb845b : isKenji ? 0xddb696 : 0xb6825c,
+    color: isSophia ? 0xbe8963 : isIra ? 0xbb845b : isKenji ? 0xddb696 : 0xb6825c,
     roughness: 0.72,
   });
   const hairMat = new THREE.MeshStandardMaterial({
-    color: isIra ? 0x171211 : 0x120f0e,
+    color: isIra || isSophia ? 0x171211 : 0x120f0e,
     roughness: 0.74,
   });
   const gloveMat = new THREE.MeshStandardMaterial({
-    color: isIra ? 0xbb845b : 0x22201e,
+    color: isSophia ? 0xbe8963 : isIra ? 0xbb845b : 0x22201e,
     roughness: 0.74,
   });
   const locketMat = new THREE.MeshStandardMaterial({
@@ -607,7 +615,7 @@ export function createJulianCharacterRig(options?: {
   const backHood = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), hoodieMat);
   backHood.scale.set(1.18, 0.68, 0.78);
   backHood.position.set(0, 0.46, 0.11);
-  backHood.visible = !isIra;
+  backHood.visible = !isIra && !isSophia;
   torso.add(backHood);
 
   // Tailored dark wool overcoat shell (curved cylindrical wrap open down center-front -Z)
@@ -627,8 +635,8 @@ export function createJulianCharacterRig(options?: {
   const lapelRight = lapelLeft.clone();
   lapelRight.position.x = 0.088;
   lapelRight.rotation.z = 0.06;
-  lapelLeft.visible = !isKenji;
-  lapelRight.visible = !isKenji;
+  lapelLeft.visible = !isKenji && !isSophia;
+  lapelRight.visible = !isKenji && !isSophia;
   torso.add(lapelLeft, lapelRight);
 
   // Rounded anatomical coat shoulders
@@ -645,14 +653,14 @@ export function createJulianCharacterRig(options?: {
   );
   collar.rotation.y = Math.PI;
   collar.position.set(0, 0.50, 0.01);
-  collar.visible = !isKenji;
+  collar.visible = !isKenji && !isSophia;
   torso.add(collar);
 
   // Circular silver medallion pendant (or Ira's Investigator ID Lanyard Badge) on chest (-Z front)
   const locket = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.008, 14), locketMat);
   locket.rotation.x = Math.PI / 2;
   locket.position.set(0, 0.34, -0.122);
-  locket.visible = !isKenji && !isIra;
+  locket.visible = !isKenji && !isIra && !isSophia;
   torso.add(locket);
 
   if (isIra) {
@@ -724,8 +732,36 @@ export function createJulianCharacterRig(options?: {
   );
   emfAntenna.position.set(-0.02, 0.10, 0);
   emfGroup.add(emfAntenna);
-  emfGroup.visible = !isKenji && !isIra;
+  emfGroup.visible = !isKenji && !isIra && !isSophia;
   torso.add(emfGroup);
+
+  if (isSophia) {
+    // Sleek black crossbody sling pack across chest (-Z front) matching turnaround sheet
+    const slingPack = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.048, 0.11, 6, 10),
+      new THREE.MeshStandardMaterial({ color: 0x16171a, roughness: 0.48, metalness: 0.18 }),
+    );
+    slingPack.position.set(-0.072, 0.17, -0.132);
+    slingPack.rotation.z = 0.88;
+    slingPack.scale.set(1.0, 1.0, 0.7);
+    torso.add(slingPack);
+
+    // Clipped ID badge on left hip & field radio on right hip
+    const hipBadge = new THREE.Mesh(
+      new THREE.BoxGeometry(0.042, 0.068, 0.008),
+      new THREE.MeshStandardMaterial({ color: 0xd9e0e8, roughness: 0.5 }),
+    );
+    hipBadge.position.set(-0.19, -0.05, -0.06);
+    hipBadge.rotation.y = 0.25;
+    pelvis.add(hipBadge);
+
+    const hipRadio = new THREE.Mesh(
+      new THREE.BoxGeometry(0.044, 0.11, 0.032),
+      new THREE.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.6, metalness: 0.3 }),
+    );
+    hipRadio.position.set(0.185, 0.03, 0.04);
+    pelvis.add(hipRadio);
+  }
 
   if (isKenji) {
     // Kangaroo front hoodie pocket
@@ -805,7 +841,7 @@ export function createJulianCharacterRig(options?: {
   pouchTie.rotation.x = Math.PI / 2;
   pouchTie.position.set(-0.012, 0.032, -0.122);
   satchelGroup.add(pouchTie);
-  satchelGroup.visible = !isKenji;
+  satchelGroup.visible = !isKenji && !isSophia;
   pelvis.add(satchelGroup);
 
   // Decorative Hip Lantern Clip (small brass hook at front-left belt)
@@ -838,15 +874,15 @@ export function createJulianCharacterRig(options?: {
   const coatTailBack = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.56, 0.045), coatMat);
   coatTailBack.position.set(0, -0.25, 0.118);
   coatTailBack.castShadow = true;
-  coatTailBack.visible = !isKenji && !isIra;
+  coatTailBack.visible = !isKenji && !isIra && !isSophia;
   torso.add(coatTailBack);
 
   const coatTailLeft = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.52, 0.22), coatMat);
   coatTailLeft.position.set(-0.145, -0.23, 0.0);
-  coatTailLeft.visible = !isKenji && !isIra;
+  coatTailLeft.visible = !isKenji && !isIra && !isSophia;
   const coatTailRight = coatTailLeft.clone();
   coatTailRight.position.x = 0.145;
-  coatTailRight.visible = !isKenji && !isIra;
+  coatTailRight.visible = !isKenji && !isIra && !isSophia;
   torso.add(coatTailLeft, coatTailRight);
 
   // Neck & 20-year-old head facing -Z
@@ -862,11 +898,11 @@ export function createJulianCharacterRig(options?: {
   headPivot.add(neck);
 
   const headMat = new THREE.MeshStandardMaterial({
-    map: isIra ? getIraFaceTexture() : getJulianFaceTexture(),
+    map: isIra || isSophia ? getIraFaceTexture() : getJulianFaceTexture(),
     roughness: 0.72,
   });
   const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.125, 18, 16), headMat);
-  headMesh.scale.set(isIra ? 0.89 : 0.92, 1.06, 0.96);
+  headMesh.scale.set(isIra || isSophia ? 0.89 : 0.92, 1.06, 0.96);
   // Rotate sphere so UV center (u=0.5, +X by default in Three.js SphereGeometry) faces -Z!
   headMesh.rotation.y = Math.PI / 2;
   headMesh.position.y = 0.175;
@@ -874,12 +910,12 @@ export function createJulianCharacterRig(options?: {
   headPivot.add(headMesh);
 
   // Rounded lower jaw/chin, 3D nose bridge & ears for natural human silhouette
-  const jaw = new THREE.Mesh(new THREE.CapsuleGeometry(isIra ? 0.038 : 0.044, 0.028, 6, 10), skinMat);
+  const jaw = new THREE.Mesh(new THREE.CapsuleGeometry(isIra || isSophia ? 0.038 : 0.044, 0.028, 6, 10), skinMat);
   jaw.rotation.z = Math.PI / 2;
   jaw.position.set(0, 0.098, -0.042);
   headPivot.add(jaw);
 
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(isIra ? 0.014 : 0.016, 0.04, 6), skinMat);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(isIra || isSophia ? 0.014 : 0.016, 0.04, 6), skinMat);
   nose.rotation.x = -Math.PI / 2.3;
   nose.position.set(0, 0.168, -0.123);
   headPivot.add(nose);
@@ -901,7 +937,27 @@ export function createJulianCharacterRig(options?: {
   hairCrown.rotation.x = -0.22;
   headPivot.add(hairCrown);
 
-  if (isIra) {
+  if (isSophia) {
+    // Sleek pulled-back hair + ponytail with band matching turnaround sheet
+    const hairBackCap = new THREE.Mesh(new THREE.SphereGeometry(0.118, 12, 10), hairMat);
+    hairBackCap.scale.set(0.95, 0.98, 0.78);
+    hairBackCap.position.set(0, 0.175, 0.056);
+    headPivot.add(hairBackCap);
+
+    const ponyTie = new THREE.Mesh(
+      new THREE.TorusGeometry(0.028, 0.008, 6, 10),
+      new THREE.MeshStandardMaterial({ color: 0x101012, roughness: 0.7 }),
+    );
+    ponyTie.position.set(0, 0.178, 0.145);
+    ponyTie.rotation.x = 0.25;
+    headPivot.add(ponyTie);
+
+    const ponytail = new THREE.Mesh(new THREE.CapsuleGeometry(0.034, 0.19, 6, 10), hairMat);
+    ponytail.position.set(0, 0.095, 0.175);
+    ponytail.rotation.x = 0.22;
+    ponytail.castShadow = true;
+    headPivot.add(ponytail);
+  } else if (isIra) {
     // Flowing collar-length back hair volume + left/right face-framing wavy locks resting on blazer shoulders
     const backLob = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.136, 0.24, 14, 1, false, -Math.PI * 0.65, Math.PI * 1.3), hairMat);
     backLob.position.set(0, 0.11, 0.022);
@@ -1071,27 +1127,47 @@ export function createJulianCharacterRig(options?: {
   }
 
   // Articulated Legs & Boots
+  const tightsMat = isSophia
+    ? new THREE.MeshStandardMaterial({ color: 0x2d2523, roughness: 0.78 })
+    : trouserMat;
+
   const makeLeg = (xOffset: number) => {
     const hip = new THREE.Group();
     hip.position.set(xOffset, -0.03, 0);
     pelvis.add(hip);
 
-    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.33, 6, 10), trouserMat);
-    thigh.position.y = -0.22;
-    thigh.castShadow = true;
-    hip.add(thigh);
+    if (isSophia) {
+      // Leather utility shorts cuff + sheer dark tights below
+      const shortsLeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.09, 6, 10), trouserMat);
+      shortsLeg.position.y = -0.09;
+      shortsLeg.castShadow = true;
+      hip.add(shortsLeg);
 
-    // Side cargo pocket on outer thigh
+      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.057, 0.25, 6, 10), tightsMat);
+      thigh.position.y = -0.25;
+      thigh.castShadow = true;
+      hip.add(thigh);
+    } else {
+      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.33, 6, 10), trouserMat);
+      thigh.position.y = -0.22;
+      thigh.castShadow = true;
+      hip.add(thigh);
+    }
+
+    // Side cargo pocket on outer thigh (higher on Sophia's shorts)
     const sideSign = xOffset < 0 ? -1 : 1;
-    const cargoPocket = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.11, 0.085), trouserMat);
-    cargoPocket.position.set(sideSign * 0.056, -0.23, 0.005);
+    const cargoPocket = new THREE.Mesh(
+      new THREE.BoxGeometry(0.024, isSophia ? 0.075 : 0.11, isSophia ? 0.075 : 0.085),
+      trouserMat,
+    );
+    cargoPocket.position.set(sideSign * (isSophia ? 0.062 : 0.056), isSophia ? -0.09 : -0.23, 0.005);
     hip.add(cargoPocket);
 
     const knee = new THREE.Group();
     knee.position.y = -0.44;
     hip.add(knee);
 
-    const calf = new THREE.Mesh(new THREE.CapsuleGeometry(0.050, 0.30, 6, 10), trouserMat);
+    const calf = new THREE.Mesh(new THREE.CapsuleGeometry(isSophia ? 0.047 : 0.050, 0.30, 6, 10), tightsMat);
     calf.position.y = -0.195;
     calf.castShadow = true;
     knee.add(calf);

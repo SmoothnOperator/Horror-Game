@@ -694,4 +694,40 @@ describe('The Tether Core Systems', () => {
     );
     room.stopLoop();
   });
+
+  it('supports selecting Sophia (20) with Steel Nerves sanity and sprint perks', () => {
+    const sophiaDef = getCharacterDef('sophia');
+    assert.equal(sophiaDef.name, 'Sophia');
+    assert.equal(sophiaDef.age, 20);
+    assert.equal(sophiaDef.modifiers.sanityDrainMult, 0.75);
+    assert.equal(sophiaDef.modifiers.sprintStaminaDrainMult, 0.85);
+
+    const p = createGuestUser('SophiaPlayer');
+    const room = new GameRoom('SOP001', p.user.id, 'normal', null);
+    room.addPlayer(p.user.id, p.user.username);
+    assert.equal(room.setCharacter(p.user.id, 'sophia').ok, true);
+    room.startMatch();
+
+    const state = room.players.get(p.user.id)!;
+    assert.equal(state.characterId, 'sophia');
+
+    // Step 1s sprinting straight ahead: baseline drain is 24/s -> Sophia (0.85x) drains 20.4/s (79.6 left)
+    room.queueInput(p.user.id, {
+      seq: 1,
+      forward: 1,
+      right: 0,
+      yaw: 0,
+      pitch: 0,
+      sprint: true,
+      crouch: false,
+      lanternOn: true,
+      aiming: false,
+    });
+    room.stepSimulation(1.0);
+    assert.ok(
+      state.stamina > 79.0 && state.stamina < 80.2,
+      `Expected ~79.6 stamina with Steel Nerves 0.85x sprint drain, got ${state.stamina}`,
+    );
+    room.stopLoop();
+  });
 });

@@ -1,4 +1,4 @@
-export const CHARACTER_IDS = ['julian_vance', 'kenji', 'ira'] as const;
+export const CHARACTER_IDS = ['julian_vance', 'kenji', 'ira', 'sophia'] as const;
 
 export type CharacterId = (typeof CHARACTER_IDS)[number];
 
@@ -123,6 +123,31 @@ export const CHARACTER_CATALOG: Record<CharacterId, CharacterDefinition> = {
       startingSaltCharges: 3,
     },
   },
+  sophia: {
+    id: 'sophia',
+    name: 'Sophia',
+    age: 20,
+    title: 'The Field Tactician',
+    bio: 'A sharp 20-year-old investigator in a black leather jacket and combat boots, carrying a crossbody sling bag, field radio, and steady focus through the dark.',
+    outfitSummary:
+      'Black leather biker jacket over dark tee, crossbody sling bag, leather utility shorts with hip radio & ID badge, sheer dark tights & black lace-up combat boots',
+    weaponName: 'Silver-Salt Revolver',
+    perkName: 'Steel Nerves',
+    perkDescription: '25% slower sanity drain & 15% slower sprint stamina drain.',
+    perkShortSummary: '-25% Sanity Drain · -15% Sprint Drain',
+    accentHex: '#b86f8c',
+    portraitUrl: 'characters/sophia-portrait.jpg',
+    customModelUrl: null,
+    modifiers: {
+      veilTetherDrainMult: 1.0,
+      recallTetherBonus: 0,
+      sanityDrainMult: 0.75,
+      sprintStaminaDrainMult: 0.85,
+      batteryDrainMult: 1.0,
+      crouchSpeedMult: 1.0,
+      startingSaltCharges: 2,
+    },
+  },
 };
 
 export interface CharacterVoiceLines {
@@ -192,6 +217,22 @@ export const CHARACTER_VOICE_LINES: Record<CharacterId, CharacterVoiceLines> = {
     ringBell: 'Ringing the Recall Bell—come back to the light!',
     pingDefault: 'Follow my lantern—over here!',
     pingDanger: 'Entity ahead! Keep your distance!',
+  },
+  sophia: {
+    enterHouse: 'Check your gear and stay tight—nothing gets past us tonight.',
+    enterVeil: 'Crossing into The Veil. Hold the circle and keep my body safe.',
+    returnBody: 'Back in the house. Staying calm saved my neck.',
+    pickupRelic: 'Relic secured! Bringing it straight back to the Seance Circle.',
+    anchorRelic: 'Relic anchored—the room feels lighter already.',
+    grandmotherNote: '3:14 AM... she wrote down every warning before the manor was sealed.',
+    lowSanity: 'Hold it together, Sophia. Focus on the exits, not the whispers.',
+    staggerWatcher: 'Hit confirmed! It is staggered—move now!',
+    reloading: 'Reloading—cover my angle!',
+    dryFire: 'Dry click! Out of silver rounds!',
+    pourSalt: 'Salt barrier down. It cannot slip past this.',
+    ringBell: 'Ringing the Recall Bell—fall back to your bodies!',
+    pingDefault: 'On my marker—regroup here.',
+    pingDanger: 'Movement ahead! Weapons up!',
   },
 };
 

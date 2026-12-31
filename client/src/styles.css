@@ -1685,8 +1685,8 @@ button.primary:hover::after {
 
 .char-picker-row.compact {
   margin-top: 8px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  max-width: 500px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-width: 620px;
 }
 
 .char-picker-btn {

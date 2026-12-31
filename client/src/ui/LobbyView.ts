@@ -755,7 +755,7 @@ function renderCharacterPicker(selectedId: CharacterId, compact = false): string
           loading="lazy"
         />
         <span class="char-picker-meta">
-          <span class="char-picker-name">${escapeHtml(c.name)}</span>
+          <span class="char-picker-name">${escapeHtml(c.name.split(' ')[0])}</span>
           <span class="char-picker-age">${c.age} YRS</span>
         </span>
       </button>`;
