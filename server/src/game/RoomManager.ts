@@ -71,7 +71,7 @@ export class RoomManager {
 
     const alreadyIn = room.players.has(userId);
     if (!alreadyIn && room.players.size >= GAME_CONSTANTS.MAX_PLAYERS) {
-      return { ok: false, error: 'Room is full (4/4 players).' };
+      return { ok: false, error: `Room is full (${GAME_CONSTANTS.MAX_PLAYERS}/${GAME_CONSTANTS.MAX_PLAYERS} players).` };
     }
     if (!alreadyIn && room.status === 'playing') {
       return { ok: false, error: 'Match already in progress.' };

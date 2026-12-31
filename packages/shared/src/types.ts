@@ -242,7 +242,7 @@ export interface AuthUserSummary {
 export const GAME_CONSTANTS = {
   SERVER_TICK_HZ: 20,
   TICK_MS: 50,
-  MAX_PLAYERS: 4,
+  MAX_PLAYERS: 6,
   PLAYER_RADIUS: 0.42,
   WALK_SPEED: 3.8,
   SPRINT_SPEED: 6.2,

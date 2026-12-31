@@ -13,7 +13,7 @@ import {
 import type { LobbyRoomHub } from "../ws/lobby-gateway.js";
 
 const createLobbySchema = z.object({
-  maxPlayers: z.number().int().min(2).max(4).optional(),
+  maxPlayers: z.number().int().min(2).max(6).optional(),
   region: z.string().trim().min(2).max(32).default("global"),
   seed: z.string().trim().min(4).max(32).optional(),
 });
@@ -47,12 +47,12 @@ export async function registerLobbyRoutes(
       preHandler: requireAuth,
       schema: {
         tags: ["Lobbies"],
-        summary: "Create a 2-4 player co-op lobby with room code and run seed",
+        summary: "Create a 2-6 player co-op lobby with room code and run seed",
         security: [{ bearerAuth: [] }],
         body: {
           type: "object",
           properties: {
-            maxPlayers: { type: "integer", minimum: 2, maximum: 4 },
+            maxPlayers: { type: "integer", minimum: 2, maximum: 6 },
             region: { type: "string" },
             seed: { type: "string" },
           },

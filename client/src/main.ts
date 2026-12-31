@@ -628,6 +628,27 @@ const lobbyHandlers: LobbyHandlers = {
   onToggleRole: (role: 'investigator' | 'watcher') => {
     socket?.emit('room:set_role', { role });
   },
+  onToggleVoice: () => {
+    if (!voiceClient || !session) return;
+    if (voiceClient.enabled) {
+      voiceClient.dispose();
+      if (socket) voiceClient = new ProximityVoiceClient(socket);
+      toasts.push('Voice mic muted.', 'info');
+      renderUI();
+    } else {
+      void voiceClient.enableMic().then((ok) => {
+        if (ok && snapshot && session && voiceClient) {
+          for (const p of snapshot.players) {
+            if (p.userId !== session.user.id) void voiceClient.callPeer(p.userId);
+          }
+          toasts.push('Voice mic enabled.', 'ok');
+        } else {
+          toasts.push('Could not access microphone.', 'warn');
+        }
+        renderUI();
+      });
+    }
+  },
   onSelectCharacter: (characterId: CharacterId) => {
     const validId = getCharacterDef(characterId).id;
     selectedCharacterId = validId;
@@ -867,7 +888,7 @@ function renderUI(): void {
   const isPlaying = snapshot?.status === 'playing';
   document.body.classList.toggle('in-game', isPlaying);
   if (soundToggleBtn) {
-    soundToggleBtn.style.display = 'inline-flex';
+    soundToggleBtn.style.display = snapshot?.status === 'lobby' ? 'none' : 'inline-flex';
   }
   if (teamCredits) {
     teamCredits.style.display = !session ? 'block' : 'none';
@@ -906,7 +927,15 @@ function renderUI(): void {
   if (snapshot.status === 'lobby') {
     vignette.className = '';
     ghostBackdrop.classList.add('visible');
-    lobbyView.renderWaitingRoom(uiRoot, snapshot, session.user.id, lobbyChatMessages, uiError, lobbyHandlers);
+    lobbyView.renderWaitingRoom(
+      uiRoot,
+      snapshot,
+      session.user.id,
+      lobbyChatMessages,
+      uiError,
+      lobbyHandlers,
+      Boolean(voiceClient?.enabled),
+    );
     return;
   }
 

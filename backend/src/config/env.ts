@@ -43,7 +43,7 @@ const envSchema = z.object({
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).default(900),
   REFRESH_TOKEN_TTL_SECONDS: z.coerce.number().int().min(300).default(2_592_000),
   RECONNECT_GRACE_SECONDS: z.coerce.number().int().min(5).default(90),
-  MAX_LOBBY_PLAYERS: z.coerce.number().int().min(2).max(4).default(4),
+  MAX_LOBBY_PLAYERS: z.coerce.number().int().min(2).max(6).default(6),
   MAX_SAVE_PAYLOAD_BYTES: z.coerce.number().int().min(1024).default(524_288),
   MAX_TELEMETRY_BATCH_SIZE: z.coerce.number().int().min(1).max(1000).default(200),
 });

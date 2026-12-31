@@ -1,6 +1,7 @@
 import {
   CHARACTER_LIST,
   DEFAULT_CHARACTER_ID,
+  GAME_CONSTANTS,
   getCharacterDef,
   type AuthUserSummary,
   type CharacterId,
@@ -69,10 +70,13 @@ export interface LobbyHandlers {
   onSignOut: () => void;
   onDeleteAccount: () => void;
   onOpenSettings: () => void;
+  onToggleVoice?: () => void;
 }
 
 export class LobbyView {
   private authMode: 'guest' | 'login' | 'register' = 'login';
+  private meetupRightOpen = true;
+  private meetupMutatorsOpen = false;
   private charModalEl: HTMLElement | null = null;
   private charModalKeyHandler: ((e: KeyboardEvent) => void) | null = null;
 
@@ -693,119 +697,335 @@ export class LobbyView {
     lobbyChat: ChatMessage[],
     error: string,
     handlers: LobbyHandlers,
+    voiceEnabled = false,
   ): void {
+    const maxSlots = GAME_CONSTANTS.MAX_PLAYERS; // 6 members
     const me = snapshot.players.find((p) => p.userId === myUserId);
     const isHost = snapshot.hostId === myUserId;
+    const myChar = getCharacterDef(me?.characterId);
+    const readyCount = snapshot.players.filter((p) => p.ready).length;
+    const hasWatcher = snapshot.players.some((p) => p.role === 'watcher');
+    const modeTag = hasWatcher ? `1v${Math.max(1, maxSlots - 1)} HUNT` : `${maxSlots}-PLAYER CO-OP`;
+    const m = snapshot.mutators;
+    const activeMutCount = Number(m.pitchBlack) + Number(m.noRecallBell) + Number(m.oneLife);
 
-    const slotsHtml = Array.from({ length: 4 }, (_, idx) => {
-      const p = snapshot.players[idx];
-      if (!p) return `<div class="slot-card empty">Waiting for Investigator...</div>`;
+    const orderedPlayers = [...snapshot.players].sort((a, b) => {
+      if (a.userId === snapshot.hostId) return -1;
+      if (b.userId === snapshot.hostId) return 1;
+      if (a.userId === myUserId) return -1;
+      if (b.userId === myUserId) return 1;
+      return a.username.localeCompare(b.username);
+    });
+
+    const stageSlotsHtml = Array.from({ length: maxSlots }, (_, idx) => {
+      const p = orderedPlayers[idx];
+      if (!p) {
+        return `
+          <div class="ff-slot ff-empty ff-pos-${idx}">
+            <button class="ff-invite-slot" data-invite-slot="${idx}" type="button" title="Copy room invite link">
+              <span class="ff-plus-ring">+</span>
+              <span class="ff-slot-label">INVITE</span>
+            </button>
+            <div class="ff-pedestal"></div>
+          </div>`;
+      }
+
       const isWatcher = p.role === 'watcher';
+      const isPlayerHost = p.userId === snapshot.hostId;
+      const isMe = p.userId === myUserId;
       const pChar = getCharacterDef(p.characterId);
+      const roleTag = isWatcher ? 'THE WATCHER' : isPlayerHost ? 'SQUAD LEAD' : pChar.title.toUpperCase();
+
       return `
-        <div class="slot-card ${isWatcher ? 'watcher' : ''}">
-          <div>
-            <div style="font-weight:600;">${escapeHtml(p.username)} ${p.userId === snapshot.hostId ? '👑' : ''}</div>
-            <div style="font-size:0.70rem; font-family:var(--font-mono); color:${isWatcher ? '#ff7c7c' : 'var(--accent-veil)'};">
-              ${isWatcher ? 'THE WATCHER (1v4)' : `${escapeHtml(pChar.name.toUpperCase())} (${pChar.age}) · ${escapeHtml(pChar.perkName.toUpperCase())}`}
-            </div>
+        <div class="ff-slot ff-occupied ff-pos-${idx} ${isWatcher ? 'is-watcher' : ''} ${p.ready ? 'is-ready' : ''} ${isMe ? 'is-me' : ''} ${isPlayerHost ? 'is-host' : ''}">
+          <div class="ff-avatar-wrap" aria-hidden="true">
+            ${isWatcher ? renderWatcherSvg() : renderInvestigatorSvg(idx, pChar.accentHex)}
           </div>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <span style="font-size:0.72rem; font-family:var(--font-mono); color:${p.ready ? 'var(--ok)' : 'var(--muted)'};">
-              ${p.ready ? 'READY' : 'WAIT'}
-            </span>
-            ${isHost && p.userId !== myUserId ? `<button data-kick="${escapeHtml(p.userId)}" style="padding:3px 7px; font-size:0.7rem;">Kick</button>` : ''}
+          <div class="ff-pedestal"></div>
+          <div class="ff-plate">
+            <div class="ff-plate-tag ${isWatcher ? 'watcher' : isPlayerHost ? 'host' : ''}">
+              ${isPlayerHost ? '<span class="ff-crown">♛</span> ' : ''}${escapeHtml(roleTag)}
+            </div>
+            <div class="ff-plate-main">
+              <span class="ff-ready-icon ${p.ready ? 'ready' : ''}" title="${p.ready ? 'Ready' : 'Waiting'}">${p.ready ? '✓' : '•'}</span>
+              <span class="ff-name">${escapeHtml(p.username)}${isMe ? ' <small>(YOU)</small>' : ''}</span>
+              ${isHost && !isMe ? `<button class="ff-kick-x" data-kick="${escapeHtml(p.userId)}" type="button" title="Kick player">×</button>` : ''}
+            </div>
+            ${
+              isMe
+                ? `<button class="ff-mic-pill ${voiceEnabled ? 'on' : ''}" id="ff-mic-btn" type="button" title="Toggle voice microphone">
+                     <span>${voiceEnabled ? 'MIC ON' : 'MIC OFF'}</span>
+                   </button>`
+                : ''
+            }
           </div>
         </div>
       `;
     }).join('');
 
-    const myChar = getCharacterDef(me?.characterId);
+    const rosterRowsHtml = Array.from({ length: maxSlots }, (_, idx) => {
+      const p = orderedPlayers[idx];
+      if (!p) {
+        return `
+          <div class="ff-roster-item empty">
+            <span class="ff-roster-avatar">+</span>
+            <span class="ff-roster-info">
+              <strong>Open Slot ${idx + 1}</strong>
+              <small>Waiting for member...</small>
+            </span>
+            <button class="ff-mini-btn" data-invite-slot="r-${idx}" type="button" title="Copy invite link">+</button>
+          </div>`;
+      }
+      const isWatcher = p.role === 'watcher';
+      const isPlayerHost = p.userId === snapshot.hostId;
+      const isMe = p.userId === myUserId;
+      return `
+        <div class="ff-roster-item ${isWatcher ? 'is-watcher' : ''} ${p.ready ? 'is-ready' : ''}">
+          <span class="ff-roster-avatar ${isWatcher ? 'watcher' : ''}">${isWatcher ? 'W' : escapeHtml(p.username.slice(0, 1).toUpperCase())}</span>
+          <span class="ff-roster-info">
+            <strong>${isPlayerHost ? '♛ ' : ''}${escapeHtml(p.username)}${isMe ? ' (YOU)' : ''}</strong>
+            <small>${isWatcher ? 'The Watcher' : escapeHtml(getCharacterDef(p.characterId).name)} · ${p.ready ? 'READY' : 'WAIT'}</small>
+          </span>
+          ${
+            isHost && !isMe
+              ? `<button class="ff-mini-btn danger" data-kick="${escapeHtml(p.userId)}" type="button" title="Kick">×</button>`
+              : `<span class="ff-dot ${p.ready ? 'ok' : ''}"></span>`
+          }
+        </div>`;
+    }).join('');
 
     const chatHtml = lobbyChat
-      .slice(-5)
-      .map((m) => `<div style="font-size:0.78rem; padding:2px 0;"><strong>${escapeHtml(m.username)}:</strong> ${escapeHtml(m.text)}</div>`)
+      .slice(-24)
+      .map(
+        (msg) => `
+          <div class="ff-chat-msg">
+            <strong>${escapeHtml(msg.username)}:</strong>
+            <span>${escapeHtml(msg.text)}</span>
+          </div>`,
+      )
       .join('');
 
-    const m = snapshot.mutators;
+    const lastMsg = lobbyChat[lobbyChat.length - 1];
+    const tickerHtml = lastMsg
+      ? `<strong>${escapeHtml(lastMsg.username)}:</strong> ${escapeHtml(lastMsg.text)}`
+      : `Share room code <strong>${escapeHtml(snapshot.roomCode)}</strong> to fill all ${maxSlots} slots.`;
 
     root.innerHTML = `
-      <div class="screen">
-        <div class="card">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-            <div>
-              <div class="title" style="font-size:1.55rem;">Seance Lobby</div>
-              <div class="subtitle" style="margin-bottom:0;">Difficulty: ${snapshot.difficulty.toUpperCase()}</div>
-            </div>
-            <div style="display:flex; align-items:center; gap:8px;">
-              <span class="room-code-badge">${escapeHtml(snapshot.roomCode)}</span>
-              <button id="copy-invite-btn" style="padding:7px 11px; font-size:0.78rem;">Copy Invite</button>
-              <button id="leave-btn" style="padding:7px 11px; font-size:0.78rem;">Leave</button>
-            </div>
+      <div class="ff-meetup ${this.meetupRightOpen ? '' : 'right-collapsed'}">
+        <div class="ff-stage-bg" aria-hidden="true">
+          <div class="ff-aurora"></div>
+          <div class="ff-spires"></div>
+          <div class="ff-sigil-ring"></div>
+          <div class="ff-ice-floor">
+            <div class="ff-floor-cracks"></div>
+            <div class="ff-floor-glow"></div>
           </div>
-
-          <div class="slots-grid">${slotsHtml}</div>
-
-          ${
-            me?.role !== 'watcher'
-              ? `<div class="char-lobby-strip" style="--char-accent:${myChar.accentHex};">
-                   <div class="char-lobby-strip-head">
-                     <div>
-                       <strong style="color:#efeae0;">${escapeHtml(myChar.name)} (Age ${myChar.age})</strong>
-                       <span style="color:var(--char-accent); font-family:var(--font-mono); font-size:0.68rem; margin-left:6px;">${escapeHtml(myChar.title.toUpperCase())}</span>
-                       <div style="font-size:0.72rem; color:var(--muted); margin-top:2px;">
-                         Gear: <strong>${escapeHtml(myChar.weaponName)}</strong> [LMB/Space] + Storm Lantern [F] &nbsp;·&nbsp; Perk: <strong style="color:var(--char-accent);">${escapeHtml(myChar.perkName)}</strong> (${escapeHtml(myChar.perkDescription)})
-                       </div>
-                     </div>
-                   </div>
-                   ${renderCharacterPicker(myChar.id, true)}
-                 </div>`
-              : ''
-          }
-
-          <div style="display:flex; gap:14px; font-size:0.78rem; margin-bottom:10px; flex-wrap:wrap; color:var(--muted);">
-            <label title="Start with house lights off until Breaker Box is flipped"><input type="checkbox" id="mut-pitch" ${m.pitchBlack ? 'checked' : ''} ${isHost ? '' : 'disabled'} /> Pitch Black</label>
-            <label title="Disable Recall Bell teammate rescues"><input type="checkbox" id="mut-nobell" ${m.noRecallBell ? 'checked' : ''} ${isHost ? '' : 'disabled'} /> No Recall Bell</label>
-            <label title="Downed players cannot be revived"><input type="checkbox" id="mut-onelife" ${m.oneLife ? 'checked' : ''} ${isHost ? '' : 'disabled'} /> One Life</label>
+          <div class="ff-embers">
+            <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
           </div>
-
-          <div style="background:rgba(0,0,0,0.3); border:1px solid var(--line); padding:8px; margin-bottom:12px;">
-            <div style="min-height:40px; max-height:76px; overflow-y:auto;">${chatHtml || '<div style="font-size:0.75rem; color:#666;">Lobby chat...</div>'}</div>
-            <div class="row" style="margin:6px 0 0;">
-              <input id="lobby-chat-in" placeholder="Message lobby..." maxlength="160" style="padding:6px 8px; font-size:0.8rem;" />
-              <button id="lobby-chat-send" style="padding:6px 12px; font-size:0.8rem;">Send</button>
-            </div>
-          </div>
-
-          <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:0; flex-wrap:wrap;">
-            <span style="font-size:0.7rem; color:var(--muted);">${isHost ? 'Share code → Ready Up → Start' : 'Waiting for host to start...'}</span>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button id="role-btn" title="Switch between Investigator (co-op) and playable Watcher (1v4)">${me?.role === 'watcher' ? 'Switch to Investigator' : 'Play The Watcher (1v4)'}</button>
-              <button id="ready-btn">${me?.ready ? 'Unready' : 'Ready Up'}</button>
-              ${isHost ? '<button id="start-btn" class="primary">Enter The House</button>' : ''}
-            </div>
-          </div>
-          <div class="error-msg">${escapeHtml(error)}</div>
         </div>
+
+        <header class="ff-topbar">
+          <div class="ff-top-left">
+            <div class="ff-profile-chip">
+              <div class="ff-profile-avatar">${escapeHtml((me?.username ?? 'I').slice(0, 1).toUpperCase())}</div>
+              <div class="ff-profile-meta">
+                <strong>${escapeHtml(me?.username ?? 'Investigator')}</strong>
+                <span>${me?.role === 'watcher' ? 'THE WATCHER' : escapeHtml(myChar.name.toUpperCase())} · ${isHost ? 'HOST' : 'MEMBER'}</span>
+              </div>
+            </div>
+            <button id="copy-invite-btn" class="ff-code-chip" type="button" title="Click to copy invite link">
+              <small>ROOM</small>
+              <strong>${escapeHtml(snapshot.roomCode)}</strong>
+              <span class="ff-copy-tag">COPY</span>
+            </button>
+          </div>
+
+          <div class="ff-top-center">
+            <span class="ff-brand">THE CURSED HOTEL</span>
+            <span class="ff-room-pill">MEET-UP ROOM · ${snapshot.players.length}/${maxSlots}</span>
+          </div>
+
+          <div class="ff-top-right">
+            <span class="ff-stat-pill" title="Ready players">${readyCount}/${snapshot.players.length} READY</span>
+            <span class="ff-stat-pill diff">${escapeHtml(snapshot.difficulty.toUpperCase())}</span>
+            <button id="leave-btn" class="ff-leave-btn" type="button">LEAVE</button>
+          </div>
+        </header>
+
+        <nav class="ff-left-rail" aria-label="Room controls">
+          <button id="ff-rail-invite" class="ff-rail-btn" type="button" title="Copy invite link">
+            <span class="ff-rail-ico">+</span>
+            <span>INVITE</span>
+          </button>
+          <button id="ff-rail-hero" class="ff-rail-btn" type="button" title="Inspect & switch character">
+            <span class="ff-rail-ico">♙</span>
+            <span>HERO</span>
+          </button>
+          <button id="role-btn" class="ff-rail-btn ${me?.role === 'watcher' ? 'active-danger' : ''}" type="button" title="Switch between Investigator and The Watcher">
+            <span class="ff-rail-ico">${me?.role === 'watcher' ? '👁' : '◈'}</span>
+            <span>${me?.role === 'watcher' ? 'HUNTER' : 'ROLE'}</span>
+          </button>
+          <button id="ff-mutators-toggle" class="ff-rail-btn ${this.meetupMutatorsOpen ? 'active' : ''}" type="button" title="Match mutators">
+            <span class="ff-rail-ico">⚙</span>
+            <span>RULES${activeMutCount ? ` (${activeMutCount})` : ''}</span>
+          </button>
+          <button id="ff-rail-mic" class="ff-rail-btn ${voiceEnabled ? 'active-ok' : ''}" type="button" title="Toggle voice microphone">
+            <span class="ff-rail-ico">🎙</span>
+            <span>${voiceEnabled ? 'ON' : 'MIC'}</span>
+          </button>
+          <button id="ff-rail-settings" class="ff-rail-btn" type="button" title="Open settings">
+            <span class="ff-rail-ico">☰</span>
+            <span>AUDIO</span>
+          </button>
+        </nav>
+
+        ${
+          this.meetupMutatorsOpen
+            ? `
+          <div class="ff-mutator-popover">
+            <div class="ff-popover-head">
+              <strong>MATCH RULES</strong>
+              <span>${isHost ? 'HOST' : 'VIEW ONLY'}</span>
+            </div>
+            <label title="Start with house lights off until Breaker Box is flipped">
+              <input type="checkbox" id="mut-pitch" ${m.pitchBlack ? 'checked' : ''} ${isHost ? '' : 'disabled'} />
+              <span>Pitch Black</span>
+            </label>
+            <label title="Disable Recall Bell teammate rescues">
+              <input type="checkbox" id="mut-nobell" ${m.noRecallBell ? 'checked' : ''} ${isHost ? '' : 'disabled'} />
+              <span>No Recall Bell</span>
+            </label>
+            <label title="Downed players cannot be revived">
+              <input type="checkbox" id="mut-onelife" ${m.oneLife ? 'checked' : ''} ${isHost ? '' : 'disabled'} />
+              <span>One Life</span>
+            </label>
+          </div>`
+            : ''
+        }
+
+        <main class="ff-squad-stage" aria-label="6-member meetup stage">
+          ${stageSlotsHtml}
+        </main>
+
+        <aside class="ff-right-rail">
+          <button id="ff-right-toggle" class="ff-collapse-btn" type="button" title="Toggle squad panel">
+            ${this.meetupRightOpen ? '›' : '‹'}
+          </button>
+          <div class="ff-right-inner">
+            <div class="ff-panel-head">
+              <span>SQUAD ROSTER</span>
+              <strong>${snapshot.players.length}/${maxSlots}</strong>
+            </div>
+            <div class="ff-roster-list">${rosterRowsHtml}</div>
+
+            <div class="ff-panel-head" style="margin-top:10px;">
+              <span>LOBBY CHAT</span>
+              <small>${lobbyChat.length}</small>
+            </div>
+            <div class="ff-chat-box">
+              <div class="ff-chat-scroll" id="ff-chat-scroll">
+                ${chatHtml || '<div class="ff-chat-empty">Say hello to your squad...</div>'}
+              </div>
+              <div class="ff-chat-input-row">
+                <input id="lobby-chat-in" placeholder="Message squad..." maxlength="160" />
+                <button id="lobby-chat-send" type="button">SEND</button>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <footer class="ff-bottombar">
+          <div class="ff-bottom-left">
+            <div class="ff-ticker">${tickerHtml}</div>
+            ${error ? `<div class="ff-error-pill">${escapeHtml(error)}</div>` : ''}
+          </div>
+
+          <div class="ff-bottom-right">
+            <div class="ff-mode-card">
+              <div class="ff-mode-icon">☤</div>
+              <div>
+                <div class="ff-mode-title">${escapeHtml(snapshot.difficulty.toUpperCase())}</div>
+                <div class="ff-mode-sub">${escapeHtml(modeTag)} · ${snapshot.players.length}/${maxSlots}</div>
+              </div>
+            </div>
+            <button id="ready-btn" class="ff-ready-btn ${me?.ready ? 'is-ready' : ''}" type="button">
+              ${me?.ready ? 'READY ✓' : 'READY'}
+            </button>
+            ${
+              isHost
+                ? `<button id="start-btn" class="ff-start-btn" type="button">ENTER HOTEL</button>`
+                : ''
+            }
+          </div>
+        </footer>
       </div>
     `;
 
-    root.querySelectorAll('[data-select-char]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const cid = (btn as HTMLElement).dataset.selectChar as CharacterId | undefined;
-        if (cid) {
-          this.openCharacterModal(cid, myChar.id, (chosenId) => {
-            handlers.onSelectCharacter(chosenId);
-          });
-        }
+    const chatScroll = root.querySelector('#ff-chat-scroll') as HTMLElement | null;
+    if (chatScroll) chatScroll.scrollTop = chatScroll.scrollHeight;
+
+    const copyInvite = async (triggerEl?: HTMLElement | null) => {
+      const url = `${window.location.origin}${window.location.pathname}?room=${snapshot.roomCode}`;
+      try {
+        await navigator.clipboard.writeText(url);
+      } catch {
+        // Ignore clipboard errors in headless/restricted contexts
+      }
+      if (triggerEl) {
+        const tag = triggerEl.querySelector('.ff-copy-tag, .ff-slot-label') as HTMLElement | null;
+        const target = tag ?? triggerEl;
+        const prev = target.textContent;
+        target.textContent = 'COPIED!';
+        window.setTimeout(() => {
+          target.textContent = prev;
+        }, 1200);
+      }
+    };
+
+    root.querySelector('#copy-invite-btn')?.addEventListener('click', (e) => {
+      void copyInvite(e.currentTarget as HTMLElement);
+    });
+    root.querySelector('#ff-rail-invite')?.addEventListener('click', (e) => {
+      void copyInvite(e.currentTarget as HTMLElement);
+    });
+    root.querySelectorAll('[data-invite-slot]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        void copyInvite(e.currentTarget as HTMLElement);
       });
     });
+
+    root.querySelector('#ff-rail-hero')?.addEventListener('click', () => {
+      this.openCharacterModal(myChar.id, myChar.id, (chosenId) => {
+        handlers.onSelectCharacter(chosenId);
+      });
+    });
+
     root.querySelectorAll('[data-kick]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const uid = (btn as HTMLElement).dataset.kick;
         if (uid) handlers.onKickPlayer(uid);
       });
     });
+
+    root.querySelector('#ff-mutators-toggle')?.addEventListener('click', () => {
+      this.meetupMutatorsOpen = !this.meetupMutatorsOpen;
+      this.renderWaitingRoom(root, snapshot, myUserId, lobbyChat, error, handlers, voiceEnabled);
+    });
+    root.querySelector('#ff-right-toggle')?.addEventListener('click', () => {
+      this.meetupRightOpen = !this.meetupRightOpen;
+      this.renderWaitingRoom(root, snapshot, myUserId, lobbyChat, error, handlers, voiceEnabled);
+    });
+    root.querySelector('#ff-rail-settings')?.addEventListener('click', () => {
+      handlers.onOpenSettings();
+    });
+    root.querySelector('#ff-mic-btn')?.addEventListener('click', () => {
+      handlers.onToggleVoice?.();
+    });
+    root.querySelector('#ff-rail-mic')?.addEventListener('click', () => {
+      handlers.onToggleVoice?.();
+    });
+
     if (isHost) {
       root.querySelector('#mut-pitch')?.addEventListener('change', (e) =>
         handlers.onSetMutators({ pitchBlack: (e.target as HTMLInputElement).checked }),
@@ -817,8 +1037,10 @@ export class LobbyView {
         handlers.onSetMutators({ oneLife: (e.target as HTMLInputElement).checked }),
       );
     }
-    const chatIn = root.querySelector('#lobby-chat-in') as HTMLInputElement;
+
+    const chatIn = root.querySelector('#lobby-chat-in') as HTMLInputElement | null;
     const sendChat = () => {
+      if (!chatIn) return;
       const text = chatIn.value.trim();
       if (text) {
         handlers.onSendLobbyChat(text);
@@ -826,18 +1048,10 @@ export class LobbyView {
       }
     };
     root.querySelector('#lobby-chat-send')?.addEventListener('click', sendChat);
-    chatIn.addEventListener('keydown', (e) => {
+    chatIn?.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') sendChat();
     });
-    root.querySelector('#copy-invite-btn')?.addEventListener('click', async (e) => {
-      const url = `${window.location.origin}${window.location.pathname}?room=${snapshot.roomCode}`;
-      try {
-        await navigator.clipboard.writeText(url);
-        (e.currentTarget as HTMLButtonElement).textContent = 'Copied!';
-      } catch {
-        (e.currentTarget as HTMLButtonElement).textContent = snapshot.roomCode;
-      }
-    });
+
     root.querySelector('#role-btn')?.addEventListener('click', () => {
       handlers.onToggleRole(me?.role === 'watcher' ? 'investigator' : 'watcher');
     });
@@ -851,6 +1065,67 @@ export class LobbyView {
       handlers.onLeaveRoom();
     });
   }
+}
+
+function renderInvestigatorSvg(idx: number, accentHex: string): string {
+  const coatColors = ['#1b2330', '#24202c', '#1e2824', '#2b2024', '#222434', '#27231e'];
+  const glowColors = ['#69d2ff', '#ffca57', '#7ee6b2', '#c89bff', '#7db3ff', '#ff9b71'];
+  const coat = coatColors[idx % coatColors.length];
+  const glow = glowColors[idx % glowColors.length] || accentHex;
+  return `
+    <svg class="ff-char-svg" viewBox="0 0 120 230" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="invGlow${idx}" cx="50%" cy="55%" r="50%">
+          <stop offset="0%" stop-color="${glow}" stop-opacity="0.34"/>
+          <stop offset="100%" stop-color="${glow}" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <ellipse cx="60" cy="128" rx="48" ry="86" fill="url(#invGlow${idx})"/>
+      <path d="M44 142 L40 212 L52 212 L57 152 Z" fill="#12141a" stroke="#2c3544" stroke-width="1"/>
+      <path d="M76 142 L80 212 L68 212 L63 152 Z" fill="#12141a" stroke="#2c3544" stroke-width="1"/>
+      <path d="M36 211 L53 211 L54 220 L34 220 Z" fill="#0b0c10"/>
+      <path d="M67 211 L84 211 L86 220 L66 220 Z" fill="#0b0c10"/>
+      <path d="M33 66 C34 55, 48 52, 60 52 C72 52, 86 55, 87 66 L93 154 L72 158 L60 132 L48 158 L27 154 Z" fill="${coat}" stroke="${glow}" stroke-opacity="0.45" stroke-width="1.3"/>
+      <path d="M49 54 L60 88 L71 54 Z" fill="#0e1116"/>
+      <path d="M46 53 L60 66 L74 53" stroke="${glow}" stroke-width="1.4" stroke-opacity="0.8"/>
+      <polygon points="60,72 64.5,79 60,86 55.5,79" fill="${glow}" opacity="0.95"/>
+      <path d="M34 66 L22 126 L33 130 L42 84 Z" fill="${coat}" stroke="#39465a" stroke-width="1"/>
+      <path d="M86 66 L98 122 L87 127 L78 84 Z" fill="${coat}" stroke="#39465a" stroke-width="1"/>
+      <rect x="19" y="128" width="12" height="17" rx="2" fill="#1b1c20" stroke="#ffca57" stroke-width="1.2"/>
+      <circle cx="25" cy="136.5" r="4" fill="#ffdf7a" opacity="0.95"/>
+      <circle cx="25" cy="136.5" r="12" fill="#ffca57" opacity="0.22"/>
+      <path d="M90 124 L106 121 L107 126 L94 129 L93 135 L89 135 Z" fill="#8b97a8"/>
+      <circle cx="60" cy="34" r="15" fill="#d9c2ae"/>
+      <path d="M44 33 C45 14, 75 14, 76 33 C72 22, 48 22, 44 33 Z" fill="#171314"/>
+      <circle cx="55" cy="34" r="1.6" fill="#18202c"/>
+      <circle cx="65" cy="34" r="1.6" fill="#18202c"/>
+      <path d="M36 62 C44 54, 76 54, 84 62" stroke="${glow}" stroke-width="2" stroke-opacity="0.55" stroke-linecap="round"/>
+    </svg>`;
+}
+
+function renderWatcherSvg(): string {
+  return `
+    <svg class="ff-char-svg ff-watcher-svg" viewBox="0 0 130 245" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="watcherAura" cx="50%" cy="48%" r="50%">
+          <stop offset="0%" stop-color="#ff2e3b" stop-opacity="0.45"/>
+          <stop offset="100%" stop-color="#ff2e3b" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <ellipse cx="65" cy="122" rx="56" ry="102" fill="url(#watcherAura)"/>
+      <path d="M65 20 C35 30, 22 72, 18 222 L38 206 L52 228 L65 202 L78 228 L92 206 L112 222 C108 72, 95 30, 65 20 Z" fill="#0d0507" stroke="#b81d2b" stroke-width="1.6" stroke-opacity="0.75"/>
+      <path d="M40 90 Q65 110 90 90" stroke="#ff3b4a" stroke-opacity="0.35" stroke-width="1.5"/>
+      <path d="M36 122 Q65 142 94 122" stroke="#ff3b4a" stroke-opacity="0.28" stroke-width="1.4"/>
+      <path d="M32 154 Q65 174 98 154" stroke="#ff3b4a" stroke-opacity="0.22" stroke-width="1.3"/>
+      <ellipse cx="65" cy="48" rx="18" ry="22" fill="#050203"/>
+      <ellipse cx="58" cy="46" rx="4.2" ry="2.2" fill="#ff3b4a"/>
+      <ellipse cx="72" cy="46" rx="4.2" ry="2.2" fill="#ff3b4a"/>
+      <circle cx="58" cy="46" r="6" fill="#ff2e3b" opacity="0.25"/>
+      <circle cx="72" cy="46" r="6" fill="#ff2e3b" opacity="0.25"/>
+      <polygon points="65,4 70,18 60,18" fill="#ff3b4a" opacity="0.75"/>
+      <polygon points="44,14 52,24 41,25" fill="#d92434" opacity="0.6"/>
+      <polygon points="86,14 89,25 78,24" fill="#d92434" opacity="0.6"/>
+    </svg>`;
 }
 
 function renderCharacterPicker(selectedId: CharacterId, compact = false): string {

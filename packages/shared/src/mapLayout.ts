@@ -138,6 +138,8 @@ export const PLAYER_SPAWNS: Vec3[] = [
   { x: 1.6, y: 0, z: 11.2 },
   { x: -1.6, y: 0, z: 9.2 },
   { x: 1.6, y: 0, z: 9.2 },
+  { x: -2.4, y: 0, z: 10.2 },
+  { x: 2.4, y: 0, z: 10.2 },
 ];
 
 export const RELIC_SPAWNS: Array<{ id: string; label: string; pos: Vec3 }> = [
