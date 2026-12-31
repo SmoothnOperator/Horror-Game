@@ -49,12 +49,12 @@ export const REVOLVER_CONFIG = {
 export const CHARACTER_CATALOG: Record<CharacterId, CharacterDefinition> = {
   julian_vance: {
     id: 'julian_vance',
-    name: 'Julian Vance',
+    name: 'Alex',
     age: 20,
     title: 'The Estranged Heir',
     bio: "Mrs. Vance's 20-year-old grandson who returned to the sealed manor searching for answers behind his childhood astral nightmares.",
     outfitSummary:
-      'Weathered charcoal wool overcoat, dark hoodie, silver medallion, chest EMF radio, brown leather satchel, salt pouch, brass hip lantern & right-thigh revolver holster',
+      'Olive canvas zip jacket over charcoal crewneck tee, brown leather belt, dark navy chinos & brown lace-up leather boots',
     weaponName: 'Silver-Salt Revolver',
     perkName: 'Bloodline Tether',
     perkDescription: '20% slower Tether Integrity drain in The Veil & +5 Tether restored on return.',
@@ -224,7 +224,7 @@ export const JULIAN_VOICE_LINES: CharacterVoiceLines = {
   pickupRelic: 'Got an anchor relic! Bringing it back to the Seance Circle!',
   anchorRelic: "Relic anchored—the manor's grip is weakening.",
   grandmotherNote: "Grandmother's handwriting... 3:14 AM. She knew what was waiting in the dark.",
-  lowSanity: "Keep it together, Julian... the walls aren't breathing, stay focused.",
+  lowSanity: "Keep it together, Alex... the walls aren't breathing, stay focused.",
   staggerWatcher: 'Direct hit! Silver-salt staggered it—move while it recoils!',
   reloading: 'Reloading silver-salt cylinder...',
   dryFire: "Click—cylinder's dry! Out of silver rounds!",

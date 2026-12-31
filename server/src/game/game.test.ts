@@ -518,9 +518,9 @@ describe('The Tether Core Systems', () => {
     room.stopLoop();
   });
 
-  it('assigns Julian Vance (20) with Bloodline Tether Veil resistance and recall bonus', () => {
+  it('assigns Alex (20) with Bloodline Tether Veil resistance and recall bonus', () => {
     const julianDef = getCharacterDef('julian_vance');
-    assert.equal(julianDef.name, 'Julian Vance');
+    assert.equal(julianDef.name, 'Alex');
     assert.equal(julianDef.age, 20);
     assert.equal(julianDef.modifiers.veilTetherDrainMult, 0.8);
 
