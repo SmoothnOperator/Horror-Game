@@ -630,22 +630,37 @@ const lobbyHandlers: LobbyHandlers = {
     if (!voiceClient || !session) return;
     if (voiceClient.enabled) {
       voiceClient.dispose();
-      if (socket) voiceClient = new ProximityVoiceClient(socket);
+      if (socket) {
+        const prevSpeaker = voiceClient.speakerEnabled;
+        voiceClient = new ProximityVoiceClient(socket);
+        voiceClient.setSpeakerEnabled(prevSpeaker);
+      }
       toasts.show('Voice mic muted.');
       renderUI();
     } else {
-      void voiceClient.enableMic().then((ok) => {
-        if (ok && snapshot && session && voiceClient) {
+      void voiceClient.enableMicWithResult().then((res) => {
+        if (res.ok && snapshot && session && voiceClient) {
           for (const p of snapshot.players) {
             if (p.userId !== session.user.id) void voiceClient.callPeer(p.userId);
           }
-          toasts.show('Voice mic enabled.');
+          toasts.show('Microphone permission granted. Voice chat is ON.');
         } else {
-          toasts.show('Could not access microphone.');
+          toasts.show(res.error ?? 'Could not access microphone.', 5500);
         }
         renderUI();
       });
     }
+  },
+  onToggleSpeaker: () => {
+    if (!voiceClient) return;
+    const next = voiceClient.toggleSpeaker();
+    if (next) {
+      audio.unlock();
+      toasts.show('Squad speaker ON.');
+    } else {
+      toasts.show('Squad speaker muted.');
+    }
+    renderUI();
   },
   onSelectCharacter: (characterId: CharacterId) => {
     const validId = getCharacterDef(characterId).id;
@@ -933,6 +948,7 @@ function renderUI(): void {
       uiError,
       lobbyHandlers,
       Boolean(voiceClient?.enabled),
+      voiceClient?.speakerEnabled ?? true,
     );
     return;
   }

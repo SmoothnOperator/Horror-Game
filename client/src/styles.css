@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   --bg: #070809;
   --surface: rgba(11, 12, 14, 0.78);
   --surface-solid: rgba(10, 11, 13, 0.94);
@@ -2518,22 +2518,21 @@ html[data-perf="ultra"] *::after {
 
 .ff-bg-photo {
   position: absolute;
-  inset: -24px;
-  width: calc(100% + 48px);
-  height: calc(100% + 48px);
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
   object-position: center 44%;
-  filter: blur(6px) brightness(0.42) contrast(1.08) saturate(1.1);
-  opacity: 0.92;
-  transform: scale(1.02);
+  filter: brightness(0.62) contrast(1.06) saturate(1.08);
+  opacity: 0.96;
 }
 
 .ff-bg-vignette {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 68% 60% at 50% 42%, rgba(28, 6, 8, 0.16) 0%, rgba(7, 5, 6, 0.62) 72%, rgba(4, 4, 5, 0.9) 100%),
-    linear-gradient(180deg, rgba(5, 4, 5, 0.68) 0%, rgba(5, 4, 5, 0.12) 26%, rgba(5, 4, 5, 0.28) 70%, rgba(5, 4, 5, 0.88) 100%);
+    radial-gradient(ellipse 75% 68% at 50% 42%, rgba(28, 6, 8, 0.08) 0%, rgba(7, 5, 6, 0.45) 74%, rgba(4, 4, 5, 0.82) 100%),
+    linear-gradient(180deg, rgba(5, 4, 5, 0.56) 0%, rgba(5, 4, 5, 0.05) 26%, rgba(5, 4, 5, 0.16) 72%, rgba(5, 4, 5, 0.84) 100%);
 }
 
 .ff-aurora {
@@ -3033,20 +3032,34 @@ html[data-perf="ultra"] *::after {
   cursor: pointer;
 }
 
-.ff-mic-pill {
-  padding: 2px 8px;
-  font-family: var(--font-mono);
-  font-size: 0.56rem;
-  letter-spacing: 0.1em;
+.ff-voice-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
   background: rgba(11, 12, 14, 0.9);
   border: 1px solid var(--line-strong);
+}
+
+.ff-voice-sep {
+  color: rgba(230, 224, 212, 0.35);
+  font-size: 0.64rem;
+}
+
+.ff-mic-pill {
+  padding: 2px 5px;
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.08em;
+  background: transparent;
+  border: none;
   color: var(--muted);
   cursor: pointer;
 }
+.ff-mic-pill:hover { color: var(--text); }
 .ff-mic-pill.on {
-  background: rgba(24, 58, 30, 0.88);
-  border-color: var(--ok);
-  color: #d6f0da;
+  color: #a9e0b1;
+  font-weight: 600;
 }
 
 /* RIGHT COLLAPSIBLE ROSTER + CHAT PANEL */

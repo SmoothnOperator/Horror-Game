@@ -10,12 +10,13 @@ export class ProximityVoiceClient {
   private readonly audioEls = new Map<string, HTMLAudioElement>();
   private localStream: MediaStream | null = null;
   public enabled = false;
+  public speakerEnabled = true;
 
   constructor(socket: GameSocket) {
     this.socket = socket;
 
     socket.on('rtc:offer', async ({ fromUserId, sdp }) => {
-      if (!this.localStream) return;
+      if (!this.localStream && !this.speakerEnabled) return;
       const pc = this.ensurePeer(fromUserId);
       await pc.setRemoteDescription(sdp as RTCSessionDescriptionInit);
       const answer = await pc.createAnswer();
@@ -37,17 +38,64 @@ export class ProximityVoiceClient {
   }
 
   public async enableMic(): Promise<boolean> {
-    if (this.localStream) return true;
+    const res = await this.enableMicWithResult();
+    return res.ok;
+  }
+
+  public async enableMicWithResult(): Promise<{ ok: boolean; error?: string }> {
+    if (this.localStream) {
+      this.localStream.getAudioTracks().forEach((t) => { t.enabled = true; });
+      this.enabled = true;
+      return { ok: true };
+    }
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      this.enabled = false;
+      return {
+        ok: false,
+        error: 'Microphone API unavailable. Open the game over HTTPS or localhost.',
+      };
+    }
     try {
       this.localStream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true },
       });
       this.enabled = true;
-      return true;
-    } catch {
+      return { ok: true };
+    } catch (err) {
       this.enabled = false;
-      return false;
+      const name = err instanceof DOMException ? err.name : '';
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        return {
+          ok: false,
+          error: 'Microphone permission denied. Please allow mic access in your browser settings.',
+        };
+      }
+      if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        return {
+          ok: false,
+          error: 'No microphone device found.',
+        };
+      }
+      return {
+        ok: false,
+        error: 'Could not access microphone.',
+      };
     }
+  }
+
+  public setSpeakerEnabled(enabled: boolean): void {
+    this.speakerEnabled = enabled;
+    for (const el of this.audioEls.values()) {
+      el.muted = !enabled;
+      if (enabled) {
+        void el.play().catch(() => {});
+      }
+    }
+  }
+
+  public toggleSpeaker(): boolean {
+    this.setSpeakerEnabled(!this.speakerEnabled);
+    return this.speakerEnabled;
   }
 
   public async callPeer(targetUserId: string): Promise<void> {
@@ -61,6 +109,7 @@ export class ProximityVoiceClient {
   public updateVolume(targetUserId: string, distance: number, sameRealm: boolean): void {
     const el = this.audioEls.get(targetUserId);
     if (!el) return;
+    el.muted = !this.speakerEnabled;
     const distGain = Math.max(0, Math.min(1, 1 - distance / 16));
     el.volume = sameRealm ? distGain : distGain * 0.28; // Muffled across realms
   }
@@ -95,6 +144,7 @@ export class ProximityVoiceClient {
       if (!audioEl) {
         audioEl = document.createElement('audio');
         audioEl.autoplay = true;
+        audioEl.muted = !this.speakerEnabled;
         document.body.appendChild(audioEl);
         this.audioEls.set(targetUserId, audioEl);
       }

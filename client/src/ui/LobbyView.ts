@@ -71,6 +71,7 @@ export interface LobbyHandlers {
   onDeleteAccount: () => void;
   onOpenSettings: () => void;
   onToggleVoice?: () => void;
+  onToggleSpeaker?: () => void;
 }
 
 export class LobbyView {
@@ -698,6 +699,7 @@ export class LobbyView {
     error: string,
     handlers: LobbyHandlers,
     voiceEnabled = false,
+    speakerEnabled = true,
   ): void {
     const maxSlots = GAME_CONSTANTS.MAX_PLAYERS; // 6 members
     const me = snapshot.players.find((p) => p.userId === myUserId);
@@ -753,9 +755,15 @@ export class LobbyView {
             </div>
             ${
               isMe
-                ? `<button class="ff-mic-pill ${voiceEnabled ? 'on' : ''}" id="ff-mic-btn" type="button" title="Toggle voice microphone">
-                     <span>${voiceEnabled ? 'MIC ON' : 'MIC OFF'}</span>
-                   </button>`
+                ? `<div class="ff-voice-bar">
+                     <button class="ff-mic-pill ${voiceEnabled ? 'on' : ''}" id="ff-mic-btn" type="button" title="Request microphone permission and toggle mic">
+                       <span>${voiceEnabled ? '🎙 ON' : '🎙 OFF'}</span>
+                     </button>
+                     <span class="ff-voice-sep" aria-hidden="true">|</span>
+                     <button class="ff-mic-pill ${speakerEnabled ? 'on' : ''}" id="ff-speaker-btn" type="button" title="Toggle squad voice speaker output">
+                       <span>${speakerEnabled ? '🔊 ON' : '🔇 OFF'}</span>
+                     </button>
+                   </div>`
                 : ''
             }
           </div>
@@ -816,9 +824,6 @@ export class LobbyView {
           <img class="ff-bg-photo" src="${import.meta.env.BASE_URL}meetup-circle-bg.jpg" alt="" />
           <div class="ff-bg-vignette"></div>
           <div class="ff-aurora"></div>
-          <div class="ff-sigil-ring">
-            <div class="ff-sigil-border"></div>
-          </div>
           <div class="ff-ice-floor">
             <div class="ff-floor-cracks"></div>
             <div class="ff-floor-glow"></div>
@@ -873,9 +878,13 @@ export class LobbyView {
             <span class="ff-rail-ico">⚙</span>
             <span>RULES${activeMutCount ? ` (${activeMutCount})` : ''}</span>
           </button>
-          <button id="ff-rail-mic" class="ff-rail-btn ${voiceEnabled ? 'active-ok' : ''}" type="button" title="Toggle voice microphone">
+          <button id="ff-rail-mic" class="ff-rail-btn ${voiceEnabled ? 'active-ok' : ''}" type="button" title="Request mic permission & toggle microphone">
             <span class="ff-rail-ico">🎙</span>
-            <span>${voiceEnabled ? 'ON' : 'MIC'}</span>
+            <span>${voiceEnabled ? 'MIC ON' : 'MIC'}</span>
+          </button>
+          <button id="ff-rail-speaker" class="ff-rail-btn ${speakerEnabled ? 'active-ok' : ''}" type="button" title="Toggle speaker output">
+            <span class="ff-rail-ico">${speakerEnabled ? '🔊' : '🔇'}</span>
+            <span>${speakerEnabled ? 'SPK ON' : 'SPK OFF'}</span>
           </button>
           <button id="ff-rail-settings" class="ff-rail-btn" type="button" title="Open settings">
             <span class="ff-rail-ico">☰</span>
@@ -1013,11 +1022,11 @@ export class LobbyView {
 
     root.querySelector('#ff-mutators-toggle')?.addEventListener('click', () => {
       this.meetupMutatorsOpen = !this.meetupMutatorsOpen;
-      this.renderWaitingRoom(root, snapshot, myUserId, lobbyChat, error, handlers, voiceEnabled);
+      this.renderWaitingRoom(root, snapshot, myUserId, lobbyChat, error, handlers, voiceEnabled, speakerEnabled);
     });
     root.querySelector('#ff-right-toggle')?.addEventListener('click', () => {
       this.meetupRightOpen = !this.meetupRightOpen;
-      this.renderWaitingRoom(root, snapshot, myUserId, lobbyChat, error, handlers, voiceEnabled);
+      this.renderWaitingRoom(root, snapshot, myUserId, lobbyChat, error, handlers, voiceEnabled, speakerEnabled);
     });
     root.querySelector('#ff-rail-settings')?.addEventListener('click', () => {
       handlers.onOpenSettings();
@@ -1027,6 +1036,12 @@ export class LobbyView {
     });
     root.querySelector('#ff-rail-mic')?.addEventListener('click', () => {
       handlers.onToggleVoice?.();
+    });
+    root.querySelector('#ff-speaker-btn')?.addEventListener('click', () => {
+      handlers.onToggleSpeaker?.();
+    });
+    root.querySelector('#ff-rail-speaker')?.addEventListener('click', () => {
+      handlers.onToggleSpeaker?.();
     });
 
     if (isHost) {
