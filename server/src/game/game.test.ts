@@ -730,4 +730,32 @@ describe('The Tether Core Systems', () => {
     );
     room.stopLoop();
   });
+
+  it('supports selecting Sam (21) and Elena (19) with their perks', () => {
+    const samDef = getCharacterDef('sam');
+    assert.equal(samDef.name, 'Sam');
+    assert.equal(samDef.age, 21);
+    assert.equal(samDef.modifiers.startingSaltCharges, 4);
+    assert.equal(samDef.modifiers.veilTetherDrainMult, 0.85);
+
+    const elenaDef = getCharacterDef('elena');
+    assert.equal(elenaDef.name, 'Elena');
+    assert.equal(elenaDef.age, 19);
+    assert.equal(elenaDef.modifiers.crouchSpeedMult, 1.2);
+    assert.equal(elenaDef.modifiers.batteryDrainMult, 0.8);
+
+    const p1 = createGuestUser('SamPlayer');
+    const p2 = createGuestUser('ElenaPlayer');
+    const room = new GameRoom('SAM001', p1.user.id, 'normal', null);
+    room.addPlayer(p1.user.id, p1.user.username);
+    room.addPlayer(p2.user.id, p2.user.username);
+    assert.equal(room.setCharacter(p1.user.id, 'sam').ok, true);
+    assert.equal(room.setCharacter(p2.user.id, 'elena').ok, true);
+    room.startMatch();
+
+    assert.equal(room.players.get(p1.user.id)?.characterId, 'sam');
+    assert.equal(room.players.get(p1.user.id)?.saltCharges, 4);
+    assert.equal(room.players.get(p2.user.id)?.characterId, 'elena');
+    room.stopLoop();
+  });
 });

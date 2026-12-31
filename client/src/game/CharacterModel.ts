@@ -505,9 +505,12 @@ export function createJulianCharacterRig(options?: {
   const isKenji = charDef.id === 'kenji';
   const isIra = charDef.id === 'ira';
   const isSophia = charDef.id === 'sophia';
+  const isSam = charDef.id === 'sam';
+  const isElena = charDef.id === 'elena';
+  const isFemale = isIra || isSophia || isElena;
   const root = new THREE.Group();
   const proceduralRoot = new THREE.Group();
-  if (isIra || isSophia) {
+  if (isFemale) {
     // Proportionate 1.68m female investigator stature
     proceduralRoot.scale.set(0.92, 0.96, 0.93);
   }
@@ -526,30 +529,43 @@ export function createJulianCharacterRig(options?: {
           roughness: 0.42,
           metalness: 0.18,
         })
-      : isKenji
+      : isElena
         ? new THREE.MeshStandardMaterial({
-            color: 0x1d1e20,
-            roughness: 0.92,
-            metalness: 0.02,
+            color: 0x3b4038,
+            roughness: 0.62,
+            metalness: 0.1,
           })
-        : new THREE.MeshStandardMaterial({
-            map: getOvercoatTexture(),
-            color: 0xffffff,
-            roughness: 0.88,
-            metalness: 0.04,
-          });
+        : isSam
+          ? new THREE.MeshStandardMaterial({
+              map: getOvercoatTexture(),
+              color: 0xc2c8bd,
+              roughness: 0.88,
+              metalness: 0.04,
+            })
+          : isKenji
+            ? new THREE.MeshStandardMaterial({
+                color: 0x1d1e20,
+                roughness: 0.92,
+                metalness: 0.02,
+              })
+            : new THREE.MeshStandardMaterial({
+                map: getOvercoatTexture(),
+                color: 0xffffff,
+                roughness: 0.88,
+                metalness: 0.04,
+              });
   const hoodieMat = new THREE.MeshStandardMaterial({
-    color: isIra || isSophia ? 0x181a1c : isKenji ? 0x1c1d20 : 0x222423,
+    color: isElena ? 0x626668 : isSam ? 0x45423a : isIra || isSophia ? 0x181a1c : isKenji ? 0x1c1d20 : 0x222423,
     roughness: 0.92,
   });
   const trouserMat = new THREE.MeshStandardMaterial({
-    color: isSophia ? 0x191a1d : isIra ? 0x242423 : isKenji ? 0x262729 : 0x202221,
+    color: isSophia ? 0x191a1d : isElena ? 0x2a2c2e : isSam ? 0x272a28 : isIra ? 0x242423 : isKenji ? 0x262729 : 0x202221,
     roughness: isSophia ? 0.44 : 0.9,
     metalness: isSophia ? 0.14 : 0,
   });
   const leatherMat = new THREE.MeshStandardMaterial({
     map: isKenji || isSophia ? undefined : getLeatherTexture(),
-    color: isKenji || isSophia ? 0x18191b : 0xffffff,
+    color: isKenji || isSophia ? 0x18191b : isElena ? 0x3c342b : 0xffffff,
     roughness: isSophia ? 0.52 : isKenji ? 0.82 : 0.66,
     metalness: isSophia ? 0.16 : 0.08,
   });
@@ -563,20 +579,20 @@ export function createJulianCharacterRig(options?: {
     roughness: 0.92,
   });
   const bootMat = new THREE.MeshStandardMaterial({
-    color: isIra || isKenji || isSophia ? 0x141517 : 0x2b231d,
+    color: isIra || isKenji || isSophia ? 0x141517 : isElena ? 0x352c25 : 0x2b231d,
     roughness: isSophia ? 0.52 : isIra || isKenji ? 0.76 : 0.68,
     metalness: isSophia ? 0.14 : 0.1,
   });
   const skinMat = new THREE.MeshStandardMaterial({
-    color: isSophia ? 0xbe8963 : isIra ? 0xbb845b : isKenji ? 0xddb696 : 0xb6825c,
+    color: isSam ? 0xdeb99b : isElena ? 0xd2a482 : isSophia ? 0xbe8963 : isIra ? 0xbb845b : isKenji ? 0xddb696 : 0xb6825c,
     roughness: 0.72,
   });
   const hairMat = new THREE.MeshStandardMaterial({
-    color: isIra || isSophia ? 0x171211 : 0x120f0e,
+    color: isSam ? 0x3a2a20 : isIra || isSophia || isElena ? 0x171211 : 0x120f0e,
     roughness: 0.74,
   });
   const gloveMat = new THREE.MeshStandardMaterial({
-    color: isSophia ? 0xbe8963 : isIra ? 0xbb845b : 0x22201e,
+    color: isElena ? 0xd2a482 : isSophia ? 0xbe8963 : isIra ? 0xbb845b : 0x22201e,
     roughness: 0.74,
   });
   const locketMat = new THREE.MeshStandardMaterial({
@@ -615,7 +631,7 @@ export function createJulianCharacterRig(options?: {
   const backHood = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), hoodieMat);
   backHood.scale.set(1.18, 0.68, 0.78);
   backHood.position.set(0, 0.46, 0.11);
-  backHood.visible = !isIra && !isSophia;
+  backHood.visible = !isFemale && !isSam;
   torso.add(backHood);
 
   // Tailored dark wool overcoat shell (curved cylindrical wrap open down center-front -Z)
@@ -732,8 +748,18 @@ export function createJulianCharacterRig(options?: {
   );
   emfAntenna.position.set(-0.02, 0.10, 0);
   emfGroup.add(emfAntenna);
-  emfGroup.visible = !isKenji && !isIra && !isSophia;
+  emfGroup.visible = !isKenji && !isIra && !isSophia && !isElena;
   torso.add(emfGroup);
+
+  if (isElena) {
+    // Utility belt pouch on right hip matching turnaround sheet
+    const elenaPouch = new THREE.Mesh(
+      new THREE.BoxGeometry(0.085, 0.09, 0.06),
+      new THREE.MeshStandardMaterial({ color: 0x4b3b2c, roughness: 0.74 }),
+    );
+    elenaPouch.position.set(0.18, 0.01, -0.02);
+    pelvis.add(elenaPouch);
+  }
 
   if (isSophia) {
     // Sleek black crossbody sling pack across chest (-Z front) matching turnaround sheet
@@ -841,7 +867,7 @@ export function createJulianCharacterRig(options?: {
   pouchTie.rotation.x = Math.PI / 2;
   pouchTie.position.set(-0.012, 0.032, -0.122);
   satchelGroup.add(pouchTie);
-  satchelGroup.visible = !isKenji && !isSophia;
+  satchelGroup.visible = !isKenji && !isSophia && !isElena;
   pelvis.add(satchelGroup);
 
   // Decorative Hip Lantern Clip (small brass hook at front-left belt)
@@ -874,15 +900,15 @@ export function createJulianCharacterRig(options?: {
   const coatTailBack = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.56, 0.045), coatMat);
   coatTailBack.position.set(0, -0.25, 0.118);
   coatTailBack.castShadow = true;
-  coatTailBack.visible = !isKenji && !isIra && !isSophia;
+  coatTailBack.visible = !isKenji && !isFemale;
   torso.add(coatTailBack);
 
   const coatTailLeft = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.52, 0.22), coatMat);
   coatTailLeft.position.set(-0.145, -0.23, 0.0);
-  coatTailLeft.visible = !isKenji && !isIra && !isSophia;
+  coatTailLeft.visible = !isKenji && !isFemale;
   const coatTailRight = coatTailLeft.clone();
   coatTailRight.position.x = 0.145;
-  coatTailRight.visible = !isKenji && !isIra && !isSophia;
+  coatTailRight.visible = !isKenji && !isFemale;
   torso.add(coatTailLeft, coatTailRight);
 
   // Neck & 20-year-old head facing -Z
@@ -898,11 +924,11 @@ export function createJulianCharacterRig(options?: {
   headPivot.add(neck);
 
   const headMat = new THREE.MeshStandardMaterial({
-    map: isIra || isSophia ? getIraFaceTexture() : getJulianFaceTexture(),
+    map: isFemale ? getIraFaceTexture() : getJulianFaceTexture(),
     roughness: 0.72,
   });
   const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.125, 18, 16), headMat);
-  headMesh.scale.set(isIra || isSophia ? 0.89 : 0.92, 1.06, 0.96);
+  headMesh.scale.set(isFemale ? 0.89 : 0.92, 1.06, 0.96);
   // Rotate sphere so UV center (u=0.5, +X by default in Three.js SphereGeometry) faces -Z!
   headMesh.rotation.y = Math.PI / 2;
   headMesh.position.y = 0.175;
@@ -910,12 +936,12 @@ export function createJulianCharacterRig(options?: {
   headPivot.add(headMesh);
 
   // Rounded lower jaw/chin, 3D nose bridge & ears for natural human silhouette
-  const jaw = new THREE.Mesh(new THREE.CapsuleGeometry(isIra || isSophia ? 0.038 : 0.044, 0.028, 6, 10), skinMat);
+  const jaw = new THREE.Mesh(new THREE.CapsuleGeometry(isFemale ? 0.038 : 0.044, 0.028, 6, 10), skinMat);
   jaw.rotation.z = Math.PI / 2;
   jaw.position.set(0, 0.098, -0.042);
   headPivot.add(jaw);
 
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(isIra || isSophia ? 0.014 : 0.016, 0.04, 6), skinMat);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(isFemale ? 0.014 : 0.016, 0.04, 6), skinMat);
   nose.rotation.x = -Math.PI / 2.3;
   nose.position.set(0, 0.168, -0.123);
   headPivot.add(nose);
@@ -937,7 +963,29 @@ export function createJulianCharacterRig(options?: {
   hairCrown.rotation.x = -0.22;
   headPivot.add(hairCrown);
 
-  if (isSophia) {
+  if (isSam) {
+    // Dark-rimmed glasses matching turnaround sheet
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x151517, roughness: 0.4, metalness: 0.35 });
+    for (const side of [-1, 1]) {
+      const lensFrame = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.004, 6, 14), frameMat);
+      lensFrame.position.set(side * 0.042, 0.188, -0.118);
+      headPivot.add(lensFrame);
+    }
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.006, 0.006), frameMat);
+    bridge.position.set(0, 0.19, -0.119);
+    headPivot.add(bridge);
+
+    // Shoulder-length swept brown hair
+    const samBackHair = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.132, 0.22, 12, 1, false, -Math.PI * 0.68, Math.PI * 1.36), hairMat);
+    samBackHair.position.set(0, 0.12, 0.026);
+    headPivot.add(samBackHair);
+    for (const side of [-1, 1]) {
+      const lock = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.14, 5, 8), hairMat);
+      lock.position.set(side * 0.106, 0.12, -0.022);
+      lock.rotation.z = side * -0.1;
+      headPivot.add(lock);
+    }
+  } else if (isSophia || isElena) {
     // Sleek pulled-back hair + ponytail with band matching turnaround sheet
     const hairBackCap = new THREE.Mesh(new THREE.SphereGeometry(0.118, 12, 10), hairMat);
     hairBackCap.scale.set(0.95, 0.98, 0.78);

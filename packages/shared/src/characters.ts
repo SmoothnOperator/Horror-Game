@@ -1,4 +1,4 @@
-export const CHARACTER_IDS = ['julian_vance', 'kenji', 'ira', 'sophia'] as const;
+export const CHARACTER_IDS = ['julian_vance', 'kenji', 'ira', 'sophia', 'sam', 'elena'] as const;
 
 export type CharacterId = (typeof CHARACTER_IDS)[number];
 
@@ -148,6 +148,56 @@ export const CHARACTER_CATALOG: Record<CharacterId, CharacterDefinition> = {
       startingSaltCharges: 2,
     },
   },
+  sam: {
+    id: 'sam',
+    name: 'Sam',
+    age: 21,
+    title: 'The Occult Archivist',
+    bio: 'A sharp 21-year-old researcher in a weathered trench coat and spectacles, carrying an EMF meter, leather satchel, and extra salt pouches into the sealed hotel.',
+    outfitSummary:
+      'Weathered dark olive-charcoal wool trench coat over tweed waistcoat, gray collared shirt & tie, silver medallion, chest EMF radio, shoulder holster, leather satchel with salt pouch, brass hip lantern & fingerless gloves',
+    weaponName: 'Silver-Salt Revolver',
+    perkName: 'Ritual Prep',
+    perkDescription: 'Starts with 4 salt pouches & 15% slower Tether Integrity drain in The Veil.',
+    perkShortSummary: '4 Salt · -15% Veil Drain',
+    accentHex: '#7ca68c',
+    portraitUrl: 'characters/sam-portrait.jpg',
+    customModelUrl: null,
+    modifiers: {
+      veilTetherDrainMult: 0.85,
+      recallTetherBonus: 0,
+      sanityDrainMult: 1.0,
+      sprintStaminaDrainMult: 1.0,
+      batteryDrainMult: 1.0,
+      crouchSpeedMult: 1.0,
+      startingSaltCharges: 4,
+    },
+  },
+  elena: {
+    id: 'elena',
+    name: 'Elena',
+    age: 19,
+    title: 'The Field Explorer',
+    bio: 'A resourceful 19-year-old explorer in a weathered olive jacket and cargo pants, moving quietly through the dark corridors with steady nerves.',
+    outfitSummary:
+      'Weathered olive-gray waxed leather field jacket with rolled cuffs over gray henley shirt, pendant necklace, dark cargo pants, utility belt with leather pouch & carabiner, wristwatch & dark brown lace-up boots',
+    weaponName: 'Silver-Salt Revolver',
+    perkName: 'Quiet Step',
+    perkDescription: '20% faster crouch movement & 20% slower lantern battery drain.',
+    perkShortSummary: '+20% Crouch Speed · -20% Battery',
+    accentHex: '#98a67b',
+    portraitUrl: 'characters/elena-portrait.jpg',
+    customModelUrl: null,
+    modifiers: {
+      veilTetherDrainMult: 1.0,
+      recallTetherBonus: 0,
+      sanityDrainMult: 1.0,
+      sprintStaminaDrainMult: 1.0,
+      batteryDrainMult: 0.8,
+      crouchSpeedMult: 1.2,
+      startingSaltCharges: 2,
+    },
+  },
 };
 
 export interface CharacterVoiceLines {
@@ -233,6 +283,38 @@ export const CHARACTER_VOICE_LINES: Record<CharacterId, CharacterVoiceLines> = {
     ringBell: 'Ringing the Recall Bell—fall back to your bodies!',
     pingDefault: 'On my marker—regroup here.',
     pingDanger: 'Movement ahead! Weapons up!',
+  },
+  sam: {
+    enterHouse: 'EMF baseline is already spiking. Keep your eyes on the doorways.',
+    enterVeil: 'Projecting into The Veil—guard my body and watch the salt ring.',
+    returnBody: 'Back across the threshold. My notes were right about the tether.',
+    pickupRelic: 'Anchor relic logged! Bringing it back to the Seance Circle.',
+    anchorRelic: 'Relic bound. The distortion field is thinning.',
+    grandmotherNote: '3:14 AM... matches the cross-references I found in the archives.',
+    lowSanity: 'Stay analytical, Sam. The hall is not shifting—focus on the exits.',
+    staggerWatcher: 'Clean shot! Silver-salt broke its momentum—move!',
+    reloading: 'Reloading silver-salt cylinder—hold the line!',
+    dryFire: 'Empty cylinder! Out of silver rounds!',
+    pourSalt: 'Fresh salt seal down. Plenty to spare.',
+    ringBell: 'Ringing the Recall Bell—returning everyone to their bodies!',
+    pingDefault: 'Over here—taking a reading near the light.',
+    pingDanger: 'High EMF spike ahead! Fall back!',
+  },
+  elena: {
+    enterHouse: 'Stay quiet and stick together—keep the beams low.',
+    enterVeil: 'Heading into The Veil. Watch my body until I get back.',
+    returnBody: 'Back in one piece. Let us keep moving.',
+    pickupRelic: 'Got a relic! Taking it back to the Seance Circle.',
+    anchorRelic: 'Relic anchored. We are making real progress.',
+    grandmotherNote: '3:14 AM... somebody tried to warn whoever came next.',
+    lowSanity: 'Keep breathing, Elena. Do not stop moving.',
+    staggerWatcher: 'Got it! It staggered—run while we have the gap!',
+    reloading: 'Reloading—give me a second!',
+    dryFire: 'Click—I am out of silver rounds!',
+    pourSalt: 'Salt line is down. Keep moving.',
+    ringBell: 'Ringing the Recall Bell—come back now!',
+    pingDefault: 'This way—quiet by the light.',
+    pingDanger: 'Something moved ahead—stay low!',
   },
 };
 
