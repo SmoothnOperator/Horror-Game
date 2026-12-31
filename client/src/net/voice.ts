@@ -1,40 +1,87 @@
 import type { GameSocket } from './socket.js';
 
+interface PeerEntry {
+  pc: RTCPeerConnection;
+  pendingIce: RTCIceCandidateInit[];
+  makingOffer: boolean;
+  polite: boolean;
+}
+
 /**
- * WebRTC Proximity Voice Chat Manager (uses server's rtc:offer / rtc:answer / rtc:ice relay).
- * Uses Web Audio GainNode attenuation by teammate distance and realm.
+ * Reliable WebRTC Mesh Voice Chat Manager (uses server's rtc:offer / rtc:answer / rtc:ice relay).
+ * Supports:
+ * - Two-way voice in both the Meet-Up Room (lobby) and in-match.
+ * - Late joiners & enabling mic AFTER connecting (renegotiates tracks cleanly).
+ * - Speaker-only listening (mic muted, speaker ON).
+ * - Perfect negotiation (glare handling) + ICE candidate queueing.
  */
 export class ProximityVoiceClient {
   private readonly socket: GameSocket;
-  private readonly peers = new Map<string, RTCPeerConnection>();
+  private readonly peers = new Map<string, PeerEntry>();
   private readonly audioEls = new Map<string, HTMLAudioElement>();
   private localStream: MediaStream | null = null;
+  private localUserId: string | null = null;
   public enabled = false;
   public speakerEnabled = true;
 
+  private readonly onOffer = async ({ fromUserId, sdp }: { fromUserId: string; sdp: unknown }) => {
+    const desc = sdp as RTCSessionDescriptionInit | null;
+    if (!desc) return;
+    const entry = this.ensurePeer(fromUserId);
+    const { pc } = entry;
+    try {
+      const offerCollision =
+        desc.type === 'offer' && (entry.makingOffer || pc.signalingState !== 'stable');
+      const ignoreOffer = !entry.polite && offerCollision;
+      if (ignoreOffer) return;
+
+      await pc.setRemoteDescription(desc);
+      await this.flushPendingIce(entry);
+
+      if (desc.type === 'offer') {
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        this.socket.emit('rtc:answer', { targetUserId: fromUserId, sdp: pc.localDescription ?? answer });
+      }
+    } catch {
+      // Ignore transient signaling races
+    }
+  };
+
+  private readonly onAnswer = async ({ fromUserId, sdp }: { fromUserId: string; sdp: unknown }) => {
+    const desc = sdp as RTCSessionDescriptionInit | null;
+    const entry = this.peers.get(fromUserId);
+    if (!entry || !desc) return;
+    try {
+      if (entry.pc.signalingState === 'have-local-offer') {
+        await entry.pc.setRemoteDescription(desc);
+        await this.flushPendingIce(entry);
+      }
+    } catch {
+      // Ignore stale answers
+    }
+  };
+
+  private readonly onIce = async ({ fromUserId, candidate }: { fromUserId: string; candidate: unknown }) => {
+    if (!candidate) return;
+    const cand = candidate as RTCIceCandidateInit;
+    const entry = this.ensurePeer(fromUserId);
+    if (entry.pc.remoteDescription && entry.pc.remoteDescription.type) {
+      await entry.pc.addIceCandidate(cand).catch(() => {});
+    } else {
+      entry.pendingIce.push(cand);
+    }
+  };
+
   constructor(socket: GameSocket) {
     this.socket = socket;
+    socket.on('rtc:offer', this.onOffer);
+    socket.on('rtc:answer', this.onAnswer);
+    socket.on('rtc:ice', this.onIce);
+  }
 
-    socket.on('rtc:offer', async ({ fromUserId, sdp }) => {
-      if (!this.localStream && !this.speakerEnabled) return;
-      const pc = this.ensurePeer(fromUserId);
-      await pc.setRemoteDescription(sdp as RTCSessionDescriptionInit);
-      const answer = await pc.createAnswer();
-      await pc.setLocalDescription(answer);
-      socket.emit('rtc:answer', { targetUserId: fromUserId, sdp: answer });
-    });
-
-    socket.on('rtc:answer', async ({ fromUserId, sdp }) => {
-      const pc = this.peers.get(fromUserId);
-      if (pc) await pc.setRemoteDescription(sdp as RTCSessionDescriptionInit);
-    });
-
-    socket.on('rtc:ice', async ({ fromUserId, candidate }) => {
-      const pc = this.peers.get(fromUserId);
-      if (pc && candidate) {
-        await pc.addIceCandidate(candidate as RTCIceCandidateInit).catch(() => {});
-      }
-    });
+  public setLocalUserId(userId: string): void {
+    this.localUserId = userId;
   }
 
   public async enableMic(): Promise<boolean> {
@@ -44,8 +91,11 @@ export class ProximityVoiceClient {
 
   public async enableMicWithResult(): Promise<{ ok: boolean; error?: string }> {
     if (this.localStream) {
-      this.localStream.getAudioTracks().forEach((t) => { t.enabled = true; });
+      this.localStream.getAudioTracks().forEach((t) => {
+        t.enabled = true;
+      });
       this.enabled = true;
+      this.attachLocalTracksToAllPeers();
       return { ok: true };
     }
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
@@ -57,9 +107,14 @@ export class ProximityVoiceClient {
     }
     try {
       this.localStream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true },
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
       });
       this.enabled = true;
+      this.attachLocalTracksToAllPeers();
       return { ok: true };
     } catch (err) {
       this.enabled = false;
@@ -83,11 +138,19 @@ export class ProximityVoiceClient {
     }
   }
 
+  public muteMic(): void {
+    this.enabled = false;
+    this.localStream?.getAudioTracks().forEach((t) => {
+      t.enabled = false;
+    });
+  }
+
   public setSpeakerEnabled(enabled: boolean): void {
     this.speakerEnabled = enabled;
     for (const el of this.audioEls.values()) {
       el.muted = !enabled;
       if (enabled) {
+        el.volume = Math.max(0.01, el.volume || 1);
         void el.play().catch(() => {});
       }
     }
@@ -98,24 +161,73 @@ export class ProximityVoiceClient {
     return this.speakerEnabled;
   }
 
+  /**
+   * Keeps peer connections in sync with the current room roster.
+   * Call whenever a room snapshot arrives so late joiners always connect!
+   */
+  public syncPeers(peerUserIds: string[]): void {
+    const activeSet = new Set(peerUserIds);
+
+    // Clean up peers who left the room
+    for (const [uid, entry] of this.peers.entries()) {
+      if (!activeSet.has(uid)) {
+        entry.pc.close();
+        this.peers.delete(uid);
+        this.audioEls.get(uid)?.remove();
+        this.audioEls.delete(uid);
+      }
+    }
+
+    // Ensure connections exist for every teammate when mic or speaker is active
+    if (!this.enabled && !this.speakerEnabled) return;
+    for (const uid of peerUserIds) {
+      if (uid === this.localUserId) continue;
+      if (!this.peers.has(uid)) {
+        void this.callPeer(uid);
+      }
+    }
+  }
+
   public async callPeer(targetUserId: string): Promise<void> {
-    if (!this.localStream || this.peers.has(targetUserId)) return;
-    const pc = this.ensurePeer(targetUserId);
-    const offer = await pc.createOffer();
-    await pc.setLocalDescription(offer);
-    this.socket.emit('rtc:offer', { targetUserId, sdp: offer });
+    const entry = this.ensurePeer(targetUserId);
+    const { pc } = entry;
+    this.attachLocalTracks(pc);
+    try {
+      entry.makingOffer = true;
+      const offer = await pc.createOffer({
+        offerToReceiveAudio: true,
+      });
+      if (pc.signalingState !== 'stable') return;
+      await pc.setLocalDescription(offer);
+      this.socket.emit('rtc:offer', { targetUserId, sdp: pc.localDescription ?? offer });
+    } catch {
+      // Retry happens on next sync/negotiationneeded
+    } finally {
+      entry.makingOffer = false;
+    }
+  }
+
+  public resetAllVolumesFull(): void {
+    for (const el of this.audioEls.values()) {
+      el.muted = !this.speakerEnabled;
+      el.volume = 1;
+      if (this.speakerEnabled) void el.play().catch(() => {});
+    }
   }
 
   public updateVolume(targetUserId: string, distance: number, sameRealm: boolean): void {
     const el = this.audioEls.get(targetUserId);
     if (!el) return;
     el.muted = !this.speakerEnabled;
-    const distGain = Math.max(0, Math.min(1, 1 - distance / 16));
-    el.volume = sameRealm ? distGain : distGain * 0.28; // Muffled across realms
+    const distGain = Math.max(0, Math.min(1, 1 - distance / 18));
+    el.volume = sameRealm ? distGain : distGain * 0.3;
   }
 
   public dispose(): void {
-    for (const pc of this.peers.values()) pc.close();
+    this.socket.off('rtc:offer', this.onOffer);
+    this.socket.off('rtc:answer', this.onAnswer);
+    this.socket.off('rtc:ice', this.onIce);
+    for (const entry of this.peers.values()) entry.pc.close();
     this.peers.clear();
     for (const el of this.audioEls.values()) el.remove();
     this.audioEls.clear();
@@ -124,18 +236,55 @@ export class ProximityVoiceClient {
     this.enabled = false;
   }
 
-  private ensurePeer(targetUserId: string): RTCPeerConnection {
+  private attachLocalTracksToAllPeers(): void {
+    for (const [uid, entry] of this.peers.entries()) {
+      const added = this.attachLocalTracks(entry.pc);
+      if (added) {
+        void this.callPeer(uid);
+      }
+    }
+  }
+
+  private attachLocalTracks(pc: RTCPeerConnection): boolean {
+    if (!this.localStream) return false;
+    let added = false;
+    const existingTracks = new Set(pc.getSenders().map((s) => s.track).filter(Boolean));
+    for (const track of this.localStream.getAudioTracks()) {
+      track.enabled = this.enabled;
+      if (!existingTracks.has(track)) {
+        pc.addTrack(track, this.localStream);
+        added = true;
+      }
+    }
+    return added;
+  }
+
+  private async flushPendingIce(entry: PeerEntry): Promise<void> {
+    while (entry.pendingIce.length > 0) {
+      const cand = entry.pendingIce.shift()!;
+      await entry.pc.addIceCandidate(cand).catch(() => {});
+    }
+  }
+
+  private ensurePeer(targetUserId: string): PeerEntry {
     const existing = this.peers.get(targetUserId);
     if (existing) return existing;
 
     const pc = new RTCPeerConnection({
-      iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+      ],
     });
-    this.localStream?.getTracks().forEach((track) => pc.addTrack(track, this.localStream!));
+
+    const polite = this.localUserId ? this.localUserId < targetUserId : true;
+    const entry: PeerEntry = { pc, pendingIce: [], makingOffer: false, polite };
+
+    this.attachLocalTracks(pc);
 
     pc.onicecandidate = (e) => {
       if (e.candidate) {
-        this.socket.emit('rtc:ice', { targetUserId, candidate: e.candidate });
+        this.socket.emit('rtc:ice', { targetUserId, candidate: e.candidate.toJSON() });
       }
     };
 
@@ -144,14 +293,19 @@ export class ProximityVoiceClient {
       if (!audioEl) {
         audioEl = document.createElement('audio');
         audioEl.autoplay = true;
+        audioEl.setAttribute('playsinline', 'true');
+        audioEl.volume = 1;
         audioEl.muted = !this.speakerEnabled;
         document.body.appendChild(audioEl);
         this.audioEls.set(targetUserId, audioEl);
       }
-      audioEl.srcObject = e.streams[0];
+      audioEl.srcObject = e.streams[0] ?? new MediaStream([e.track]);
+      if (this.speakerEnabled) {
+        void audioEl.play().catch(() => {});
+      }
     };
 
-    this.peers.set(targetUserId, pc);
-    return pc;
+    this.peers.set(targetUserId, entry);
+    return entry;
   }
 }

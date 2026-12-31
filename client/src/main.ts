@@ -629,20 +629,14 @@ const lobbyHandlers: LobbyHandlers = {
   onToggleVoice: () => {
     if (!voiceClient || !session) return;
     if (voiceClient.enabled) {
-      voiceClient.dispose();
-      if (socket) {
-        const prevSpeaker = voiceClient.speakerEnabled;
-        voiceClient = new ProximityVoiceClient(socket);
-        voiceClient.setSpeakerEnabled(prevSpeaker);
-      }
+      voiceClient.muteMic();
       toasts.show('Voice mic muted.');
       renderUI();
     } else {
       void voiceClient.enableMicWithResult().then((res) => {
         if (res.ok && snapshot && session && voiceClient) {
-          for (const p of snapshot.players) {
-            if (p.userId !== session.user.id) void voiceClient.callPeer(p.userId);
-          }
+          voiceClient.setLocalUserId(session.user.id);
+          voiceClient.syncPeers(snapshot.players.map((p) => p.userId));
           toasts.show('Microphone permission granted. Voice chat is ON.');
         } else {
           toasts.show(res.error ?? 'Could not access microphone.', 5500);
@@ -760,10 +754,18 @@ function initSocket(): void {
   socket?.disconnect();
   socket = connectSocket(session.token);
   voiceClient = new ProximityVoiceClient(socket);
+  voiceClient.setLocalUserId(session.user.id);
 
   socket.on('room:state', (next) => {
     const prevStatus = snapshot?.status;
     snapshot = next;
+    if (voiceClient && session) {
+      voiceClient.setLocalUserId(session.user.id);
+      voiceClient.syncPeers(next.players.map((p) => p.userId));
+      if (next.status !== 'playing') {
+        voiceClient.resetAllVolumesFull();
+      }
+    }
     const meNow = session ? next.players.find((p) => p.userId === session!.user.id) : null;
     if (next.status === 'playing' && meNow) {
       if (wasAliveLocally && !meNow.alive) {
