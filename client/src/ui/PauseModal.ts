@@ -32,8 +32,8 @@ export class PauseModal {
             <label>Master Volume <strong id="val-vol" style="float:right; color:#d4a44e;">85%</strong>
               <input id="opt-vol" type="range" min="0" max="1" step="0.05" value="0.85" style="width:100%; margin-top:4px;" />
             </label>
-            <label>Brightness <strong id="val-bright" style="float:right; color:#d4a44e;">1.08</strong>
-              <input id="opt-bright" type="range" min="0.7" max="1.8" step="0.05" value="1.08" style="width:100%; margin-top:4px;" />
+            <label>Brightness <strong id="val-bright" style="float:right; color:#d4a44e;">1.25</strong>
+              <input id="opt-bright" type="range" min="0.7" max="2.0" step="0.05" value="1.25" style="width:100%; margin-top:4px;" />
             </label>
             <label>Camera View <strong style="float:right; color:#9fc2ff; font-family:var(--font-mono); font-size:0.68rem;">[V] TOGGLE</strong>
               <select id="opt-camera" style="width:100%; margin-top:4px; padding:7px 10px; font-size:0.78rem;">
@@ -44,7 +44,8 @@ export class PauseModal {
             <label>Graphics <strong id="val-perf" style="float:right; color:#a8d1a0; font-family:var(--font-mono); font-size:0.68rem;">AUTO</strong>
               <select id="opt-quality" style="width:100%; margin-top:4px; padding:7px 10px; font-size:0.78rem;">
                 <option value="auto" selected>Auto (Best for this device)</option>
-                <option value="smooth">Smooth (Best FPS / Low-end)</option>
+                <option value="ultra">Ultra Smooth (Low-end / Best FPS)</option>
+                <option value="smooth">Smooth (Laptop / Mobile)</option>
                 <option value="balanced">Balanced</option>
                 <option value="high">High (Dedicated GPU)</option>
               </select>
@@ -94,13 +95,13 @@ export class PauseModal {
       this.setControlValues({
         sensitivity: 2.4,
         volume: 0.85,
-        brightness: 1.08,
+        brightness: 1.25,
         quality: 'auto',
         cameraMode: 'third',
       });
       callbacks.onSensitivity(2.4);
       callbacks.onVolume(0.85);
-      callbacks.onBrightness(1.08);
+      callbacks.onBrightness(1.25);
       callbacks.onQuality('auto');
       callbacks.onCameraMode('third');
     });

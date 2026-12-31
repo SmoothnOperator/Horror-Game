@@ -12,11 +12,16 @@ export class SceneManager {
   public readonly lanternLight: THREE.SpotLight;
   public readonly fpHands: FirstPersonHandsRig;
   public readonly ambientLight: THREE.HemisphereLight;
+  public readonly fillLight: THREE.DirectionalLight;
   private readonly dustPoints: THREE.Points;
   private readonly fog: THREE.FogExp2;
   private lightningTimer = 0;
   private currentRealm: Realm = 'house';
   private quality: QualityPreset = QUALITY_PRESETS.balanced;
+  private dynamicScaleMultiplier = 1.0;
+  private lastBufW = 0;
+  private lastBufH = 0;
+  private lastDpr = 0;
 
   public triggerLightningFlash(): void {
     this.lightningTimer = 0.42;
@@ -25,15 +30,15 @@ export class SceneManager {
   constructor(canvas: HTMLCanvasElement, initialPreset: QualityPreset = QUALITY_PRESETS.balanced) {
     this.quality = initialPreset;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x070809);
-    this.fog = new THREE.FogExp2(0x090a0b, 0.072);
+    this.scene.background = new THREE.Color(0x1f1a19);
+    this.fog = new THREE.FogExp2(0x282220, 0.014);
     this.scene.fog = this.fog;
 
     this.camera = new THREE.PerspectiveCamera(
       72,
       window.innerWidth / Math.max(1, window.innerHeight),
       0.1,
-      80,
+      65,
     );
     this.camera.position.set(0, 1.6, 10.5);
 
@@ -48,13 +53,20 @@ export class SceneManager {
       ? THREE.PCFSoftShadowMap
       : THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.25;
 
-    this.ambientLight = new THREE.HemisphereLight(0x6b6064, 0x24191b, 0.78);
+    // Bright, even hemisphere fill so the entire house environment is clearly visible
+    this.ambientLight = new THREE.HemisphereLight(0xf6efe6, 0x9e8a80, 1.55);
     this.scene.add(this.ambientLight);
 
-    // Player-attached flickering lantern flashlight
-    this.lanternLight = new THREE.SpotLight(0xffe1b5, 5.6, 26, Math.PI / 5.0, 0.7, 1.15);
+    // Shadowless directional fill gives crisp 3D depth across walls, floors, doors & characters
+    this.fillLight = new THREE.DirectionalLight(0xfff2e0, 0.78);
+    this.fillLight.position.set(8, 16, 12);
+    this.fillLight.castShadow = false;
+    this.scene.add(this.fillLight);
+
+    // Player-attached lantern flashlight (extra warm highlight on [F], no longer required to see)
+    this.lanternLight = new THREE.SpotLight(0xffe8c8, 3.6, 24, Math.PI / 4.8, 0.75, 1.15);
     this.lanternLight.position.set(-0.22, -0.14, -0.12);
     this.lanternLight.target.position.set(0, -0.12, -5);
     this.lanternLight.castShadow = initialPreset.shadows;
@@ -102,9 +114,9 @@ export class SceneManager {
       new THREE.PointsMaterial({
         map: dustSprite,
         color: 0xffead0,
-        size: 0.085,
+        size: 0.08,
         transparent: true,
-        opacity: 0.42,
+        opacity: 0.28,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       }),
@@ -130,14 +142,33 @@ export class SceneManager {
       this.lanternLight.shadow.map = null;
     }
 
-    // Secondary room lights (Smooth mode keeps 5 hero lights + gentle ambient fill so mood stays intact)
+    // Secondary room lights (Ultra/Smooth keep hero lights + bright hemisphere/directional fill)
     for (const light of this.house.secondaryLights) {
       light.visible = preset.enableSecondaryLights;
+    }
+
+    // Toggle bump maps off on Ultra tier to save texture fetches on low-end GPUs
+    const nextWallBump = preset.useBumpMaps ? this.house.wallBumpMap : null;
+    if (this.house.wallMat.bumpMap !== nextWallBump) {
+      this.house.wallMat.bumpMap = nextWallBump;
+      this.house.wallMat.needsUpdate = true;
+    }
+    const nextFloorBump = preset.useBumpMaps ? this.house.floorBumpMap : null;
+    if (this.house.floorMat.bumpMap !== nextFloorBump) {
+      this.house.floorMat.bumpMap = nextFloorBump;
+      this.house.floorMat.needsUpdate = true;
     }
 
     // Dust particle budget
     this.dustPoints.geometry.setDrawRange(0, preset.dustCount);
 
+    this.resize();
+  }
+
+  public setDynamicScale(multiplier: number): void {
+    const clamped = Math.max(0.84, Math.min(1.0, multiplier));
+    if (Math.abs(clamped - this.dynamicScaleMultiplier) < 0.01) return;
+    this.dynamicScaleMultiplier = clamped;
     this.resize();
   }
 
@@ -148,17 +179,27 @@ export class SceneManager {
   public resize(): void {
     const width = Math.max(1, window.innerWidth);
     const height = Math.max(1, window.innerHeight);
-    this.camera.aspect = width / height;
-    this.camera.updateProjectionMatrix();
+    const aspect = width / height;
+    if (Math.abs(this.camera.aspect - aspect) > 0.001) {
+      this.camera.aspect = aspect;
+      this.camera.updateProjectionMatrix();
+    }
 
     const dpr = Math.min(window.devicePixelRatio || 1, this.quality.maxPixelRatio);
-    this.renderer.setPixelRatio(dpr);
-    // Internal buffer scaled by renderScale; CSS fills 100vw × 100dvh seamlessly
-    this.renderer.setSize(
-      Math.max(320, Math.round(width * this.quality.renderScale)),
-      Math.max(200, Math.round(height * this.quality.renderScale)),
-      false,
-    );
+    const effectiveScale = Math.max(0.5, this.quality.renderScale * this.dynamicScaleMultiplier);
+    const bufW = Math.max(320, Math.round(width * effectiveScale));
+    const bufH = Math.max(200, Math.round(height * effectiveScale));
+
+    if (dpr !== this.lastDpr) {
+      this.lastDpr = dpr;
+      this.renderer.setPixelRatio(dpr);
+    }
+    if (bufW !== this.lastBufW || bufH !== this.lastBufH) {
+      this.lastBufW = bufW;
+      this.lastBufH = bufH;
+      // Internal buffer scaled by effectiveScale; CSS fills 100vw × 100dvh seamlessly
+      this.renderer.setSize(bufW, bufH, false);
+    }
   }
 
   public setRealmVisuals(realm: Realm): void {
@@ -166,46 +207,56 @@ export class SceneManager {
     this.currentRealm = realm;
 
     if (realm === 'veil') {
-      this.scene.background = new THREE.Color(0x05091b);
-      this.fog.color.setHex(0x091130);
-      this.fog.density = 0.105;
-      this.ambientLight.color.setHex(0x5d88e8);
-      this.ambientLight.intensity = 0.56;
-      this.house.wallMat.color.setHex(0x6e88cc);
-      this.house.floorMat.color.setHex(0x526499);
-      this.lanternLight.color.setHex(0x9fc2ff);
+      this.scene.background = new THREE.Color(0x101c3a);
+      this.fog.color.setHex(0x16244a);
+      this.fog.density = 0.024;
+      this.ambientLight.color.setHex(0xa6c4ff);
+      this.ambientLight.groundColor.setHex(0x4b608e);
+      this.ambientLight.intensity = 1.3;
+      this.fillLight.color.setHex(0xb5d0ff);
+      this.fillLight.intensity = 0.62;
+      this.house.wallMat.color.setHex(0x9eb8f0);
+      this.house.floorMat.color.setHex(0x8aa2da);
+      this.lanternLight.color.setHex(0xbcd6ff);
       (this.house.seanceRing.material as THREE.MeshBasicMaterial).color.setHex(0x5b8cff);
     } else {
-      this.scene.background = new THREE.Color(0x070809);
-      this.fog.color.setHex(0x090a0b);
-      this.fog.density = 0.072;
-      this.ambientLight.color.setHex(0x6b6064);
-      this.ambientLight.intensity = 0.85;
+      this.scene.background = new THREE.Color(0x1f1a19);
+      this.fog.color.setHex(0x282220);
+      this.fog.density = 0.014;
+      this.ambientLight.color.setHex(0xf6efe6);
+      this.ambientLight.groundColor.setHex(0x9e8a80);
+      this.ambientLight.intensity = 1.55;
+      this.fillLight.color.setHex(0xfff2e0);
+      this.fillLight.intensity = 0.78;
       this.house.wallMat.color.setHex(0xffffff);
       this.house.floorMat.color.setHex(0xffffff);
-      this.lanternLight.color.setHex(0xffe1b5);
+      this.lanternLight.color.setHex(0xffe8c8);
       (this.house.seanceRing.material as THREE.MeshBasicMaterial).color.setHex(0xd94646);
     }
   }
 
   public updateAtmosphere(elapsed: number, lanternOn: boolean, entityDist: number): void {
     // Subtle dust drift
-    this.dustPoints.rotation.y = elapsed * 0.025;
+    this.dustPoints.rotation.y = elapsed * 0.02;
     this.house.seanceRing.rotation.z = elapsed * 0.35;
 
     // Brief pale-blue lightning flash across the manor
     if (this.lightningTimer > 0) {
       this.lightningTimer = Math.max(0, this.lightningTimer - 0.016);
-      const pulse = Math.sin(this.lightningTimer * 35) > 0 ? 2.6 : 0.9;
+      const pulse = Math.sin(this.lightningTimer * 35) > 0 ? 2.4 : 1.35;
       this.ambientLight.intensity = pulse;
-      this.ambientLight.color.setHex(0xbcd8ff);
+      this.ambientLight.color.setHex(0xcfe2ff);
+    } else if (this.currentRealm === 'house') {
+      this.ambientLight.color.setHex(0xf6efe6);
+    } else {
+      this.ambientLight.color.setHex(0xa6c4ff);
     }
 
     // Lantern flicker when entity approaches
     const danger = Math.max(0, Math.min(1, 1 - entityDist / 12));
     const flicker =
-      danger > 0.2 && Math.sin(elapsed * 37) * Math.cos(elapsed * 19) > 0.45 ? 0.35 : 1.0;
-    this.lanternLight.intensity = lanternOn ? (6.6 + Math.sin(elapsed * 7) * 0.25) * flicker : 0.0;
+      danger > 0.2 && Math.sin(elapsed * 37) * Math.cos(elapsed * 19) > 0.45 ? 0.45 : 1.0;
+    this.lanternLight.intensity = lanternOn ? (3.6 + Math.sin(elapsed * 7) * 0.2) * flicker : 0.0;
   }
 
   public setLanternCameraOffset(thirdPerson: boolean, cameraBackDist: number): void {

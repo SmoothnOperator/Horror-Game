@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import {
   BREAKER_BOX_POS,
   HIDING_SPOTS,
@@ -28,12 +27,11 @@ export interface BuiltHouse {
   candleFlames: THREE.Mesh[];
   candleLights: THREE.PointLight[];
   secondaryLights: THREE.PointLight[];
-  cursedDollHead: THREE.Group;
-  cursedDollRoot: THREE.Group;
-  dollMixer: THREE.AnimationMixer | null;
   chandelier: THREE.Group;
   wallMat: THREE.MeshStandardMaterial;
   floorMat: THREE.MeshStandardMaterial;
+  wallBumpMap: THREE.CanvasTexture;
+  floorBumpMap: THREE.CanvasTexture;
 }
 
 function makeCanvas(w = 512, h = 512): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -47,16 +45,16 @@ function createWoodFloorTextures(): { map: THREE.CanvasTexture; bumpMap: THREE.C
   const [c, ctx] = makeCanvas(512, 512);
   const [bc, bctx] = makeCanvas(512, 512);
 
-  ctx.fillStyle = '#1d1411';
+  ctx.fillStyle = '#5c4132';
   ctx.fillRect(0, 0, 512, 512);
-  bctx.fillStyle = '#404040';
+  bctx.fillStyle = '#505050';
   bctx.fillRect(0, 0, 512, 512);
 
   const planks = 8;
   const h = 512 / planks;
   for (let i = 0; i < planks; i++) {
-    const base = 28 + ((i * 19) % 20);
-    ctx.fillStyle = `rgb(${base + 18}, ${base + 4}, ${base - 4})`;
+    const base = 92 + ((i * 17) % 24);
+    ctx.fillStyle = `rgb(${base + 28}, ${base + 8}, ${base - 12})`;
     ctx.fillRect(0, i * h + 2, 512, h - 4);
     bctx.fillStyle = '#b5b5b5';
     bctx.fillRect(0, i * h + 2, 512, h - 4);
@@ -64,7 +62,7 @@ function createWoodFloorTextures(): { map: THREE.CanvasTexture; bumpMap: THREE.C
     // Fine wood grain lines
     for (let g = 0; g < 18; g++) {
       const gy = i * h + 3 + Math.random() * (h - 6);
-      ctx.strokeStyle = `rgba(10, 6, 4, ${0.12 + Math.random() * 0.22})`;
+      ctx.strokeStyle = `rgba(48, 28, 18, ${0.09 + Math.random() * 0.14})`;
       ctx.lineWidth = 1 + Math.random() * 1.5;
       ctx.beginPath();
       ctx.moveTo(0, gy);
@@ -78,8 +76,8 @@ function createWoodFloorTextures(): { map: THREE.CanvasTexture; bumpMap: THREE.C
       bctx.stroke();
     }
 
-    // Dark plank bevel & end seam
-    ctx.fillStyle = '#090605';
+    // Plank bevel & end seam
+    ctx.fillStyle = '#3b281c';
     ctx.fillRect(0, i * h, 512, 2.5);
     bctx.fillStyle = '#111111';
     bctx.fillRect(0, i * h, 512, 3);
@@ -88,18 +86,18 @@ function createWoodFloorTextures(): { map: THREE.CanvasTexture; bumpMap: THREE.C
     bctx.fillRect(seam, i * h, 3, h);
 
     // Subtle nail dots
-    ctx.fillStyle = '#121010';
+    ctx.fillStyle = '#2f2018';
     ctx.fillRect(seam + 10, i * h + 12, 3, 3);
     ctx.fillRect(seam + 10, i * h + h - 14, 3, 3);
   }
 
-  // Subtle grime patches
-  for (let s = 0; s < 14; s++) {
+  // Subtle aging patches
+  for (let s = 0; s < 10; s++) {
     const gx = Math.random() * 512;
     const gy = Math.random() * 512;
     const gr = ctx.createRadialGradient(gx, gy, 5, gx, gy, 70);
-    gr.addColorStop(0, 'rgba(8, 5, 4, 0.28)');
-    gr.addColorStop(1, 'rgba(8, 5, 4, 0)');
+    gr.addColorStop(0, 'rgba(35, 22, 16, 0.12)');
+    gr.addColorStop(1, 'rgba(35, 22, 16, 0)');
     ctx.fillStyle = gr;
     ctx.fillRect(0, 0, 512, 512);
   }
@@ -118,19 +116,19 @@ function createDamaskWallTextures(): { map: THREE.CanvasTexture; bumpMap: THREE.
   const [c, ctx] = makeCanvas(512, 512);
   const [bc, bctx] = makeCanvas(512, 512);
 
-  // Aged burgundy-brown Victorian wall upper
-  ctx.fillStyle = '#2d2120';
+  // Warm aged Victorian damask wall upper (clearly readable)
+  ctx.fillStyle = '#755c54';
   ctx.fillRect(0, 0, 512, 512);
   bctx.fillStyle = '#707070';
   bctx.fillRect(0, 0, 512, 512);
 
   for (let x = 0; x < 512; x += 64) {
-    ctx.fillStyle = 'rgba(18, 10, 10, 0.34)';
+    ctx.fillStyle = 'rgba(72, 46, 40, 0.24)';
     ctx.fillRect(x, 0, 22, 340);
-    ctx.fillStyle = 'rgba(145, 102, 92, 0.09)';
+    ctx.fillStyle = 'rgba(218, 185, 168, 0.14)';
     ctx.fillRect(x + 28, 0, 8, 340);
     // Diamond damask motif
-    ctx.strokeStyle = 'rgba(165, 122, 106, 0.12)';
+    ctx.strokeStyle = 'rgba(225, 194, 174, 0.22)';
     ctx.lineWidth = 2;
     for (let y = 32; y < 320; y += 64) {
       ctx.beginPath();
@@ -143,26 +141,26 @@ function createDamaskWallTextures(): { map: THREE.CanvasTexture; bumpMap: THREE.
     }
   }
 
-  // Water stain streaks dripping from crown molding
-  for (let s = 0; s < 16; s++) {
+  // Light weathering streaks near crown molding
+  for (let s = 0; s < 10; s++) {
     const sx = Math.random() * 512;
-    const sh = 60 + Math.random() * 140;
+    const sh = 40 + Math.random() * 100;
     const grad = ctx.createLinearGradient(sx, 0, sx, sh);
-    grad.addColorStop(0, 'rgba(6, 4, 4, 0.55)');
-    grad.addColorStop(1, 'rgba(6, 4, 4, 0)');
+    grad.addColorStop(0, 'rgba(42, 28, 24, 0.22)');
+    grad.addColorStop(1, 'rgba(42, 28, 24, 0)');
     ctx.fillStyle = grad;
     ctx.fillRect(sx - 12, 0, 24, sh);
   }
 
-  // Dark carved wood wainscoting lower third
-  ctx.fillStyle = '#18110f';
+  // Carved oak wood wainscoting lower third
+  ctx.fillStyle = '#523b30';
   ctx.fillRect(0, 340, 512, 172);
-  ctx.fillStyle = '#3b2b24';
+  ctx.fillStyle = '#876550';
   ctx.fillRect(0, 332, 512, 12);
   bctx.fillStyle = '#d0d0d0';
   bctx.fillRect(0, 332, 512, 12);
   for (let x = 24; x < 512; x += 96) {
-    ctx.strokeStyle = '#2c1f1a';
+    ctx.strokeStyle = '#6c4e3e';
     ctx.lineWidth = 4;
     ctx.strokeRect(x, 362, 68, 118);
     bctx.strokeStyle = '#303030';
@@ -171,7 +169,7 @@ function createDamaskWallTextures(): { map: THREE.CanvasTexture; bumpMap: THREE.
   }
 
   // Floor baseboard shadow
-  ctx.fillStyle = '#090606';
+  ctx.fillStyle = '#32231c';
   ctx.fillRect(0, 492, 512, 20);
 
   const map = new THREE.CanvasTexture(c);
@@ -186,14 +184,14 @@ function createDamaskWallTextures(): { map: THREE.CanvasTexture; bumpMap: THREE.
 
 function createPlasterCeilingTexture(): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(256, 256);
-  ctx.fillStyle = '#191415';
+  ctx.fillStyle = '#8b8078';
   ctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 12; i++) {
     const gx = Math.random() * 256;
     const gy = Math.random() * 256;
     const gr = ctx.createRadialGradient(gx, gy, 4, gx, gy, 55);
-    gr.addColorStop(0, 'rgba(5, 4, 4, 0.4)');
-    gr.addColorStop(1, 'rgba(5, 4, 4, 0)');
+    gr.addColorStop(0, 'rgba(62, 52, 46, 0.14)');
+    gr.addColorStop(1, 'rgba(62, 52, 46, 0)');
     ctx.fillStyle = gr;
     ctx.fillRect(0, 0, 256, 256);
   }
@@ -244,254 +242,6 @@ function createSeanceChalkTexture(): THREE.CanvasTexture {
   return new THREE.CanvasTexture(c);
 }
 
-function createBloodyDollDressTexture(): THREE.CanvasTexture {
-  const [c, ctx] = makeCanvas(256, 256);
-  ctx.fillStyle = '#ddd3c4';
-  ctx.fillRect(0, 0, 256, 256);
-  // Vintage lace hem stripe
-  ctx.fillStyle = '#7d1414';
-  ctx.fillRect(0, 145, 256, 18);
-  // Heavy crimson blood splatters & drips
-  for (let i = 0; i < 42; i++) {
-    const x = Math.random() * 256;
-    const y = Math.random() * 256;
-    const r = 4 + Math.random() * 20;
-    ctx.fillStyle = `rgba(${110 + Math.floor(Math.random() * 65)}, 8, 8, ${0.55 + Math.random() * 0.4})`;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-    // Vertical drip streak
-    ctx.fillRect(x - 2, y, 4, 14 + Math.random() * 44);
-  }
-  return new THREE.CanvasTexture(c);
-}
-
-function createBloodyDollFaceTexture(): THREE.CanvasTexture {
-  const [c, ctx] = makeCanvas(256, 256);
-  ctx.fillStyle = '#e8dfd5';
-  ctx.fillRect(0, 0, 256, 256);
-
-  // Blood smears across porcelain cheeks & forehead
-  for (let i = 0; i < 20; i++) {
-    ctx.fillStyle = `rgba(135, 10, 12, ${0.42 + Math.random() * 0.45})`;
-    ctx.beginPath();
-    ctx.arc(Math.random() * 256, Math.random() * 256, 6 + Math.random() * 14, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Hollow dark eyes + eerie pinpoint glint
-  ctx.fillStyle = '#090606';
-  ctx.beginPath();
-  ctx.ellipse(92, 108, 19, 23, 0, 0, Math.PI * 2);
-  ctx.ellipse(164, 108, 19, 23, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#ff3333';
-  ctx.beginPath();
-  ctx.arc(92, 108, 4.5, 0, Math.PI * 2);
-  ctx.arc(164, 108, 4.5, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Blood tears dripping from eyes
-  ctx.fillStyle = '#940a0a';
-  ctx.fillRect(88, 126, 8, 52);
-  ctx.fillRect(160, 126, 8, 46);
-
-  // Creepy wide crimson smiley face
-  ctx.strokeStyle = '#7a0606';
-  ctx.lineWidth = 10;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.arc(128, 148, 54, 0.12 * Math.PI, 0.88 * Math.PI);
-  ctx.stroke();
-
-  // Stitched grin / bloody teeth ticks
-  ctx.strokeStyle = '#240303';
-  ctx.lineWidth = 3;
-  for (let i = -3; i <= 3; i++) {
-    const x = 128 + i * 14;
-    ctx.beginPath();
-    ctx.moveTo(x, 184 - Math.abs(i) * 4);
-    ctx.lineTo(x, 204 - Math.abs(i) * 4);
-    ctx.stroke();
-  }
-
-  // Cracks on porcelain face
-  ctx.strokeStyle = 'rgba(20,12,12,0.55)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(68, 40);
-  ctx.lineTo(90, 82);
-  ctx.lineTo(80, 100);
-  ctx.stroke();
-
-  return new THREE.CanvasTexture(c);
-}
-
-function buildCursedDoll(
-  parent: THREE.Group,
-  trimMat: THREE.MeshStandardMaterial,
-  onMixerReady: (mixer: THREE.AnimationMixer) => void,
-): { seat: THREE.Group; headGroup: THREE.Group } {
-  const seat = new THREE.Group();
-  seat.position.set(2.35, 0, 5.4); // Right in view along the Grand Hall entrance!
-  seat.rotation.y = -0.35;
-
-  // Small dark wooden parlor chair
-  const chairSeat = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.08, 0.58), trimMat);
-  chairSeat.position.y = 0.48;
-  chairSeat.castShadow = true;
-  seat.add(chairSeat);
-  const chairBack = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.82, 0.07), trimMat);
-  chairBack.position.set(0, 0.9, -0.25);
-  seat.add(chairBack);
-  for (const [lx, lz] of [[-0.25, -0.23], [0.25, -0.23], [-0.25, 0.23], [0.25, 0.23]]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.025, 0.48, 8), trimMat);
-    leg.position.set(lx, 0.24, lz);
-    seat.add(leg);
-  }
-
-  const dressMat = new THREE.MeshStandardMaterial({
-    map: createBloodyDollDressTexture(),
-    roughness: 0.78,
-  });
-  const bloodMat = new THREE.MeshStandardMaterial({
-    color: 0x7c0808,
-    roughness: 0.35,
-    metalness: 0.15,
-  });
-
-  // Blood-soaked Victorian bell dress
-  const skirt = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.62, 16), dressMat);
-  skirt.position.set(0, 0.8, 0.04);
-  skirt.castShadow = true;
-  seat.add(skirt);
-
-  // Arms & blood-stained porcelain hands
-  for (const side of [-1, 1]) {
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.36, 8), dressMat);
-    arm.position.set(side * 0.22, 0.92, 0.12);
-    arm.rotation.z = side * 0.38;
-    arm.rotation.x = 0.6;
-    seat.add(arm);
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), bloodMat);
-    hand.position.set(side * 0.27, 0.8, 0.26);
-    seat.add(hand);
-  }
-
-  // Head group (tracks the player's camera!)
-  const headGroup = new THREE.Group();
-  headGroup.position.set(0, 1.24, 0.03);
-
-  const faceMat = new THREE.MeshStandardMaterial({
-    map: createBloodyDollFaceTexture(),
-    roughness: 0.42,
-    metalness: 0.06,
-  });
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 18, 18), faceMat);
-  head.rotation.y = -Math.PI / 2; // Orient painted smiley face toward +Z
-  head.castShadow = true;
-  headGroup.add(head);
-
-  // Braided pigtails + crimson bow ribbons
-  const hairMat = new THREE.MeshStandardMaterial({ color: 0x6e421e, roughness: 0.9 });
-  for (const side of [-1, 1]) {
-    const braid = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.04, 0.42, 8), hairMat);
-    braid.position.set(side * 0.21, -0.05, -0.02);
-    braid.rotation.z = side * 0.16;
-    headGroup.add(braid);
-
-    const bow = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.05), bloodMat);
-    bow.position.set(side * 0.22, 0.12, 0.02);
-    headGroup.add(bow);
-  }
-
-  seat.add(headGroup);
-
-  // Eerie red puddle beneath chair
-  const puddle = new THREE.Mesh(
-    new THREE.CircleGeometry(0.62, 18),
-    new THREE.MeshBasicMaterial({ color: 0x5c0505, transparent: true, opacity: 0.78 }),
-  );
-  puddle.rotation.x = -Math.PI / 2;
-  puddle.position.y = 0.02;
-  seat.add(puddle);
-
-  // Dedicated eerie warm light illuminating the doll (managed as a secondary light on low-end GPUs)
-  const dollLight = new THREE.PointLight(0xffcfb8, 2.8, 6.2);
-  dollLight.position.set(0.1, 1.55, 1.15);
-  seat.add(dollLight);
-
-  // Load the real uploaded FBX doll model + textures (replaces procedural placeholder seamlessly)
-  const texLoader = new THREE.TextureLoader();
-  const colorTex = texLoader.load('./models/doll_color.png');
-  colorTex.colorSpace = THREE.SRGBColorSpace;
-  const normalTex = texLoader.load('./models/doll_normal.png');
-
-  const fbxLoader = new FBXLoader();
-  fbxLoader.load(
-    './models/doll.fbx',
-    (fbx) => {
-      // Auto-scale to realistic haunted doll height (~1.2m) and center on floor/chair
-      const box = new THREE.Box3().setFromObject(fbx);
-      const size = new THREE.Vector3();
-      const center = new THREE.Vector3();
-      box.getSize(size);
-      box.getCenter(center);
-
-      const targetHeight = 1.25;
-      const scale = size.y > 0.001 ? targetHeight / size.y : 0.01;
-      fbx.scale.setScalar(scale);
-
-      const scaledBox = new THREE.Box3().setFromObject(fbx);
-      const scaledCenter = new THREE.Vector3();
-      scaledBox.getCenter(scaledCenter);
-      fbx.position.set(-scaledCenter.x, -scaledBox.min.y, -scaledCenter.z);
-
-      fbx.traverse((obj) => {
-        if ((obj as THREE.Mesh).isMesh) {
-          const m = obj as THREE.Mesh;
-          m.castShadow = true;
-          m.receiveShadow = true;
-          m.material = new THREE.MeshStandardMaterial({
-            map: colorTex,
-            normalMap: normalTex,
-            roughness: 0.62,
-            metalness: 0.05,
-          });
-        }
-      });
-
-      // Clear procedural placeholder & mount real FBX model inside the seat group
-      while (headGroup.children.length > 0) headGroup.remove(headGroup.children[0]);
-      headGroup.position.set(0, 0.02, 0.02);
-      headGroup.add(fbx);
-      skirt.visible = false;
-      chairSeat.visible = false;
-      chairBack.visible = false;
-      seat.children.forEach((child) => {
-        if (child !== headGroup && child !== puddle && child !== dollLight) {
-          child.visible = false;
-        }
-      });
-
-      // Play any embedded skeletal animation clips from the FBX file automatically
-      if (fbx.animations && fbx.animations.length > 0) {
-        const mixer = new THREE.AnimationMixer(fbx);
-        const action = mixer.clipAction(fbx.animations[0]);
-        action.play();
-        onMixerReady(mixer);
-      }
-    },
-    undefined,
-    (err) => {
-      console.warn('[doll] Failed to load FBX model, keeping procedural fallback:', err);
-    },
-  );
-
-  parent.add(seat);
-  return { seat, headGroup };
-}
-
 export function buildVictorianHouse(): BuiltHouse {
   const group = new THREE.Group();
 
@@ -523,28 +273,34 @@ export function buildVictorianHouse(): BuiltHouse {
   });
 
   const trimMat = new THREE.MeshStandardMaterial({
-    color: 0x1a120e,
-    roughness: 0.78,
+    color: 0x52392b,
+    roughness: 0.72,
     metalness: 0.08,
   });
 
   const furnitureMat = new THREE.MeshStandardMaterial({
-    color: 0x3b241a,
-    roughness: 0.65,
+    color: 0x76523d,
+    roughness: 0.62,
     metalness: 0.08,
   });
 
   const doorMat = new THREE.MeshStandardMaterial({
-    color: 0x42281c,
-    roughness: 0.62,
-    metalness: 0.15,
+    color: 0x82573e,
+    roughness: 0.58,
+    metalness: 0.12,
   });
 
   const brassMat = new THREE.MeshStandardMaterial({
-    color: 0xc29842,
-    metalness: 0.9,
+    color: 0xd4ac56,
+    metalness: 0.82,
     roughness: 0.28,
   });
+
+  const freezeStatic = <T extends THREE.Object3D>(obj: T): T => {
+    obj.matrixAutoUpdate = false;
+    obj.updateMatrix();
+    return obj;
+  };
 
   const width = HOUSE_BOUNDS.maxX - HOUSE_BOUNDS.minX;
   const depth = HOUSE_BOUNDS.maxZ - HOUSE_BOUNDS.minZ;
@@ -553,20 +309,20 @@ export function buildVictorianHouse(): BuiltHouse {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
-  group.add(floor);
+  group.add(freezeStatic(floor));
 
   // Ceiling
   const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), ceilingMat);
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.y = HOUSE_BOUNDS.wallHeight;
-  group.add(ceiling);
+  group.add(freezeStatic(ceiling));
 
-  // Exposed dark oak ceiling beams for architectural depth
+  // Exposed oak ceiling beams for architectural depth
   for (let bz = -10; bz <= 10; bz += 5) {
     const beam = new THREE.Mesh(new THREE.BoxGeometry(width, 0.22, 0.28), trimMat);
     beam.position.set(0, HOUSE_BOUNDS.wallHeight - 0.11, bz);
     beam.castShadow = true;
-    group.add(beam);
+    group.add(freezeStatic(beam));
   }
 
   // Walls & solid furniture from shared mapLayout
@@ -581,14 +337,14 @@ export function buildVictorianHouse(): BuiltHouse {
     mesh.position.set((w.minX + w.maxX) / 2, w.height / 2, (w.minZ + w.maxZ) / 2);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    group.add(mesh);
+    group.add(freezeStatic(mesh));
   }
 
   // Detailed Victorian doors with recessed panel, brighter trim frame + brass doorknob
   const frameMat = new THREE.MeshStandardMaterial({
-    color: 0x5c3c2b,
-    roughness: 0.62,
-    metalness: 0.12,
+    color: 0x9c7258,
+    roughness: 0.58,
+    metalness: 0.1,
   });
   const doorMeshes = new Map<string, THREE.Group>();
   for (const d of HOUSE_DOORS) {
@@ -623,7 +379,7 @@ export function buildVictorianHouse(): BuiltHouse {
       : new THREE.BoxGeometry(0.44, 0.18, d.width + 0.34);
     const lintel = new THREE.Mesh(lintelGeo, frameMat);
     lintel.position.set(d.x, jambH + 0.09, d.z);
-    group.add(lintel);
+    group.add(freezeStatic(lintel));
 
     const jambGeo = isX
       ? new THREE.BoxGeometry(0.16, jambH, 0.42)
@@ -635,7 +391,7 @@ export function buildVictorianHouse(): BuiltHouse {
         jambH / 2,
         isX ? d.z : d.z + side * halfW,
       );
-      group.add(jamb);
+      group.add(freezeStatic(jamb));
     }
   }
 
@@ -702,13 +458,13 @@ export function buildVictorianHouse(): BuiltHouse {
   bellMesh.position.set(RECALL_BELL_POS.x, 0, RECALL_BELL_POS.z);
   group.add(bellMesh);
 
-  // Warm dim foyer ceiling light (covers spawn + doll entrance cleanly even in Smooth mode)
-  const foyerLight = new THREE.PointLight(0xffbe80, 2.2, 18);
+  // Warm foyer ceiling light (covers spawn and main hall entrance clearly even in Ultra/Smooth mode)
+  const foyerLight = new THREE.PointLight(0xffdfb8, 2.5, 22);
   foyerLight.position.set(0.6, 3.0, 8.8);
   group.add(foyerLight);
 
-  // Pale cold moonlight spill (secondary on low-end GPUs)
-  const moonLight = new THREE.PointLight(0x7aa0e8, 0.85, 14);
+  // Soft daylight/moonlight spill at front entrance (secondary on low-end GPUs)
+  const moonLight = new THREE.PointLight(0xb2ccff, 1.15, 16);
   moonLight.position.set(0, 2.7, 13.4);
   group.add(moonLight);
   secondaryLights.push(moonLight);
@@ -716,12 +472,12 @@ export function buildVictorianHouse(): BuiltHouse {
   // Red carpet runner leading from Foyer toward Seance Chamber
   const carpet = new THREE.Mesh(
     new THREE.PlaneGeometry(1.75, 19.5),
-    new THREE.MeshStandardMaterial({ color: 0x451215, roughness: 0.98 }),
+    new THREE.MeshStandardMaterial({ color: 0x7a2428, roughness: 0.94 }),
   );
   carpet.rotation.x = -Math.PI / 2;
   carpet.position.set(0, 0.014, 3.2);
   carpet.receiveShadow = true;
-  group.add(carpet);
+  group.add(freezeStatic(carpet));
 
   // Swinging overhead chandelier in Central Corridor (with ceiling canopy & bounce fill)
   const chandelier = new THREE.Group();
@@ -745,7 +501,7 @@ export function buildVictorianHouse(): BuiltHouse {
   ceilingBounce.position.y = -0.42;
   chandelier.add(ceilingBounce);
   secondaryLights.push(ceilingBounce);
-  const cLight = new THREE.PointLight(0xffca80, 2.6, 17);
+  const cLight = new THREE.PointLight(0xffdcac, 2.8, 22);
   cLight.position.y = -1.1;
   chandelier.add(cLight);
   chandelier.position.set(0, HOUSE_BOUNDS.wallHeight, 0.5);
@@ -807,7 +563,7 @@ export function buildVictorianHouse(): BuiltHouse {
   secondaryLights.push(archBleed);
 
   // Framed vintage portraits along Central Corridor
-  const canvasMat = new THREE.MeshStandardMaterial({ color: 0x241c1d, roughness: 0.88 });
+  const canvasMat = new THREE.MeshStandardMaterial({ color: 0x523f40, roughness: 0.82 });
   for (const [px, pz, ry] of [
     [-5.78, 1.5, Math.PI / 2],
     [5.78, 1.5, -Math.PI / 2],
@@ -821,6 +577,11 @@ export function buildVictorianHouse(): BuiltHouse {
     pGroup.add(art);
     pGroup.position.set(px, 1.95, pz);
     pGroup.rotation.y = ry;
+    pGroup.updateMatrixWorld(true);
+    pGroup.traverse((c) => {
+      c.matrixAutoUpdate = false;
+      c.updateMatrix();
+    });
     group.add(pGroup);
   }
 
@@ -870,33 +631,26 @@ export function buildVictorianHouse(): BuiltHouse {
     cab.position.set(h.x, 1.15, h.z);
     cab.castShadow = true;
     cab.receiveShadow = true;
-    group.add(cab);
+    group.add(freezeStatic(cab));
   }
 
   // Cellar Breaker Box (emissive LED panel keeps it visible without an extra dynamic light on Smooth tier)
   const breakerBox = new THREE.Mesh(
     new THREE.BoxGeometry(0.45, 0.72, 0.25),
-    new THREE.MeshStandardMaterial({ color: 0x3b4248, metalness: 0.75, roughness: 0.32 }),
+    new THREE.MeshStandardMaterial({ color: 0x4f5a63, metalness: 0.7, roughness: 0.34 }),
   );
   breakerBox.position.set(BREAKER_BOX_POS.x, 1.4, BREAKER_BOX_POS.z);
-  group.add(breakerBox);
+  group.add(freezeStatic(breakerBox));
   const breakerLedDot = new THREE.Mesh(
     new THREE.SphereGeometry(0.055, 8, 8),
     new THREE.MeshBasicMaterial({ color: 0x4eff7a }),
   );
   breakerLedDot.position.set(BREAKER_BOX_POS.x - 0.23, 1.5, BREAKER_BOX_POS.z);
-  group.add(breakerLedDot);
+  group.add(freezeStatic(breakerLedDot));
   const breakerLed = new THREE.PointLight(0x4eff7a, 1.2, 4.5);
   breakerLed.position.set(BREAKER_BOX_POS.x - 0.3, 1.45, BREAKER_BOX_POS.z);
   group.add(breakerLed);
   secondaryLights.push(breakerLed);
-
-  let dollMixer: THREE.AnimationMixer | null = null;
-  const { seat: cursedDollRoot, headGroup: cursedDollHead } = buildCursedDoll(
-    group,
-    trimMat,
-    (m) => { dollMixer = m; },
-  );
 
   return {
     group,
@@ -908,12 +662,11 @@ export function buildVictorianHouse(): BuiltHouse {
     candleFlames,
     candleLights,
     secondaryLights,
-    cursedDollHead,
-    cursedDollRoot,
-    dollMixer,
     chandelier,
     wallMat,
     floorMat,
+    wallBumpMap: wallTex.bumpMap,
+    floorBumpMap: floorTex.bumpMap,
   };
 }
 
@@ -959,61 +712,4 @@ export function syncHouseVisuals(
     mat.emissiveIntensity = lit ? 1.8 : 0.15;
     orb.rotation.y = elapsed * (lit ? 2.2 : 0.4);
   });
-}
-
-function angleDelta(from: number, to: number): number {
-  let d = (to - from) % (Math.PI * 2);
-  if (d > Math.PI) d -= Math.PI * 2;
-  if (d < -Math.PI) d += Math.PI * 2;
-  return d;
-}
-
-/**
- * Animates the cursed doll walking along a creepy Foyer patrol with smooth angle wrapping,
- * limping step bob, eerie head tilt/twitches, and freezing to stare when the player steps close.
- */
-export function updateCursedDollAnimation(
-  house: BuiltHouse,
-  elapsed: number,
-  dt: number,
-  playerPos?: { x: number; z: number },
-): void {
-  house.dollMixer?.update(dt);
-
-  const root = house.cursedDollRoot;
-  const head = house.cursedDollHead;
-
-  const distToPlayer = playerPos
-    ? Math.hypot(playerPos.x - root.position.x, playerPos.z - root.position.z)
-    : 99;
-
-  // Sudden eerie freeze-and-stare when player gets within 4.5m
-  if (playerPos && distToPlayer < 4.5) {
-    const lookYaw = Math.atan2(playerPos.x - root.position.x, playerPos.z - root.position.z);
-    root.rotation.y += angleDelta(root.rotation.y, lookYaw) * Math.min(1, dt * 5);
-    head.position.y = 0.02 + Math.sin(elapsed * 2.4) * 0.015;
-    const twitch = Math.sin(elapsed * 19) * Math.cos(elapsed * 7.3) > 0.92 ? 0.16 : 0.04;
-    head.rotation.z += (twitch - head.rotation.z) * Math.min(1, dt * 6);
-    return;
-  }
-
-  // Slow haunted walking patrol across the Foyer carpet
-  const walkSpeed = 0.34;
-  const targetX = 1.65 + Math.sin(elapsed * walkSpeed) * 1.4;
-  const targetZ = 5.65 + Math.sin(elapsed * walkSpeed * 2) * 0.8;
-  const dx = targetX - root.position.x;
-  const dz = targetZ - root.position.z;
-
-  root.position.x += dx * Math.min(1, dt * 2.0);
-  root.position.z += dz * Math.min(1, dt * 2.0);
-
-  if (Math.hypot(dx, dz) > 0.05) {
-    const moveYaw = Math.atan2(dx, dz);
-    root.rotation.y += angleDelta(root.rotation.y, moveYaw) * Math.min(1, dt * 3.2);
-  }
-
-  // Smooth limping walk bob & subtle side-to-side sway
-  head.position.y = 0.02 + Math.abs(Math.sin(elapsed * 4.0)) * 0.045;
-  head.rotation.z += (Math.sin(elapsed * 2.0) * 0.055 - head.rotation.z) * Math.min(1, dt * 6);
-  head.rotation.x += (Math.sin(elapsed * 4.0) * 0.03 - head.rotation.x) * Math.min(1, dt * 6);
 }

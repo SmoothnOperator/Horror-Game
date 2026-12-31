@@ -408,6 +408,24 @@ body.in-game .hud-top-right {
   background: radial-gradient(circle at center, rgba(135, 14, 14, 0.18) 24%, rgba(28, 0, 0, 0.94) 100%);
 }
 
+/* Keep the live 3D environment bright and clearly visible during gameplay (no heavy dark vignette) */
+body.in-game #vignette {
+  background: none;
+  animation: none;
+}
+
+body.in-game #vignette::before {
+  display: none;
+}
+
+body.in-game #vignette.veil {
+  background: radial-gradient(circle at center, transparent 62%, rgba(36, 72, 140, 0.24) 100%);
+}
+
+body.in-game #vignette.danger {
+  background: radial-gradient(circle at center, transparent 58%, rgba(155, 18, 18, 0.30) 100%);
+}
+
 #toast-layer {
   position: fixed;
   top: 24px;
@@ -2376,12 +2394,18 @@ html[data-perf="balanced"] #sound-toggle {
   backdrop-filter: blur(4px);
 }
 
-/* Smooth tier: removes heavy CPU/GPU software filters (feConvolveMatrix, animated feTurbulence,
-   large backdrop blurs, and screen blend layers) while keeping the full horror aesthetic & animations crisp. */
-html[data-perf="smooth"] #ghost-backdrop.visible {
+/* Smooth & Ultra Smooth tiers: removes heavy CPU/GPU software filters (feConvolveMatrix, animated feTurbulence,
+   backdrop blurs across all panels/modals, and screen blend layers) so low-end laptops and phones stay super smooth. */
+html[data-perf="smooth"] #ghost-backdrop.visible,
+html[data-perf="ultra"] #ghost-backdrop.visible {
   will-change: transform;
   animation: smoothHeroDrift 22s ease-in-out infinite alternate;
   filter: brightness(0.96) contrast(1.14) saturate(1.06);
+}
+
+html[data-perf="ultra"] #ghost-backdrop.visible {
+  animation: none;
+  filter: none;
 }
 
 html[data-perf="smooth"] #haunt-fog,
@@ -2389,27 +2413,60 @@ html[data-perf="smooth"] #ash-layer,
 html[data-perf="smooth"] #cursor-light,
 html[data-perf="smooth"] #vignette::before,
 html[data-perf="smooth"] .auth-panel::before,
-html[data-perf="smooth"] .auth-panel::after {
+html[data-perf="smooth"] .auth-panel::after,
+html[data-perf="ultra"] #haunt-fog,
+html[data-perf="ultra"] #ash-layer,
+html[data-perf="ultra"] #cursor-light,
+html[data-perf="ultra"] #vignette::before,
+html[data-perf="ultra"] .auth-panel::before,
+html[data-perf="ultra"] .auth-panel::after {
   display: none;
   animation: none;
 }
 
-html[data-perf="smooth"] #vignette {
+html[data-perf="smooth"] #vignette,
+html[data-perf="ultra"] #vignette {
   animation: none;
 }
 
 html[data-perf="smooth"] .glass-panel,
 html[data-perf="smooth"] .auth-panel,
 html[data-perf="smooth"] .char-modal-backdrop,
-html[data-perf="smooth"] #sound-toggle {
-  backdrop-filter: none;
+html[data-perf="smooth"] #sound-toggle,
+html[data-perf="smooth"] *,
+html[data-perf="ultra"] .glass-panel,
+html[data-perf="ultra"] .auth-panel,
+html[data-perf="ultra"] .char-modal-backdrop,
+html[data-perf="ultra"] #sound-toggle,
+html[data-perf="ultra"] * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
-html[data-perf="smooth"] .auth-panel {
+html[data-perf="smooth"] .auth-panel,
+html[data-perf="ultra"] .auth-panel {
   background:
     radial-gradient(ellipse 90% 55% at 50% 0%, rgba(166, 28, 28, 0.24) 0%, transparent 62%),
-    rgba(8, 9, 11, 0.9);
+    rgba(8, 9, 11, 0.92);
   animation: panelRimPulse 6s ease-in-out infinite;
+}
+
+html[data-perf="ultra"] .auth-panel {
+  background: rgba(10, 11, 14, 0.94);
+  animation: none;
+}
+
+html[data-perf="ultra"] *,
+html[data-perf="ultra"] *::before,
+html[data-perf="ultra"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+}
+
+.auth-panel,
+.glass-panel,
+.screen .card {
+  contain: layout style;
 }
 
 @keyframes re3dDepthFast {

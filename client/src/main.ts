@@ -22,7 +22,6 @@ import {
   WORLD_LORE_SPOTS,
   syncDoorMeshes,
   syncHouseVisuals,
-  updateCursedDollAnimation,
 } from './game/HouseBuilder.js';
 import {
   FrameGovernor,
@@ -125,8 +124,6 @@ window.addEventListener(
   },
   { passive: true },
 );
-let lastDollScareAt = 0;
-
 const sceneManager = new SceneManager(canvas, QUALITY_PRESETS[activeQualityTier]);
 const remoteEntities = new RemoteEntities(sceneManager.scene);
 const audio = new AudioEngine();
@@ -217,7 +214,7 @@ let localPosReady = false;
 let lastLowSanityVoiceAt = 0;
 let lastAnnouncedMatchId: string | null = null;
 let wasReloadingLocally = false;
-let dollScareActive = false;
+let lastPerfBadgeUpdate = 0;
 
 function showSubtitle(speaker: string, text: string, ms = 4000, isLocalVoice = false): void {
   subtitleData = { speaker, text };
@@ -258,6 +255,7 @@ function setQualityMode(mode: QualityMode, persist = true): void {
   frameGovernor.reset();
   activeQualityTier = mode === 'auto' ? deviceInfo.recommendedTier : mode;
   applyCssPerfTier(activeQualityTier);
+  sceneManager.setDynamicScale(1.0);
   sceneManager.applyQuality(QUALITY_PRESETS[activeQualityTier]);
   updatePerfBadge();
   if (persist) {
@@ -972,16 +970,26 @@ function animate(now: number): void {
   if (snapshot && session && snapshot.status === 'playing') {
     // Live FPS governor gently tunes graphics up/down in Auto mode without disrupting gameplay
     if (!pauseModal.isOpen) {
-      frameGovernor.recordFrame(rawDtMs, qualityMode === 'auto', activeQualityTier, (next, reason) => {
-        activeQualityTier = next;
-        applyCssPerfTier(next);
-        sceneManager.applyQuality(QUALITY_PRESETS[next]);
-        updatePerfBadge();
-        if (reason === 'down') {
-          showAlert(`Auto-tuned graphics to ${QUALITY_PRESETS[next].label} for smoother FPS`, 2800);
-        }
-      });
-    } else {
+      frameGovernor.recordFrame(
+        rawDtMs,
+        qualityMode === 'auto',
+        activeQualityTier,
+        (next, reason) => {
+          activeQualityTier = next;
+          applyCssPerfTier(next);
+          sceneManager.applyQuality(QUALITY_PRESETS[next]);
+          updatePerfBadge();
+          if (reason === 'down') {
+            showAlert(`Auto-tuned graphics to ${QUALITY_PRESETS[next].label} for smoother FPS`, 2800);
+          }
+        },
+        (scaleMult) => {
+          sceneManager.setDynamicScale(scaleMult);
+          updatePerfBadge();
+        },
+      );
+    } else if (now - lastPerfBadgeUpdate >= 500) {
+      lastPerfBadgeUpdate = now;
       updatePerfBadge();
     }
     const me = snapshot.players.find((p) => p.userId === session!.user.id);
@@ -1141,16 +1149,14 @@ function animate(now: number): void {
         entityDist < 4 ? 5 : entityDist < 7 ? 4 : entityDist < 11 ? 3 : entityDist < 15 ? 2 : 1;
 
       // Smooth dynamic FOV for Aim-Down-Sights (58°) and Hunt Panic-Sprint (77°)
-      if (!dollScareActive) {
-        const targetFov = isAimingNow
-          ? 58
-          : me.sprinting && snapshot.entity.aiState === 'hunt' && entityDist < 10.5
-            ? 77
-            : 72;
-        if (Math.abs(sceneManager.camera.fov - targetFov) > 0.08) {
-          sceneManager.camera.fov += (targetFov - sceneManager.camera.fov) * Math.min(1, dt * 12);
-          sceneManager.camera.updateProjectionMatrix();
-        }
+      const targetFov = isAimingNow
+        ? 58
+        : me.sprinting && snapshot.entity.aiState === 'hunt' && entityDist < 10.5
+          ? 77
+          : 72;
+      if (Math.abs(sceneManager.camera.fov - targetFov) > 0.08) {
+        sceneManager.camera.fov += (targetFov - sceneManager.camera.fov) * Math.min(1, dt * 12);
+        sceneManager.camera.updateProjectionMatrix();
       }
 
       const showFpHands =
@@ -1181,10 +1187,10 @@ function animate(now: number): void {
 
       sceneManager.setRealmVisuals(camTarget.realm);
       sceneManager.ambientLight.intensity = !snapshot.powerOn
-        ? 0.2
+        ? 1.05
         : camTarget.realm === 'veil'
-          ? 0.52
-          : 0.78;
+          ? 1.3
+          : 1.55;
       sceneManager.updateAtmosphere(now * 0.001, controller.lanternOn && me.battery > 0.5, entityDist);
       audio.setRealm(camTarget.realm === 'veil');
       audio.updateHeartbeat(entityDist);
@@ -1208,29 +1214,6 @@ function animate(now: number): void {
         now * 0.001,
         snapshot.entity.aiState === 'hunt',
       );
-      updateCursedDollAnimation(sceneManager.house, now * 0.001, dt, {
-        x: camTarget.x,
-        z: camTarget.z,
-      });
-      // Close encounter blood splatter + FOV snap when stepping near the doll
-      const dollDist = Math.hypot(
-        camTarget.x - sceneManager.house.cursedDollRoot.position.x,
-        camTarget.z - sceneManager.house.cursedDollRoot.position.z,
-      );
-      if (dollDist < 2.4 && now - lastDollScareAt > 6500) {
-        lastDollScareAt = now;
-        dollScareActive = true;
-        bloodSplatter.classList.add('active');
-        audio.playStinger();
-        sceneManager.camera.fov = 56;
-        sceneManager.camera.updateProjectionMatrix();
-        window.setTimeout(() => {
-          dollScareActive = false;
-          bloodSplatter.classList.remove('active');
-          sceneManager.camera.fov = 72;
-          sceneManager.camera.updateProjectionMatrix();
-        }, 1450);
-      }
       const isLocalSpeaking = now < localSpeakingUntil || Boolean(voiceClient?.enabled);
       remoteEntities.sync(snapshot, session.user.id, camTarget.realm, dt, {
         showLocalThirdPerson: useThirdPerson,
