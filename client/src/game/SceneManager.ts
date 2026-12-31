@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Realm } from '@tether/shared';
 import { createFirstPersonHandsRig, type FirstPersonHandsRig } from './CharacterModel.js';
-import { buildVictorianHouse, type BuiltHouse } from './HouseBuilder.js';
+import { buildVictorianHouse, setHouseShaderMode, type BuiltHouse } from './HouseBuilder.js';
 import { QUALITY_PRESETS, type QualityPreset } from './PerformanceProfile.js';
 
 export class SceneManager {
@@ -45,6 +45,7 @@ export class SceneManager {
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: initialPreset.tier === 'high',
+      alpha: false,
       powerPreference: 'high-performance',
       stencil: false,
     });
@@ -52,7 +53,9 @@ export class SceneManager {
     this.renderer.shadowMap.type = initialPreset.useSoftShadows
       ? THREE.PCFSoftShadowMap
       : THREE.PCFShadowMap;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMapping = initialPreset.useToneMapping
+      ? THREE.ACESFilmicToneMapping
+      : THREE.NoToneMapping;
     this.renderer.toneMappingExposure = 1.25;
 
     // Bright, even hemisphere fill so the entire house environment is clearly visible
@@ -130,11 +133,20 @@ export class SceneManager {
   public applyQuality(preset: QualityPreset): void {
     this.quality = preset;
 
+    // Fast Lambert shaders on Ultra Low / Smooth; full PBR on Balanced / High
+    setHouseShaderMode(this.house, preset.usePbrShaders);
+
+    // Disable ACES per-pixel tone mapping math on Ultra Low
+    this.renderer.toneMapping = preset.useToneMapping
+      ? THREE.ACESFilmicToneMapping
+      : THREE.NoToneMapping;
+
     // Shadows
     this.renderer.shadowMap.enabled = preset.shadows;
     this.renderer.shadowMap.type = preset.useSoftShadows
       ? THREE.PCFSoftShadowMap
       : THREE.PCFShadowMap;
+    this.lanternLight.visible = preset.enableHeroPointLights;
     this.lanternLight.castShadow = preset.shadows;
     if (preset.shadows && this.lanternLight.shadow.mapSize.x !== preset.shadowMapSize) {
       this.lanternLight.shadow.mapSize.set(preset.shadowMapSize, preset.shadowMapSize);
@@ -142,25 +154,31 @@ export class SceneManager {
       this.lanternLight.shadow.map = null;
     }
 
-    // Secondary room lights (Ultra/Smooth keep hero lights + bright hemisphere/directional fill)
+    // Toggle PointLights off on Ultra Low so every fragment evaluates just Hemi + Directional fill
+    for (const light of this.house.heroLights) {
+      light.visible = preset.enableHeroPointLights;
+    }
     for (const light of this.house.secondaryLights) {
       light.visible = preset.enableSecondaryLights;
     }
 
-    // Toggle bump maps off on Ultra tier to save texture fetches on low-end GPUs
-    const nextWallBump = preset.useBumpMaps ? this.house.wallBumpMap : null;
-    if (this.house.wallMat.bumpMap !== nextWallBump) {
-      this.house.wallMat.bumpMap = nextWallBump;
-      this.house.wallMat.needsUpdate = true;
+    // Toggle bump maps off on Ultra Low / Smooth to save texture fetches on integrated GPUs
+    const nextWallBump = preset.useBumpMaps && preset.usePbrShaders ? this.house.wallBumpMap : null;
+    if (this.house.wallMatStd.bumpMap !== nextWallBump) {
+      this.house.wallMatStd.bumpMap = nextWallBump;
+      this.house.wallMatStd.needsUpdate = true;
     }
-    const nextFloorBump = preset.useBumpMaps ? this.house.floorBumpMap : null;
-    if (this.house.floorMat.bumpMap !== nextFloorBump) {
-      this.house.floorMat.bumpMap = nextFloorBump;
-      this.house.floorMat.needsUpdate = true;
+    const nextFloorBump = preset.useBumpMaps && preset.usePbrShaders ? this.house.floorBumpMap : null;
+    if (this.house.floorMatStd.bumpMap !== nextFloorBump) {
+      this.house.floorMatStd.bumpMap = nextFloorBump;
+      this.house.floorMatStd.needsUpdate = true;
     }
 
-    // Dust particle budget
-    this.dustPoints.geometry.setDrawRange(0, preset.dustCount);
+    // Hide additive dust particles completely on Ultra Low to eliminate alpha overdraw
+    this.dustPoints.visible = preset.dustCount > 0;
+    if (preset.dustCount > 0) {
+      this.dustPoints.geometry.setDrawRange(0, preset.dustCount);
+    }
 
     this.resize();
   }
@@ -186,9 +204,9 @@ export class SceneManager {
     }
 
     const dpr = Math.min(window.devicePixelRatio || 1, this.quality.maxPixelRatio);
-    const effectiveScale = Math.max(0.5, this.quality.renderScale * this.dynamicScaleMultiplier);
-    const bufW = Math.max(320, Math.round(width * effectiveScale));
-    const bufH = Math.max(200, Math.round(height * effectiveScale));
+    const effectiveScale = Math.max(0.42, this.quality.renderScale * this.dynamicScaleMultiplier);
+    const bufW = Math.max(426, Math.round(width * effectiveScale));
+    const bufH = Math.max(240, Math.round(height * effectiveScale));
 
     if (dpr !== this.lastDpr) {
       this.lastDpr = dpr;
@@ -236,8 +254,10 @@ export class SceneManager {
   }
 
   public updateAtmosphere(elapsed: number, lanternOn: boolean, entityDist: number): void {
-    // Subtle dust drift
-    this.dustPoints.rotation.y = elapsed * 0.02;
+    // Subtle dust drift (only when particles are enabled for the tier)
+    if (this.dustPoints.visible) {
+      this.dustPoints.rotation.y = elapsed * 0.02;
+    }
     this.house.seanceRing.rotation.z = elapsed * 0.35;
 
     // Brief pale-blue lightning flash across the manor
@@ -252,6 +272,7 @@ export class SceneManager {
       this.ambientLight.color.setHex(0xa6c4ff);
     }
 
+    if (!this.lanternLight.visible) return;
     // Lantern flicker when entity approaches
     const danger = Math.max(0, Math.min(1, 1 - entityDist / 12));
     const flicker =

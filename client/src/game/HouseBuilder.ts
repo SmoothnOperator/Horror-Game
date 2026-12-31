@@ -17,6 +17,12 @@ export const WORLD_LORE_SPOTS = [
   { id: 'note_cellar_04', title: 'Three Anchors', x: 11.2, z: -7.8 },
 ] as const;
 
+export interface MaterialSwapEntry {
+  mesh: THREE.Mesh;
+  std: THREE.MeshStandardMaterial;
+  lambert: THREE.MeshLambertMaterial;
+}
+
 export interface BuiltHouse {
   group: THREE.Group;
   doorMeshes: Map<string, THREE.Group>;
@@ -26,12 +32,18 @@ export interface BuiltHouse {
   loreMeshes: Map<string, THREE.Mesh>;
   candleFlames: THREE.Mesh[];
   candleLights: THREE.PointLight[];
+  heroLights: THREE.PointLight[];
   secondaryLights: THREE.PointLight[];
   chandelier: THREE.Group;
-  wallMat: THREE.MeshStandardMaterial;
-  floorMat: THREE.MeshStandardMaterial;
+  wallMatStd: THREE.MeshStandardMaterial;
+  wallMatLambert: THREE.MeshLambertMaterial;
+  floorMatStd: THREE.MeshStandardMaterial;
+  floorMatLambert: THREE.MeshLambertMaterial;
+  wallMat: THREE.MeshStandardMaterial | THREE.MeshLambertMaterial;
+  floorMat: THREE.MeshStandardMaterial | THREE.MeshLambertMaterial;
   wallBumpMap: THREE.CanvasTexture;
   floorBumpMap: THREE.CanvasTexture;
+  materialSwaps: MaterialSwapEntry[];
 }
 
 function makeCanvas(w = 512, h = 512): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -247,8 +259,9 @@ export function buildVictorianHouse(): BuiltHouse {
 
   const floorTex = createWoodFloorTextures();
   const wallTex = createDamaskWallTextures();
+  const ceilTex = createPlasterCeilingTexture();
 
-  const wallMat = new THREE.MeshStandardMaterial({
+  const wallMatStd = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: wallTex.map,
     bumpMap: wallTex.bumpMap,
@@ -256,8 +269,12 @@ export function buildVictorianHouse(): BuiltHouse {
     roughness: 0.88,
     metalness: 0.06,
   });
+  const wallMatLambert = new THREE.MeshLambertMaterial({
+    color: 0xffffff,
+    map: wallTex.map,
+  });
 
-  const floorMat = new THREE.MeshStandardMaterial({
+  const floorMatStd = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: floorTex.map,
     bumpMap: floorTex.bumpMap,
@@ -265,36 +282,66 @@ export function buildVictorianHouse(): BuiltHouse {
     roughness: 0.72,
     metalness: 0.12,
   });
-
-  const ceilingMat = new THREE.MeshStandardMaterial({
+  const floorMatLambert = new THREE.MeshLambertMaterial({
     color: 0xffffff,
-    map: createPlasterCeilingTexture(),
-    roughness: 0.96,
+    map: floorTex.map,
   });
 
-  const trimMat = new THREE.MeshStandardMaterial({
+  const ceilingMatStd = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: ceilTex,
+    roughness: 0.96,
+  });
+  const ceilingMatLambert = new THREE.MeshLambertMaterial({
+    color: 0xffffff,
+    map: ceilTex,
+  });
+
+  const trimMatStd = new THREE.MeshStandardMaterial({
     color: 0x52392b,
     roughness: 0.72,
     metalness: 0.08,
   });
+  const trimMatLambert = new THREE.MeshLambertMaterial({ color: 0x52392b });
 
-  const furnitureMat = new THREE.MeshStandardMaterial({
+  const furnitureMatStd = new THREE.MeshStandardMaterial({
     color: 0x76523d,
     roughness: 0.62,
     metalness: 0.08,
   });
+  const furnitureMatLambert = new THREE.MeshLambertMaterial({ color: 0x76523d });
 
-  const doorMat = new THREE.MeshStandardMaterial({
+  const doorMatStd = new THREE.MeshStandardMaterial({
     color: 0x82573e,
     roughness: 0.58,
     metalness: 0.12,
   });
+  const doorMatLambert = new THREE.MeshLambertMaterial({ color: 0x82573e });
 
-  const brassMat = new THREE.MeshStandardMaterial({
+  const brassMatStd = new THREE.MeshStandardMaterial({
     color: 0xd4ac56,
     metalness: 0.82,
     roughness: 0.28,
   });
+  const brassMatLambert = new THREE.MeshLambertMaterial({ color: 0xd4ac56 });
+
+  const materialSwaps: MaterialSwapEntry[] = [];
+  const registerSwap = (
+    mesh: THREE.Mesh,
+    std: THREE.MeshStandardMaterial,
+    lambert: THREE.MeshLambertMaterial,
+  ): THREE.Mesh => {
+    materialSwaps.push({ mesh, std, lambert });
+    return mesh;
+  };
+
+  const wallMat = wallMatStd;
+  const floorMat = floorMatStd;
+  const ceilingMat = ceilingMatStd;
+  const trimMat = trimMatStd;
+  const furnitureMat = furnitureMatStd;
+  const doorMat = doorMatStd;
+  const brassMat = brassMatStd;
 
   const freezeStatic = <T extends THREE.Object3D>(obj: T): T => {
     obj.matrixAutoUpdate = false;
@@ -309,12 +356,14 @@ export function buildVictorianHouse(): BuiltHouse {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
+  registerSwap(floor, floorMatStd, floorMatLambert);
   group.add(freezeStatic(floor));
 
   // Ceiling
   const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), ceilingMat);
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.y = HOUSE_BOUNDS.wallHeight;
+  registerSwap(ceiling, ceilingMatStd, ceilingMatLambert);
   group.add(freezeStatic(ceiling));
 
   // Exposed oak ceiling beams for architectural depth
@@ -322,6 +371,7 @@ export function buildVictorianHouse(): BuiltHouse {
     const beam = new THREE.Mesh(new THREE.BoxGeometry(width, 0.22, 0.28), trimMat);
     beam.position.set(0, HOUSE_BOUNDS.wallHeight - 0.11, bz);
     beam.castShadow = true;
+    registerSwap(beam, trimMatStd, trimMatLambert);
     group.add(freezeStatic(beam));
   }
 
@@ -337,6 +387,11 @@ export function buildVictorianHouse(): BuiltHouse {
     mesh.position.set((w.minX + w.maxX) / 2, w.height / 2, (w.minZ + w.maxZ) / 2);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
+    registerSwap(
+      mesh,
+      isFurniture ? furnitureMatStd : wallMatStd,
+      isFurniture ? furnitureMatLambert : wallMatLambert,
+    );
     group.add(freezeStatic(mesh));
   }
 
@@ -346,6 +401,7 @@ export function buildVictorianHouse(): BuiltHouse {
     roughness: 0.58,
     metalness: 0.1,
   });
+  const frameMatLambert = new THREE.MeshLambertMaterial({ color: 0x9c7258 });
   const doorMeshes = new Map<string, THREE.Group>();
   for (const d of HOUSE_DOORS) {
     const dg = new THREE.Group();
@@ -356,6 +412,7 @@ export function buildVictorianHouse(): BuiltHouse {
     const leaf = new THREE.Mesh(leafGeo, doorMat);
     leaf.castShadow = true;
     leaf.receiveShadow = true;
+    registerSwap(leaf, doorMatStd, doorMatLambert);
     dg.add(leaf);
 
     const knobOffset = isX ? [d.width * 0.34, -0.15, 0.13] : [0.13, -0.15, d.width * 0.34];
@@ -379,6 +436,7 @@ export function buildVictorianHouse(): BuiltHouse {
       : new THREE.BoxGeometry(0.44, 0.18, d.width + 0.34);
     const lintel = new THREE.Mesh(lintelGeo, frameMat);
     lintel.position.set(d.x, jambH + 0.09, d.z);
+    registerSwap(lintel, frameMat, frameMatLambert);
     group.add(freezeStatic(lintel));
 
     const jambGeo = isX
@@ -391,6 +449,7 @@ export function buildVictorianHouse(): BuiltHouse {
         jambH / 2,
         isX ? d.z : d.z + side * halfW,
       );
+      registerSwap(jamb, frameMat, frameMatLambert);
       group.add(freezeStatic(jamb));
     }
   }
@@ -416,7 +475,9 @@ export function buildVictorianHouse(): BuiltHouse {
   // (No extra per-candle PointLights: the central circleGlow light handles the warm bounce cheaply!)
   const candleFlames: THREE.Mesh[] = [];
   const candleLights: THREE.PointLight[] = [];
+  const heroLights: THREE.PointLight[] = [];
   const secondaryLights: THREE.PointLight[] = [];
+  heroLights.push(circleGlow);
   for (let i = 0; i < 6; i++) {
     const angle = (i / 6) * Math.PI * 2;
     const cx = SEANCE_CIRCLE.x + Math.cos(angle) * 2.15;
@@ -458,10 +519,11 @@ export function buildVictorianHouse(): BuiltHouse {
   bellMesh.position.set(RECALL_BELL_POS.x, 0, RECALL_BELL_POS.z);
   group.add(bellMesh);
 
-  // Warm foyer ceiling light (covers spawn and main hall entrance clearly even in Ultra/Smooth mode)
+  // Warm foyer ceiling light (covers spawn and main hall entrance clearly; disabled on Ultra Low)
   const foyerLight = new THREE.PointLight(0xffdfb8, 2.5, 22);
   foyerLight.position.set(0.6, 3.0, 8.8);
   group.add(foyerLight);
+  heroLights.push(foyerLight);
 
   // Soft daylight/moonlight spill at front entrance (secondary on low-end GPUs)
   const moonLight = new THREE.PointLight(0xb2ccff, 1.15, 16);
@@ -470,13 +532,16 @@ export function buildVictorianHouse(): BuiltHouse {
   secondaryLights.push(moonLight);
 
   // Red carpet runner leading from Foyer toward Seance Chamber
+  const carpetMatStd = new THREE.MeshStandardMaterial({ color: 0x7a2428, roughness: 0.94 });
+  const carpetMatLambert = new THREE.MeshLambertMaterial({ color: 0x7a2428 });
   const carpet = new THREE.Mesh(
     new THREE.PlaneGeometry(1.75, 19.5),
-    new THREE.MeshStandardMaterial({ color: 0x7a2428, roughness: 0.94 }),
+    carpetMatStd,
   );
   carpet.rotation.x = -Math.PI / 2;
   carpet.position.set(0, 0.014, 3.2);
   carpet.receiveShadow = true;
+  registerSwap(carpet, carpetMatStd, carpetMatLambert);
   group.add(freezeStatic(carpet));
 
   // Swinging overhead chandelier in Central Corridor (with ceiling canopy & bounce fill)
@@ -504,6 +569,7 @@ export function buildVictorianHouse(): BuiltHouse {
   const cLight = new THREE.PointLight(0xffdcac, 2.8, 22);
   cLight.position.y = -1.1;
   chandelier.add(cLight);
+  heroLights.push(cLight);
   chandelier.position.set(0, HOUSE_BOUNDS.wallHeight, 0.5);
   group.add(chandelier);
 
@@ -631,6 +697,7 @@ export function buildVictorianHouse(): BuiltHouse {
     cab.position.set(h.x, 1.15, h.z);
     cab.castShadow = true;
     cab.receiveShadow = true;
+    registerSwap(cab, furnitureMatStd, furnitureMatLambert);
     group.add(freezeStatic(cab));
   }
 
@@ -661,13 +728,40 @@ export function buildVictorianHouse(): BuiltHouse {
     loreMeshes,
     candleFlames,
     candleLights,
+    heroLights,
     secondaryLights,
     chandelier,
+    wallMatStd,
+    wallMatLambert,
+    floorMatStd,
+    floorMatLambert,
     wallMat,
     floorMat,
     wallBumpMap: wallTex.bumpMap,
     floorBumpMap: floorTex.bumpMap,
+    materialSwaps,
   };
+}
+
+/**
+ * Switches all large architectural surfaces between PBR MeshStandardMaterial
+ * and fast MeshLambertMaterial so low-end integrated GPUs get 3x-5x faster fragment shading.
+ */
+export function setHouseShaderMode(house: BuiltHouse, usePbr: boolean): void {
+  const prevWallColor = house.wallMat.color.getHex();
+  const prevFloorColor = house.floorMat.color.getHex();
+
+  for (const entry of house.materialSwaps) {
+    const target = usePbr ? entry.std : entry.lambert;
+    if (entry.mesh.material !== target) {
+      entry.mesh.material = target;
+    }
+  }
+
+  house.wallMat = usePbr ? house.wallMatStd : house.wallMatLambert;
+  house.floorMat = usePbr ? house.floorMatStd : house.floorMatLambert;
+  house.wallMat.color.setHex(prevWallColor);
+  house.floorMat.color.setHex(prevFloorColor);
 }
 
 export function syncDoorMeshes(house: BuiltHouse, doors: DoorState[], dt: number): void {

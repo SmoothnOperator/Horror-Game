@@ -13,6 +13,7 @@ const settingsSchema = z.object({
   brightness: z.number().finite().min(0.4).max(2.5).optional(),
   muted: z.boolean().optional(),
   quality: z.enum(['auto', 'ultra', 'smooth', 'balanced', 'high']).optional(),
+  fpsCap: z.union([z.literal('auto'), z.literal(24), z.literal(30), z.literal(45), z.literal(60)]).optional(),
   cameraMode: z.enum(['first', 'third']).optional(),
 });
 
