@@ -815,7 +815,10 @@ export class LobbyView {
         <div class="ff-stage-bg" aria-hidden="true">
           <div class="ff-aurora"></div>
           <div class="ff-spires"></div>
-          <div class="ff-sigil-ring"></div>
+          <div class="ff-sigil-ring">
+            <img class="ff-sigil-img" src="${import.meta.env.BASE_URL}meetup-circle-bg.jpg" alt="" />
+            <div class="ff-sigil-border"></div>
+          </div>
           <div class="ff-ice-floor">
             <div class="ff-floor-cracks"></div>
             <div class="ff-floor-glow"></div>
