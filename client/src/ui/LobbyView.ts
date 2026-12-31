@@ -1068,8 +1068,8 @@ export class LobbyView {
 }
 
 function renderInvestigatorSvg(idx: number, accentHex: string): string {
-  const coatColors = ['#1b2330', '#24202c', '#1e2824', '#2b2024', '#222434', '#27231e'];
-  const glowColors = ['#69d2ff', '#ffca57', '#7ee6b2', '#c89bff', '#7db3ff', '#ff9b71'];
+  const coatColors = ['#151011', '#1a1214', '#141112', '#1d1012', '#121011', '#191311'];
+  const glowColors = ['#cc2929', '#d4a44e', '#e6e1d7', '#ff4747', '#b52828', '#d97855'];
   const coat = coatColors[idx % coatColors.length];
   const glow = glowColors[idx % glowColors.length] || accentHex;
   return `

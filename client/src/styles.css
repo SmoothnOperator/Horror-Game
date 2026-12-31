@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   --bg: #070809;
   --surface: rgba(11, 12, 14, 0.78);
   --surface-solid: rgba(10, 11, 13, 0.94);
@@ -658,7 +658,7 @@ body.in-game .hud-top-right {
   font-size: 0.72rem;
 }
 
-/* Resident Evil Title & Auth Screen — clean wide-serif left-aligned menu */
+/* Resident Evil Title & Auth Screen â€” clean wide-serif left-aligned menu */
 .auth-screen {
   pointer-events: auto;
   width: 100%;
@@ -1007,7 +1007,7 @@ body.in-game .hud-top-right {
   100% { background-position: 200% 0; opacity: 0.35; }
 }
 
-/* Resident Evil Home Hub — Clean structured 2-column menu */
+/* Resident Evil Home Hub â€” Clean structured 2-column menu */
 .hub-screen {
   pointer-events: auto;
   width: 100%;
@@ -2423,7 +2423,9 @@ html[data-perf="smooth"] .auth-panel {
 }
 
 /* =====================================================================
-   FREE FIREâ€“INSPIRED 6-MEMBER MEET-UP ROOM (Astral Veil Stage)
+
+/* =====================================================================
+   RED & BLACK 6-MEMBER MEET-UP ROOM (Matches THE CURSED HOTEL Intro)
    ===================================================================== */
 
 .ff-meetup {
@@ -2438,8 +2440,8 @@ html[data-perf="smooth"] .auth-panel {
     "left stage right"
     "bottom bottom bottom";
   overflow: hidden;
-  color: #edf4fb;
-  background: radial-gradient(ellipse at 50% 18%, #102a46 0%, #071321 48%, #04070d 100%);
+  color: var(--text);
+  background: radial-gradient(ellipse at 50% 22%, #240709 0%, #0d0506 46%, #050506 100%);
   pointer-events: auto;
   transition: grid-template-columns 0.25s ease;
 }
@@ -2448,7 +2450,7 @@ html[data-perf="smooth"] .auth-panel {
   grid-template-columns: 74px 1fr 26px;
 }
 
-/* Scenic backdrop inspired by Free Fire's frozen cathedral + aurora + cracked glowing ice floor */
+/* Scenic backdrop: crimson haze, obsidian cathedral spires, occult sigil & cracked blood-lit floor */
 .ff-stage-bg {
   position: absolute;
   inset: 0;
@@ -2461,19 +2463,18 @@ html[data-perf="smooth"] .auth-panel {
   position: absolute;
   inset: -12% -10% 35% -10%;
   background:
-    radial-gradient(ellipse 55% 45% at 50% 25%, rgba(62, 198, 255, 0.24) 0%, transparent 70%),
-    radial-gradient(ellipse 40% 35% at 24% 18%, rgba(122, 82, 255, 0.22) 0%, transparent 65%),
-    radial-gradient(ellipse 35% 30% at 78% 22%, rgba(44, 224, 198, 0.16) 0%, transparent 65%);
-  filter: blur(22px);
+    radial-gradient(ellipse 58% 45% at 50% 26%, rgba(166, 28, 28, 0.34) 0%, transparent 72%),
+    radial-gradient(ellipse 40% 34% at 22% 18%, rgba(110, 12, 16, 0.26) 0%, transparent 65%),
+    radial-gradient(ellipse 36% 30% at 78% 22%, rgba(204, 41, 41, 0.2) 0%, transparent 65%);
+  filter: blur(24px);
   animation: ffAuroraDrift 14s ease-in-out infinite alternate;
 }
 
 @keyframes ffAuroraDrift {
-  0% { transform: translateX(-2%) scale(1); opacity: 0.85; }
+  0% { transform: translateX(-2%) scale(1); opacity: 0.82; }
   100% { transform: translateX(2%) scale(1.06); opacity: 1; }
 }
 
-/* Gothic cathedral spires silhouette in horizon */
 .ff-spires {
   position: absolute;
   left: 50%;
@@ -2481,19 +2482,19 @@ html[data-perf="smooth"] .auth-panel {
   width: 680px;
   height: 360px;
   transform: translateX(-50%);
-  opacity: 0.34;
+  opacity: 0.42;
   background:
-    linear-gradient(180deg, rgba(145, 214, 255, 0.65), rgba(16, 46, 80, 0.15) 78%, transparent) 50% 0 / 64px 330px no-repeat,
-    linear-gradient(180deg, rgba(105, 190, 255, 0.45), rgba(12, 34, 62, 0.12) 82%, transparent) 38% 100% / 38px 220px no-repeat,
-    linear-gradient(180deg, rgba(105, 190, 255, 0.45), rgba(12, 34, 62, 0.12) 82%, transparent) 62% 100% / 38px 220px no-repeat,
-    linear-gradient(180deg, rgba(90, 150, 220, 0.3), transparent) 22% 100% / 44px 150px no-repeat,
-    linear-gradient(180deg, rgba(90, 150, 220, 0.3), transparent) 78% 100% / 44px 150px no-repeat;
+    linear-gradient(180deg, rgba(204, 41, 41, 0.48), rgba(22, 6, 8, 0.2) 78%, transparent) 50% 0 / 64px 330px no-repeat,
+    linear-gradient(180deg, rgba(166, 28, 28, 0.36), rgba(14, 5, 6, 0.16) 82%, transparent) 38% 100% / 38px 220px no-repeat,
+    linear-gradient(180deg, rgba(166, 28, 28, 0.36), rgba(14, 5, 6, 0.16) 82%, transparent) 62% 100% / 38px 220px no-repeat,
+    linear-gradient(180deg, rgba(120, 20, 24, 0.26), transparent) 22% 100% / 44px 150px no-repeat,
+    linear-gradient(180deg, rgba(120, 20, 24, 0.26), transparent) 78% 100% / 44px 150px no-repeat;
   clip-path: polygon(
     0% 100%, 16% 100%, 22% 55%, 28% 100%, 34% 100%, 38% 36%, 43% 100%,
     46% 100%, 50% 4%, 54% 100%, 57% 100%, 62% 36%, 66% 100%, 72% 100%,
     78% 55%, 84% 100%, 100% 100%
   );
-  filter: drop-shadow(0 0 28px rgba(80, 200, 255, 0.35));
+  filter: drop-shadow(0 0 28px rgba(166, 28, 28, 0.42));
 }
 
 .ff-sigil-ring {
@@ -2504,10 +2505,10 @@ html[data-perf="smooth"] .auth-panel {
   height: 390px;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  border: 1px solid rgba(110, 215, 255, 0.18);
+  border: 1px solid rgba(204, 41, 41, 0.26);
   box-shadow:
-    inset 0 0 50px rgba(72, 195, 255, 0.12),
-    0 0 70px rgba(72, 195, 255, 0.12);
+    inset 0 0 56px rgba(166, 28, 28, 0.18),
+    0 0 72px rgba(166, 28, 28, 0.18);
   animation: ffSigilSpin 44s linear infinite;
 }
 
@@ -2516,7 +2517,7 @@ html[data-perf="smooth"] .auth-panel {
   position: absolute;
   inset: 24px;
   border-radius: 50%;
-  border: 1px dashed rgba(145, 222, 255, 0.22);
+  border: 1px dashed rgba(230, 224, 212, 0.16);
 }
 
 @keyframes ffSigilSpin {
@@ -2532,10 +2533,10 @@ html[data-perf="smooth"] .auth-panel {
   transform: perspective(640px) rotateX(64deg);
   transform-origin: center bottom;
   background:
-    radial-gradient(ellipse 64% 60% at 50% 42%, rgba(78, 214, 255, 0.56) 0%, rgba(22, 102, 168, 0.44) 40%, rgba(6, 20, 38, 0.94) 80%),
-    linear-gradient(180deg, rgba(78, 210, 255, 0.34) 0%, rgba(7, 22, 42, 0.96) 100%);
-  border-top: 2px solid rgba(152, 236, 255, 0.68);
-  box-shadow: 0 -12px 48px rgba(62, 198, 255, 0.28);
+    radial-gradient(ellipse 64% 60% at 50% 42%, rgba(166, 28, 28, 0.56) 0%, rgba(74, 12, 16, 0.46) 42%, rgba(8, 6, 7, 0.96) 80%),
+    linear-gradient(180deg, rgba(166, 28, 28, 0.34) 0%, rgba(6, 5, 6, 0.98) 100%);
+  border-top: 2px solid rgba(204, 41, 41, 0.62);
+  box-shadow: 0 -12px 48px rgba(166, 28, 28, 0.34);
   overflow: hidden;
 }
 
@@ -2543,12 +2544,12 @@ html[data-perf="smooth"] .auth-panel {
   position: absolute;
   inset: 0;
   background-image:
-    repeating-linear-gradient(90deg, rgba(145, 236, 255, 0.24) 0 1.5px, transparent 1.5px 88px),
-    repeating-linear-gradient(0deg, rgba(145, 236, 255, 0.2) 0 1.5px, transparent 1.5px 72px),
-    linear-gradient(128deg, transparent 41.8%, rgba(190, 246, 255, 0.62) 42.3%, transparent 43.2%),
-    linear-gradient(56deg, transparent 57.8%, rgba(175, 240, 255, 0.54) 58.3%, transparent 59.1%),
-    linear-gradient(102deg, transparent 66.8%, rgba(175, 240, 255, 0.48) 67.1%, transparent 67.8%);
-  opacity: 0.92;
+    repeating-linear-gradient(90deg, rgba(204, 41, 41, 0.22) 0 1.5px, transparent 1.5px 88px),
+    repeating-linear-gradient(0deg, rgba(204, 41, 41, 0.18) 0 1.5px, transparent 1.5px 72px),
+    linear-gradient(128deg, transparent 41.8%, rgba(255, 86, 86, 0.48) 42.3%, transparent 43.2%),
+    linear-gradient(56deg, transparent 57.8%, rgba(235, 68, 68, 0.42) 58.3%, transparent 59.1%),
+    linear-gradient(102deg, transparent 66.8%, rgba(220, 56, 56, 0.38) 67.1%, transparent 67.8%);
+  opacity: 0.9;
 }
 
 .ff-floor-glow {
@@ -2559,8 +2560,8 @@ html[data-perf="smooth"] .auth-panel {
   height: 46%;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(116, 228, 255, 0.38) 0%, transparent 68%);
-  filter: blur(18px);
+  background: radial-gradient(circle, rgba(204, 41, 41, 0.44) 0%, transparent 68%);
+  filter: blur(20px);
 }
 
 .ff-embers span {
@@ -2569,8 +2570,8 @@ html[data-perf="smooth"] .auth-panel {
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: rgba(165, 235, 255, 0.85);
-  box-shadow: 0 0 10px rgba(96, 212, 255, 0.95);
+  background: rgba(255, 110, 96, 0.9);
+  box-shadow: 0 0 10px rgba(204, 41, 41, 0.95);
   animation: ffEmberRise 8s linear infinite;
 }
 .ff-embers span:nth-child(1) { left: 12%; animation-duration: 9s; animation-delay: 0s; }
@@ -2599,8 +2600,8 @@ html[data-perf="smooth"] .auth-panel {
   justify-content: space-between;
   gap: 12px;
   padding: 8px 16px;
-  background: linear-gradient(180deg, rgba(4, 10, 18, 0.88) 0%, rgba(4, 10, 18, 0.45) 100%);
-  border-bottom: 1px solid rgba(120, 210, 255, 0.22);
+  background: linear-gradient(180deg, rgba(7, 8, 9, 0.92) 0%, rgba(7, 8, 9, 0.55) 100%);
+  border-bottom: 1px solid rgba(166, 28, 28, 0.34);
   backdrop-filter: blur(8px);
 }
 
@@ -2617,8 +2618,8 @@ html[data-perf="smooth"] .auth-panel {
   align-items: center;
   gap: 9px;
   padding: 4px 12px 4px 4px;
-  background: rgba(12, 24, 38, 0.78);
-  border: 1px solid rgba(120, 210, 255, 0.34);
+  background: rgba(11, 12, 14, 0.86);
+  border: 1px solid rgba(166, 28, 28, 0.42);
   clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
 }
 
@@ -2629,9 +2630,9 @@ html[data-perf="smooth"] .auth-panel {
   place-items: center;
   font-weight: 700;
   font-family: var(--font-display);
-  background: linear-gradient(135deg, #1b4f78, #0c2238);
-  border: 1px solid rgba(110, 214, 255, 0.65);
-  color: #dff5ff;
+  background: linear-gradient(135deg, #5e1114, #140809);
+  border: 1px solid rgba(204, 41, 41, 0.72);
+  color: var(--text);
 }
 
 .ff-profile-meta {
@@ -2639,39 +2640,39 @@ html[data-perf="smooth"] .auth-panel {
   flex-direction: column;
   line-height: 1.15;
 }
-.ff-profile-meta strong { font-size: 0.82rem; color: #f4f9ff; }
-.ff-profile-meta span { font-size: 0.62rem; font-family: var(--font-mono); color: #8ec9ec; letter-spacing: 0.08em; }
+.ff-profile-meta strong { font-size: 0.82rem; color: #efeae0; }
+.ff-profile-meta span { font-size: 0.62rem; font-family: var(--font-mono); color: #cc8b8b; letter-spacing: 0.08em; }
 
 .ff-code-chip {
   display: flex;
   align-items: center;
   gap: 7px;
   padding: 6px 11px;
-  background: rgba(10, 22, 36, 0.82);
-  border: 1px solid rgba(255, 202, 87, 0.45);
-  color: #ffe39a;
+  background: rgba(11, 12, 14, 0.86);
+  border: 1px solid rgba(212, 164, 78, 0.48);
+  color: #e8cfa0;
   cursor: pointer;
   font-family: var(--font-mono);
   transition: transform 0.12s ease, border-color 0.12s ease;
 }
-.ff-code-chip:hover { border-color: #ffd872; transform: translateY(-1px); }
-.ff-code-chip small { font-size: 0.6rem; color: #b9cadb; }
-.ff-code-chip strong { font-size: 0.88rem; letter-spacing: 0.14em; color: #ffda75; }
+.ff-code-chip:hover { border-color: var(--warn); transform: translateY(-1px); }
+.ff-code-chip small { font-size: 0.6rem; color: var(--muted); }
+.ff-code-chip strong { font-size: 0.88rem; letter-spacing: 0.14em; color: #f0d08a; }
 .ff-copy-tag {
   font-size: 0.58rem;
   padding: 2px 5px;
-  background: rgba(255, 202, 87, 0.16);
-  border: 1px solid rgba(255, 202, 87, 0.4);
-  color: #ffe9ad;
+  background: rgba(212, 164, 78, 0.16);
+  border: 1px solid rgba(212, 164, 78, 0.42);
+  color: #f4dca6;
 }
 
 .ff-brand {
   font-family: var(--font-display);
-  font-size: 1.05rem;
+  font-size: 1.08rem;
   font-weight: 700;
   letter-spacing: 0.2em;
-  color: #eef7ff;
-  text-shadow: 0 0 14px rgba(104, 210, 255, 0.48);
+  color: #efeae0;
+  text-shadow: 0 0 18px rgba(166, 28, 28, 0.65);
 }
 
 .ff-room-pill {
@@ -2679,23 +2680,23 @@ html[data-perf="smooth"] .auth-panel {
   font-size: 0.66rem;
   letter-spacing: 0.12em;
   padding: 4px 10px;
-  background: rgba(65, 195, 255, 0.14);
-  border: 1px solid rgba(110, 215, 255, 0.42);
-  color: #9be0ff;
+  background: rgba(166, 28, 28, 0.22);
+  border: 1px solid rgba(204, 41, 41, 0.55);
+  color: #f2c8c8;
 }
 
 .ff-stat-pill {
   font-family: var(--font-mono);
   font-size: 0.66rem;
   padding: 5px 9px;
-  background: rgba(10, 22, 36, 0.78);
-  border: 1px solid rgba(130, 200, 240, 0.28);
-  color: #cbe7fb;
+  background: rgba(11, 12, 14, 0.84);
+  border: 1px solid var(--line-strong);
+  color: var(--text);
   letter-spacing: 0.08em;
 }
 .ff-stat-pill.diff {
-  border-color: rgba(255, 180, 90, 0.45);
-  color: #ffd996;
+  border-color: rgba(212, 164, 78, 0.45);
+  color: #e8cfa0;
 }
 
 .ff-leave-btn {
@@ -2703,12 +2704,12 @@ html[data-perf="smooth"] .auth-panel {
   font-family: var(--font-mono);
   font-size: 0.68rem;
   letter-spacing: 0.12em;
-  background: rgba(110, 24, 30, 0.45);
-  border: 1px solid rgba(255, 104, 114, 0.5);
-  color: #ffcbd0;
+  background: rgba(110, 18, 20, 0.56);
+  border: 1px solid rgba(204, 41, 41, 0.68);
+  color: #ffd5d5;
   cursor: pointer;
 }
-.ff-leave-btn:hover { background: rgba(160, 32, 40, 0.62); }
+.ff-leave-btn:hover { background: rgba(166, 28, 28, 0.78); }
 
 /* LEFT ICON RAIL */
 .ff-left-rail {
@@ -2719,7 +2720,7 @@ html[data-perf="smooth"] .auth-panel {
   flex-direction: column;
   gap: 8px;
   padding: 14px 8px;
-  background: linear-gradient(90deg, rgba(4, 10, 18, 0.72), transparent);
+  background: linear-gradient(90deg, rgba(7, 8, 9, 0.8), transparent);
 }
 
 .ff-rail-btn {
@@ -2729,9 +2730,9 @@ html[data-perf="smooth"] .auth-panel {
   justify-content: center;
   gap: 3px;
   padding: 9px 4px;
-  background: rgba(10, 24, 40, 0.72);
-  border: 1px solid rgba(115, 200, 245, 0.28);
-  color: #c8e5fb;
+  background: rgba(11, 12, 14, 0.78);
+  border: 1px solid var(--line);
+  color: var(--text);
   font-family: var(--font-mono);
   font-size: 0.56rem;
   letter-spacing: 0.08em;
@@ -2739,13 +2740,13 @@ html[data-perf="smooth"] .auth-panel {
   transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
 }
 .ff-rail-btn:hover {
-  border-color: rgba(120, 224, 255, 0.78);
-  background: rgba(20, 50, 82, 0.85);
+  border-color: rgba(204, 41, 41, 0.78);
+  background: rgba(72, 14, 16, 0.82);
   transform: translateX(2px);
 }
-.ff-rail-btn.active { border-color: #ffca57; color: #ffe49c; }
-.ff-rail-btn.active-danger { border-color: #ff5864; background: rgba(120, 18, 28, 0.55); color: #ffc6cb; }
-.ff-rail-btn.active-ok { border-color: #5ee39a; background: rgba(18, 78, 48, 0.52); color: #c7ffe0; }
+.ff-rail-btn.active { border-color: var(--warn); color: #f4dca6; }
+.ff-rail-btn.active-danger { border-color: var(--accent-bright); background: rgba(120, 16, 18, 0.66); color: #ffd4d4; }
+.ff-rail-btn.active-ok { border-color: var(--ok); background: rgba(24, 58, 30, 0.58); color: #ccebd1; }
 .ff-rail-ico { font-size: 1rem; line-height: 1; }
 
 .ff-mutator-popover {
@@ -2755,9 +2756,9 @@ html[data-perf="smooth"] .auth-panel {
   z-index: 10;
   width: 204px;
   padding: 12px;
-  background: rgba(7, 16, 28, 0.94);
-  border: 1px solid rgba(120, 210, 255, 0.45);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.75);
+  background: rgba(10, 11, 13, 0.96);
+  border: 1px solid rgba(166, 28, 28, 0.55);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.85);
   display: flex;
   flex-direction: column;
   gap: 9px;
@@ -2768,8 +2769,8 @@ html[data-perf="smooth"] .auth-panel {
   justify-content: space-between;
   font-family: var(--font-mono);
   font-size: 0.64rem;
-  color: #9edbff;
-  border-bottom: 1px solid rgba(120, 210, 255, 0.22);
+  color: #e6a8a8;
+  border-bottom: 1px solid rgba(166, 28, 28, 0.28);
   padding-bottom: 6px;
 }
 .ff-mutator-popover label {
@@ -2777,7 +2778,7 @@ html[data-perf="smooth"] .auth-panel {
   align-items: center;
   gap: 8px;
   font-size: 0.76rem;
-  color: #dcebf7;
+  color: var(--text);
   cursor: pointer;
 }
 
@@ -2804,7 +2805,6 @@ html[data-perf="smooth"] .auth-panel {
   transition: transform 0.25s ease, left 0.25s ease, bottom 0.25s ease;
 }
 
-/* 6 staggered semicircle positions matching Free Fire squad depth */
 .ff-pos-0 { left: calc(50% - 155px); bottom: 10%; z-index: 6; transform: scale(1.06); }
 .ff-pos-1 { left: calc(50% + 2px);   bottom: 10%; z-index: 6; transform: scale(1.02); }
 .ff-pos-2 { left: calc(50% - 310px); bottom: 17%; z-index: 4; transform: scale(0.91); }
@@ -2820,7 +2820,7 @@ html[data-perf="smooth"] .auth-panel {
   justify-content: center;
   animation: ffCharIdle 3.8s ease-in-out infinite;
   margin-bottom: -14px;
-  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.72));
+  filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.85));
 }
 .ff-pos-1 .ff-avatar-wrap { animation-delay: 0.7s; }
 .ff-pos-2 .ff-avatar-wrap { animation-delay: 1.4s; }
@@ -2843,27 +2843,27 @@ html[data-perf="smooth"] .auth-panel {
   width: 128px;
   height: 26px;
   border-radius: 50%;
-  background: radial-gradient(ellipse, rgba(96, 214, 255, 0.5) 0%, rgba(28, 128, 195, 0.25) 45%, transparent 72%);
-  border: 1px solid rgba(130, 224, 255, 0.45);
-  box-shadow: 0 0 22px rgba(80, 200, 255, 0.35);
+  background: radial-gradient(ellipse, rgba(166, 28, 28, 0.52) 0%, rgba(92, 14, 16, 0.28) 45%, transparent 72%);
+  border: 1px solid rgba(204, 41, 41, 0.55);
+  box-shadow: 0 0 22px rgba(166, 28, 28, 0.4);
 }
 .ff-slot.is-ready .ff-pedestal {
-  background: radial-gradient(ellipse, rgba(92, 240, 158, 0.52) 0%, rgba(28, 156, 98, 0.25) 45%, transparent 72%);
-  border-color: rgba(110, 250, 175, 0.65);
-  box-shadow: 0 0 24px rgba(84, 236, 152, 0.45);
+  background: radial-gradient(ellipse, rgba(104, 176, 116, 0.48) 0%, rgba(36, 78, 42, 0.26) 45%, transparent 72%);
+  border-color: rgba(104, 176, 116, 0.72);
+  box-shadow: 0 0 24px rgba(104, 176, 116, 0.36);
 }
 .ff-slot.is-watcher .ff-pedestal {
-  background: radial-gradient(ellipse, rgba(255, 58, 72, 0.55) 0%, rgba(160, 16, 28, 0.3) 45%, transparent 72%);
-  border-color: rgba(255, 92, 104, 0.65);
-  box-shadow: 0 0 26px rgba(255, 52, 68, 0.45);
+  background: radial-gradient(ellipse, rgba(224, 34, 42, 0.65) 0%, rgba(120, 12, 16, 0.36) 45%, transparent 72%);
+  border-color: rgba(255, 68, 76, 0.8);
+  box-shadow: 0 0 28px rgba(224, 34, 42, 0.55);
 }
 .ff-slot.is-host .ff-pedestal {
-  border-color: rgba(255, 208, 92, 0.72);
+  border-color: rgba(212, 164, 78, 0.78);
 }
 
 .ff-slot.ff-empty .ff-pedestal {
-  background: radial-gradient(ellipse, rgba(100, 190, 255, 0.14) 0%, transparent 70%);
-  border: 1px dashed rgba(130, 210, 255, 0.32);
+  background: radial-gradient(ellipse, rgba(166, 28, 28, 0.16) 0%, transparent 70%);
+  border: 1px dashed rgba(204, 41, 41, 0.36);
   box-shadow: none;
 }
 
@@ -2874,7 +2874,7 @@ html[data-perf="smooth"] .auth-panel {
   gap: 8px;
   background: transparent;
   border: none;
-  color: rgba(190, 228, 255, 0.85);
+  color: rgba(230, 224, 212, 0.82);
   cursor: pointer;
   margin-bottom: 42px;
   transition: transform 0.16s ease, color 0.16s ease;
@@ -2888,18 +2888,18 @@ html[data-perf="smooth"] .auth-panel {
   place-items: center;
   font-size: 1.7rem;
   font-weight: 300;
-  background: rgba(16, 48, 82, 0.46);
-  border: 1.5px dashed rgba(126, 218, 255, 0.6);
-  box-shadow: 0 0 18px rgba(72, 195, 255, 0.25);
+  background: rgba(34, 8, 10, 0.56);
+  border: 1.5px dashed rgba(204, 41, 41, 0.62);
+  box-shadow: 0 0 18px rgba(166, 28, 28, 0.28);
 }
 .ff-slot-label {
   font-family: var(--font-mono);
   font-size: 0.62rem;
   letter-spacing: 0.14em;
-  color: #9dd8ff;
+  color: #e6b4b4;
 }
 
-/* Free Fireâ€“style nameplate under feet */
+/* Nameplate under feet */
 .ff-plate {
   margin-top: -10px;
   display: flex;
@@ -2915,22 +2915,22 @@ html[data-perf="smooth"] .auth-panel {
   font-size: 0.56rem;
   letter-spacing: 0.1em;
   padding: 2px 7px;
-  background: rgba(14, 34, 58, 0.88);
-  border: 1px solid rgba(118, 206, 255, 0.4);
-  color: #a9e0ff;
+  background: rgba(18, 10, 11, 0.9);
+  border: 1px solid rgba(166, 28, 28, 0.45);
+  color: #e6c6c6;
   white-space: nowrap;
 }
 .ff-plate-tag.host {
-  background: rgba(74, 52, 10, 0.88);
-  border-color: rgba(255, 208, 92, 0.68);
-  color: #ffe391;
+  background: rgba(48, 34, 12, 0.92);
+  border-color: rgba(212, 164, 78, 0.72);
+  color: #f0d494;
 }
 .ff-plate-tag.watcher {
-  background: rgba(88, 12, 22, 0.9);
-  border-color: rgba(255, 88, 102, 0.72);
-  color: #ffb8bf;
+  background: rgba(88, 12, 16, 0.94);
+  border-color: rgba(224, 48, 56, 0.8);
+  color: #ffd0d2;
 }
-.ff-crown { color: #ffca57; }
+.ff-crown { color: var(--warn); }
 
 .ff-plate-main {
   width: 100%;
@@ -2939,30 +2939,30 @@ html[data-perf="smooth"] .auth-panel {
   justify-content: center;
   gap: 5px;
   padding: 4px 8px;
-  background: linear-gradient(90deg, rgba(6, 14, 24, 0.35), rgba(10, 24, 42, 0.92) 22%, rgba(10, 24, 42, 0.92) 78%, rgba(6, 14, 24, 0.35));
-  border-top: 1px solid rgba(140, 220, 255, 0.35);
-  border-bottom: 1px solid rgba(140, 220, 255, 0.35);
+  background: linear-gradient(90deg, rgba(7, 8, 9, 0.35), rgba(14, 10, 11, 0.94) 22%, rgba(14, 10, 11, 0.94) 78%, rgba(7, 8, 9, 0.35));
+  border-top: 1px solid rgba(166, 28, 28, 0.48);
+  border-bottom: 1px solid rgba(166, 28, 28, 0.48);
 }
 
 .ff-ready-icon {
   font-size: 0.75rem;
-  color: #9bb4c9;
+  color: var(--muted);
 }
-.ff-ready-icon.ready { color: #5ef29d; font-weight: 700; }
+.ff-ready-icon.ready { color: var(--ok); font-weight: 700; }
 
 .ff-name {
   font-size: 0.74rem;
   font-weight: 600;
-  color: #f3f9ff;
+  color: #efeae0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.ff-name small { font-size: 0.58rem; color: #ffca57; }
+.ff-name small { font-size: 0.58rem; color: var(--warn); }
 
 .ff-kick-x {
-  background: rgba(180, 36, 46, 0.65);
-  border: 1px solid rgba(255, 118, 128, 0.55);
+  background: rgba(166, 28, 28, 0.72);
+  border: 1px solid rgba(255, 110, 116, 0.6);
   color: #fff;
   font-size: 0.72rem;
   line-height: 1;
@@ -2975,15 +2975,15 @@ html[data-perf="smooth"] .auth-panel {
   font-family: var(--font-mono);
   font-size: 0.56rem;
   letter-spacing: 0.1em;
-  background: rgba(12, 26, 42, 0.86);
-  border: 1px solid rgba(120, 200, 245, 0.38);
-  color: #9fd0f0;
+  background: rgba(11, 12, 14, 0.9);
+  border: 1px solid var(--line-strong);
+  color: var(--muted);
   cursor: pointer;
 }
 .ff-mic-pill.on {
-  background: rgba(18, 86, 52, 0.88);
-  border-color: #5ee39a;
-  color: #d0ffe6;
+  background: rgba(24, 58, 30, 0.88);
+  border-color: var(--ok);
+  color: #d6f0da;
 }
 
 /* RIGHT COLLAPSIBLE ROSTER + CHAT PANEL */
@@ -2992,8 +2992,8 @@ html[data-perf="smooth"] .auth-panel {
   position: relative;
   z-index: 4;
   display: flex;
-  background: rgba(6, 14, 26, 0.84);
-  border-left: 1px solid rgba(120, 210, 255, 0.25);
+  background: rgba(9, 9, 10, 0.88);
+  border-left: 1px solid rgba(166, 28, 28, 0.32);
   backdrop-filter: blur(10px);
   overflow: hidden;
 }
@@ -3001,14 +3001,14 @@ html[data-perf="smooth"] .auth-panel {
 .ff-collapse-btn {
   width: 24px;
   flex-shrink: 0;
-  background: rgba(12, 28, 46, 0.85);
+  background: rgba(16, 10, 11, 0.9);
   border: none;
-  border-right: 1px solid rgba(120, 210, 255, 0.18);
-  color: #a9d9f7;
+  border-right: 1px solid var(--line);
+  color: #d4a6a6;
   font-size: 1.15rem;
   cursor: pointer;
 }
-.ff-collapse-btn:hover { background: rgba(24, 56, 88, 0.9); color: #fff; }
+.ff-collapse-btn:hover { background: rgba(74, 14, 16, 0.9); color: #fff; }
 
 .ff-right-inner {
   flex: 1;
@@ -3027,7 +3027,7 @@ html[data-perf="smooth"] .auth-panel {
   font-family: var(--font-mono);
   font-size: 0.64rem;
   letter-spacing: 0.12em;
-  color: #9ed9ff;
+  color: #e0b2b2;
   margin-bottom: 7px;
 }
 
@@ -3042,16 +3042,16 @@ html[data-perf="smooth"] .auth-panel {
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
-  background: rgba(14, 30, 50, 0.72);
-  border: 1px solid rgba(110, 195, 240, 0.22);
+  background: rgba(18, 12, 13, 0.78);
+  border: 1px solid var(--line);
 }
 .ff-roster-item.empty {
   border-style: dashed;
-  background: rgba(8, 20, 34, 0.42);
-  opacity: 0.78;
+  background: rgba(10, 10, 11, 0.5);
+  opacity: 0.76;
 }
-.ff-roster-item.is-ready { border-color: rgba(94, 227, 154, 0.46); }
-.ff-roster-item.is-watcher { border-color: rgba(255, 76, 92, 0.56); background: rgba(74, 14, 24, 0.45); }
+.ff-roster-item.is-ready { border-color: rgba(104, 176, 116, 0.5); }
+.ff-roster-item.is-watcher { border-color: rgba(204, 41, 41, 0.65); background: rgba(68, 12, 16, 0.5); }
 
 .ff-roster-avatar {
   width: 28px;
@@ -3061,15 +3061,15 @@ html[data-perf="smooth"] .auth-panel {
   font-family: var(--font-display);
   font-size: 0.78rem;
   font-weight: 700;
-  background: rgba(26, 68, 108, 0.7);
-  border: 1px solid rgba(120, 210, 255, 0.42);
-  color: #e6f6ff;
+  background: rgba(74, 16, 18, 0.72);
+  border: 1px solid rgba(204, 41, 41, 0.52);
+  color: #efeae0;
   flex-shrink: 0;
 }
 .ff-roster-avatar.watcher {
-  background: rgba(120, 18, 28, 0.8);
-  border-color: rgba(255, 88, 102, 0.7);
-  color: #ffd0d5;
+  background: rgba(120, 16, 20, 0.88);
+  border-color: #ff4747;
+  color: #ffd8d8;
 }
 
 .ff-roster-info {
@@ -3081,7 +3081,7 @@ html[data-perf="smooth"] .auth-panel {
 }
 .ff-roster-info strong {
   font-size: 0.72rem;
-  color: #eef7ff;
+  color: #efeae0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3089,29 +3089,29 @@ html[data-perf="smooth"] .auth-panel {
 .ff-roster-info small {
   font-family: var(--font-mono);
   font-size: 0.58rem;
-  color: #8cb8d9;
+  color: var(--muted);
 }
 
 .ff-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #6c8296;
+  background: #5a5552;
 }
-.ff-dot.ok { background: #5ef29d; box-shadow: 0 0 8px #5ef29d; }
+.ff-dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
 
 .ff-mini-btn {
   padding: 2px 7px;
   font-size: 0.76rem;
-  background: rgba(20, 56, 90, 0.75);
-  border: 1px solid rgba(120, 210, 255, 0.45);
-  color: #d8f2ff;
+  background: rgba(58, 14, 16, 0.75);
+  border: 1px solid rgba(204, 41, 41, 0.5);
+  color: #f0d6d6;
   cursor: pointer;
 }
 .ff-mini-btn.danger {
-  background: rgba(140, 24, 34, 0.65);
-  border-color: rgba(255, 102, 114, 0.6);
-  color: #ffe2e5;
+  background: rgba(130, 18, 22, 0.72);
+  border-color: rgba(255, 96, 102, 0.65);
+  color: #ffe2e2;
 }
 
 .ff-chat-box {
@@ -3119,8 +3119,8 @@ html[data-perf="smooth"] .auth-panel {
   min-height: 90px;
   display: flex;
   flex-direction: column;
-  background: rgba(4, 10, 18, 0.64);
-  border: 1px solid rgba(120, 210, 255, 0.22);
+  background: rgba(6, 6, 7, 0.74);
+  border: 1px solid var(--line);
   padding: 7px;
   overflow: hidden;
 }
@@ -3135,11 +3135,11 @@ html[data-perf="smooth"] .auth-panel {
 .ff-chat-msg {
   font-size: 0.72rem;
   line-height: 1.3;
-  color: #d5e8f7;
+  color: var(--text);
   word-break: break-word;
 }
-.ff-chat-msg strong { color: #8ad6ff; margin-right: 4px; }
-.ff-chat-empty { font-size: 0.7rem; color: #67839c; padding: 8px 2px; }
+.ff-chat-msg strong { color: #e89a9a; margin-right: 4px; }
+.ff-chat-empty { font-size: 0.7rem; color: #746e68; padding: 8px 2px; }
 
 .ff-chat-input-row {
   display: flex;
@@ -3150,17 +3150,17 @@ html[data-perf="smooth"] .auth-panel {
   min-width: 0;
   padding: 6px 8px;
   font-size: 0.72rem;
-  background: rgba(10, 22, 36, 0.85);
-  border: 1px solid rgba(120, 210, 255, 0.28);
-  color: #eef7ff;
+  background: rgba(12, 12, 14, 0.9);
+  border: 1px solid var(--line-strong);
+  color: var(--text);
 }
 .ff-chat-input-row button {
   padding: 6px 10px;
   font-family: var(--font-mono);
   font-size: 0.64rem;
-  background: rgba(26, 78, 122, 0.8);
-  border: 1px solid rgba(120, 210, 255, 0.45);
-  color: #eaf7ff;
+  background: rgba(120, 18, 20, 0.78);
+  border: 1px solid rgba(204, 41, 41, 0.55);
+  color: #f4e8e8;
   cursor: pointer;
 }
 
@@ -3174,8 +3174,8 @@ html[data-perf="smooth"] .auth-panel {
   justify-content: space-between;
   gap: 14px;
   padding: 10px 16px;
-  background: linear-gradient(0deg, rgba(4, 10, 18, 0.94) 0%, rgba(4, 10, 18, 0.6) 100%);
-  border-top: 1px solid rgba(120, 210, 255, 0.22);
+  background: linear-gradient(0deg, rgba(7, 8, 9, 0.96) 0%, rgba(7, 8, 9, 0.68) 100%);
+  border-top: 1px solid rgba(166, 28, 28, 0.34);
   backdrop-filter: blur(8px);
 }
 
@@ -3189,10 +3189,10 @@ html[data-perf="smooth"] .auth-panel {
 
 .ff-ticker {
   padding: 8px 14px;
-  background: rgba(10, 22, 36, 0.76);
-  border-left: 3px solid #63cfff;
+  background: rgba(14, 10, 11, 0.82);
+  border-left: 3px solid var(--accent-bright);
   font-size: 0.76rem;
-  color: #d6ecff;
+  color: var(--text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3201,9 +3201,9 @@ html[data-perf="smooth"] .auth-panel {
 
 .ff-error-pill {
   padding: 6px 10px;
-  background: rgba(120, 20, 30, 0.7);
-  border: 1px solid rgba(255, 96, 108, 0.6);
-  color: #ffd6da;
+  background: rgba(120, 16, 20, 0.78);
+  border: 1px solid var(--accent-bright);
+  color: #ffd8d8;
   font-size: 0.72rem;
 }
 
@@ -3219,28 +3219,28 @@ html[data-perf="smooth"] .auth-panel {
   align-items: center;
   gap: 9px;
   padding: 7px 14px;
-  background: linear-gradient(135deg, rgba(24, 48, 76, 0.9), rgba(10, 22, 38, 0.92));
-  border: 1px solid rgba(130, 210, 255, 0.42);
+  background: linear-gradient(135deg, rgba(38, 12, 14, 0.92), rgba(11, 10, 11, 0.95));
+  border: 1px solid rgba(166, 28, 28, 0.5);
   clip-path: polygon(8px 0, 100% 0, 100% 100%, 0 100%, 0 8px);
 }
 .ff-mode-icon {
   font-size: 1.25rem;
-  color: #ffca57;
+  color: var(--warn);
 }
 .ff-mode-title {
   font-family: var(--font-display);
   font-size: 0.86rem;
   font-weight: 700;
   letter-spacing: 0.12em;
-  color: #eef7ff;
+  color: #efeae0;
 }
 .ff-mode-sub {
   font-family: var(--font-mono);
   font-size: 0.6rem;
-  color: #96cbed;
+  color: #d4a6a6;
 }
 
-/* Signature Free Fire bold yellow READY CTA */
+/* Primary crimson READY button matching intro page */
 .ff-ready-btn {
   min-width: 148px;
   height: 48px;
@@ -3249,20 +3249,20 @@ html[data-perf="smooth"] .auth-panel {
   font-size: 1.05rem;
   font-weight: 800;
   letter-spacing: 0.14em;
-  color: #1c1300;
-  background: linear-gradient(180deg, #ffe066 0%, #f5b400 100%);
-  border: 2px solid #fff0a8;
-  box-shadow: 0 0 24px rgba(255, 196, 20, 0.45);
+  color: #efeae0;
+  background: linear-gradient(180deg, #cc2929 0%, #7d1111 100%);
+  border: 1px solid #f08080;
+  box-shadow: 0 0 24px rgba(166, 28, 28, 0.55);
   clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
   cursor: pointer;
   transition: transform 0.12s ease, filter 0.12s ease;
 }
-.ff-ready-btn:hover { transform: translateY(-2px); filter: brightness(1.06); }
+.ff-ready-btn:hover { transform: translateY(-2px); filter: brightness(1.08); }
 .ff-ready-btn.is-ready {
-  color: #041d10;
-  background: linear-gradient(180deg, #74f5b1 0%, #24c772 100%);
-  border-color: #caffdf;
-  box-shadow: 0 0 24px rgba(52, 224, 134, 0.45);
+  color: #0e1d10;
+  background: linear-gradient(180deg, #8ad194 0%, #4d8f58 100%);
+  border-color: #c5eccb;
+  box-shadow: 0 0 22px rgba(104, 176, 116, 0.42);
 }
 
 .ff-start-btn {
@@ -3273,14 +3273,14 @@ html[data-perf="smooth"] .auth-panel {
   font-size: 0.9rem;
   font-weight: 700;
   letter-spacing: 0.12em;
-  color: #fff;
-  background: linear-gradient(180deg, #cf2e39 0%, #8e141c 100%);
-  border: 1px solid #ff8c94;
-  box-shadow: 0 0 22px rgba(210, 40, 52, 0.42);
+  color: #f4ece0;
+  background: linear-gradient(180deg, #2a1012 0%, #0d0708 100%);
+  border: 1px solid rgba(212, 164, 78, 0.65);
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.7);
   cursor: pointer;
-  transition: transform 0.12s ease, filter 0.12s ease;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
 }
-.ff-start-btn:hover { transform: translateY(-2px); filter: brightness(1.1); }
+.ff-start-btn:hover { transform: translateY(-2px); border-color: var(--warn); background: linear-gradient(180deg, #521417 0%, #1c090a 100%); }
 
 /* Responsive adjustments */
 @media (max-width: 1120px) {
@@ -3327,4 +3327,3 @@ html[data-perf="smooth"] .auth-panel {
   .ff-start-btn { min-width: 112px; height: 42px; font-size: 0.82rem; padding: 0 12px; }
   .ff-mode-card { display: none; }
 }
-
