@@ -106,13 +106,22 @@ export class ProximityVoiceClient {
       };
     }
     try {
-      this.localStream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
-      });
+      try {
+        this.localStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        });
+      } catch (firstErr) {
+        const firstName = firstErr instanceof DOMException ? firstErr.name : '';
+        if (firstName === 'NotAllowedError' || firstName === 'PermissionDeniedError' || firstName === 'NotFoundError') {
+          throw firstErr;
+        }
+        // Fallback for headsets/drivers that reject advanced constraints
+        this.localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
       this.enabled = true;
       this.attachLocalTracksToAllPeers();
       return { ok: true };
@@ -122,18 +131,24 @@ export class ProximityVoiceClient {
       if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
         return {
           ok: false,
-          error: 'Microphone permission denied. Please allow mic access in your browser settings.',
+          error: 'Microphone blocked. Click the site settings icon in Chrome’s address bar → Allow Microphone.',
         };
       }
       if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
         return {
           ok: false,
-          error: 'No microphone device found.',
+          error: 'No microphone device found. Connect a mic or headset.',
+        };
+      }
+      if (name === 'NotReadableError' || name === 'TrackStartError') {
+        return {
+          ok: false,
+          error: 'Microphone is busy in another app. Close it and try again.',
         };
       }
       return {
         ok: false,
-        error: 'Could not access microphone.',
+        error: `Could not access microphone${name ? ` (${name})` : ''}.`,
       };
     }
   }
