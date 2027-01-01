@@ -190,7 +190,7 @@ Example renders/views from **Third Floor (`A-104`)** showing the expected qualit
 - ### do not forget to save a .blend file in your pc as well
 - fork the existing repo: https://github.com/SmoothnOperator/Horror-Game
 - push ask antigravity to push .glb file to your forked repo
-- create a pull request to https://github.com/SmoothnOperator/Horror-Game main branch
+- create a pull request to https://github.com/SmoothnOperator/Horror-Game main branch of your updated forked repo
 - ### do not directly push even if you have access
 
 ---
