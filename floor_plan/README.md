@@ -146,3 +146,12 @@ AFTER GENERATING THE FLOOR SAVE IT IN THE FORMAT: floor_name_v1.glb AND PUSH IT 
 
 DO NOT PUSH TO BACKEND DIRECTLY
 
+---
+
+## Expected Output
+
+Example renders/views from **Third Floor (`A-104`)** showing the expected quality, layout, lighting, and interior detail in Blender:
+
+### 1. Exterior Front View (with Ceiling Slab)
+![Expected Output — Exterior Front View](./expected_output_1_exterior.jpg)
+
