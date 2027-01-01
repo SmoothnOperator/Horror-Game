@@ -161,3 +161,6 @@ Example renders/views from **Third Floor (`A-104`)** showing the expected qualit
 ### 3. Suite Interior View
 ![Expected Output — Suite Interior View](./expected_output_3_suite.jpg)
 
+### 4. Corridor View
+![Expected Output — Corridor View](./expected_output_4_corridor.jpg)
+
