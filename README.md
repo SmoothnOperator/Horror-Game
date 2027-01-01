@@ -270,7 +270,7 @@ npm run bots -- <ROOM_CODE> 3
 
 From [`client/index.html`](./client/index.html) and [`floor_plan/README.md`](./floor_plan/README.md):
 - **Nikhil** ([@SmoothnOperator](https://github.com/SmoothnOperator)) · Developer
-- **Venu** ([@Venu277](https://github.com/Venu277)) · Storywriter & Third Floor Integration
+- **Venu** ([@Venu277](https://github.com/Venu277)) · Storywriter, castle architect & Third Floor Integration
 - **Harsh** ([@git-harshcode](https://github.com/git-harshcode)) · Backend & Performance Tiering
 
 See [`floor_plan/README.md`](./floor_plan/README.md) for the **7-member 3D floor rendering assignment** (`A-101`–`A-106` + shared hero assets/Morvath chapel) and Blender MCP setup guide.
