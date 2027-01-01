@@ -158,3 +158,6 @@ Example renders/views from **Third Floor (`A-104`)** showing the expected qualit
 ### 2. Cutaway Overhead Layout View
 ![Expected Output — Cutaway Overhead Layout View](./expected_output_2_cutaway.jpg)
 
+### 3. Suite Interior View
+![Expected Output — Suite Interior View](./expected_output_3_suite.jpg)
+
