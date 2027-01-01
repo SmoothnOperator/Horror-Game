@@ -2,6 +2,9 @@
 
 This folder contains the 1973 architectural blueprints for **Halcyon Vale Castle Hotel** (see [floor_plans.md](./floor_plans.md)) and the 7-member floor rendering assignment.
 
+
+floor 3 done
+
 ## 7-Member Floor Distribution
 
 | Member | Laptop Config | Assigned Floor / Role |
