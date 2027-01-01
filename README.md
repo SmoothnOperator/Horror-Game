@@ -1,6 +1,6 @@
 # THE CURSED HOTEL
 
-**Play Live:** https://smoothnoperator.github.io/Horror-Game/  
+**[Play Live:](https://smoothnoperator.github.io/Horror-Game/)**  
 **Multiplayer Server:** https://the-tether-server.onrender.com/healthz  
 **CI:** GitHub Actions (`npm ci` → `build` → `typecheck` → `21` unit tests on Node 24) + auto-deploy to GitHub Pages  
 **Latest Milestone:** Halcyon Vale **Third Floor (`third_floor.glb`)** integrated with shared collisions, 6 playable characters, 6-member meetup room, procedural horror BGM, two-way WebRTC voice, and auto low-config performance tiering.
