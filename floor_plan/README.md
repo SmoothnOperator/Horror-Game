@@ -140,5 +140,6 @@ Inspect in Blender (Top + Perspective view) and fix any misaligned doorway or wa
 ---
 ## IMPORTANT ##
 AFTER GENERATING THE FLOOR SAVE IT IN THE FORMAT: floor_name_v1.glb and push it in this folder.
+
 DO NOT PUSH TO BACKEND DIRECTLY
 
