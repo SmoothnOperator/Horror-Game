@@ -173,7 +173,11 @@ Example renders/views from **Third Floor (`A-104`)** showing the expected qualit
 ## IMPORTANT KEYWORDS TO USE WHILE ADDING DETAILS TO THE FLOOR AND FURNITURE:
 
    a. make the furniture photscanned assets, add textures to all the furniture
+   
    b. folds and wrinkles on the surface of sofa and beds, some of them torn
+   
    c. make the furniture look old, dusty 
+   
    d. add lights, reflections and shadows
+   
    e. add blood stains 
