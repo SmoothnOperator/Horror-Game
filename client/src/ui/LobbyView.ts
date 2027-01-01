@@ -70,6 +70,7 @@ export interface LobbyHandlers {
   onSignOut: () => void;
   onDeleteAccount: () => void;
   onOpenSettings: () => void;
+  onExploreFloor3?: () => void;
   onToggleVoice?: () => void;
   onToggleSpeaker?: () => void;
   onSetBgmVolume?: (v: number) => void;
@@ -272,6 +273,11 @@ export class LobbyView {
           </div>
 
           ${formHtml}
+          <div class="row" style="margin-top:8px; margin-bottom:2px;">
+            <button id="explore-floor3-btn" type="button" style="flex:1; padding:10px; border-color:rgba(212,164,78,0.65); color:#f0e2c0; background:rgba(38,28,16,0.42);">
+              Explore Floor 3 (Solo Walkthrough)
+            </button>
+          </div>
           <div class="error-msg">${escapeHtml(error)}</div>
 
           <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px; font-size:0.7rem; color:var(--muted); font-family:var(--font-mono); gap:8px;">
@@ -296,6 +302,9 @@ export class LobbyView {
     root.querySelector('#tab-guest')?.addEventListener('click', () => {
       this.authMode = 'guest';
       this.renderAuth(root, '', googleClientId, handlers, serverHealth);
+    });
+    root.querySelector('#explore-floor3-btn')?.addEventListener('click', () => {
+      handlers.onExploreFloor3?.();
     });
 
     if (mode === 'guest') {
@@ -524,7 +533,8 @@ export class LobbyView {
             </select>
             <div id="mode-desc" style="font-size:0.66rem; color:var(--muted); margin-bottom:8px;">Balanced patrol speed &amp; sanity drain.</div>
             <button id="create-btn" class="primary" style="width:100%; padding:11px; margin-bottom:6px;">Create Room</button>
-            <button id="quickplay-btn" style="width:100%; padding:9px;">Quick Play</button>
+            <button id="quickplay-btn" style="width:100%; padding:9px; margin-bottom:6px;">Quick Play</button>
+            <button id="explore-floor3-btn" type="button" style="width:100%; padding:9px; border-color:rgba(212,164,78,0.65); color:#f0e2c0; background:rgba(38,28,16,0.42);">Explore Floor 3 (Solo)</button>
           </div>
 
           <div class="row" style="margin-bottom:0;">
@@ -659,6 +669,9 @@ export class LobbyView {
     root.querySelector('#quickplay-btn')?.addEventListener('click', () => {
       const diff = diffSel.value as Difficulty;
       handlers.onQuickPlay(diff);
+    });
+    root.querySelector('#explore-floor3-btn')?.addEventListener('click', () => {
+      handlers.onExploreFloor3?.();
     });
     root.querySelector('#join-btn')?.addEventListener('click', () => {
       let raw = (root.querySelector('#code-input') as HTMLInputElement).value.trim().toUpperCase();

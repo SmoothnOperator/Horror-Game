@@ -1,11 +1,18 @@
 import {
   DEFAULT_CHARACTER_ID,
+  DEFAULT_LOCKED_DOOR_IDS,
+  DEFAULT_OPEN_DOOR_IDS,
+  GAME_CONSTANTS,
+  HOUSE_DOORS,
   clampRayToWalls,
   getCharacterDef,
   getCharacterVoiceLines,
+  getRoomName,
+  resolveCollision,
   type CharacterId,
   type ChatMessage,
   type Difficulty,
+  type DoorState,
   type LeaderboardEntry,
   type PlayerSavedRun,
   type PlayerSettings,
@@ -20,7 +27,6 @@ import {
 } from './game/CharacterModel.js';
 import {
   WORLD_LORE_SPOTS,
-  syncDoorMeshes,
   syncHouseVisuals,
 } from './game/HouseBuilder.js';
 import {
@@ -223,6 +229,170 @@ let lastAnnouncedMatchId: string | null = null;
 let wasReloadingLocally = false;
 let lastPerfBadgeUpdate = 0;
 
+// Local Floor 3 walkthrough state (used for instant Solo Explore AND automatically when
+// connected to a legacy server that still runs the old Victorian house mapLayout).
+let localExploreMode = false;
+let legacyServerNoticeShown = false;
+let localFloor3X = 0;
+let localFloor3Z = 1.9;
+let localFloor3Crouching = false;
+let localFloor3Sprinting = false;
+let localFloor3Doors: DoorState[] = createInitialFloor3Doors();
+let floor3LoadingPct: number | null = 0;
+let floor3LoadError: string | null = null;
+
+function createInitialFloor3Doors(): DoorState[] {
+  return HOUSE_DOORS.map((d) => ({
+    id: d.id,
+    isOpen: DEFAULT_OPEN_DOOR_IDS.has(d.id),
+    locked: DEFAULT_LOCKED_DOOR_IDS.has(d.id),
+  }));
+}
+
+function resetLocalFloor3State(): void {
+  localFloor3X = 0;
+  localFloor3Z = 1.9;
+  localFloor3Crouching = false;
+  localFloor3Sprinting = false;
+  localFloor3Doors = createInitialFloor3Doors();
+  controller.yaw = 0;
+  controller.pitch = 0;
+  controller.lanternOn = true;
+  localPosReady = false;
+  smoothLocalX = localFloor3X;
+  smoothLocalZ = localFloor3Z;
+  sceneManager.camera.position.set(localFloor3X, 1.62, localFloor3Z);
+  sceneManager.camera.rotation.order = 'YXZ';
+  sceneManager.camera.rotation.set(0, 0, 0);
+}
+
+function findNearestFloor3Door(x: number, z: number): { def: (typeof HOUSE_DOORS)[number]; state: DoorState; dist: number } | null {
+  let best: { def: (typeof HOUSE_DOORS)[number]; state: DoorState; dist: number } | null = null;
+  for (const def of HOUSE_DOORS) {
+    const dist = Math.hypot(def.x - x, def.z - z);
+    if (dist > 2.25) continue;
+    const state = localFloor3Doors.find((d) => d.id === def.id);
+    if (!state) continue;
+    if (!best || dist < best.dist) best = { def, state, dist };
+  }
+  return best;
+}
+
+function getFloor3DoorPrompt(x: number, z: number): string {
+  const nearest = findNearestFloor3Door(x, z);
+  if (!nearest) return '';
+  if (nearest.state.locked) {
+    return 'Door locked — shaft / stairwell sealed';
+  }
+  const cleanLabel = nearest.def.id
+    .replace(/^door_/, '')
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+  return nearest.state.isOpen ? `[E] Close ${cleanLabel}` : `[E] Open ${cleanLabel}`;
+}
+
+function toggleNearestFloor3Door(x: number, z: number): boolean {
+  const nearest = findNearestFloor3Door(x, z);
+  if (!nearest) return false;
+  if (nearest.state.locked) {
+    showAlert('That door is locked (elevator / service stair shaft).', 2600);
+    return true;
+  }
+  nearest.state.isOpen = !nearest.state.isOpen;
+  audio.playFootstep(false, false);
+  return true;
+}
+
+function getClosedLocalFloor3Doors(): Set<string> {
+  const closed = new Set<string>();
+  for (const d of localFloor3Doors) {
+    if (!d.isOpen) closed.add(d.id);
+  }
+  return closed;
+}
+
+function stepLocalFloor3Movement(dt: number, now: number): void {
+  const inp = controller.sampleInput();
+  lastSampledForward = inp.forward;
+  lastSampledRight = inp.right;
+  localFloor3Crouching = inp.crouch;
+  isMovingLocally = Math.hypot(inp.forward, inp.right) > 0.1;
+  localFloor3Sprinting = inp.sprint && !inp.crouch && isMovingLocally;
+
+  const speed = inp.crouch
+    ? GAME_CONSTANTS.CROUCH_SPEED
+    : localFloor3Sprinting
+      ? GAME_CONSTANTS.SPRINT_SPEED
+      : GAME_CONSTANTS.WALK_SPEED;
+
+  const moveMag = Math.hypot(inp.forward, inp.right);
+  if (moveMag > 0.01) {
+    const nf = inp.forward / moveMag;
+    const nr = inp.right / moveMag;
+    const fx = -Math.sin(controller.yaw);
+    const fz = -Math.cos(controller.yaw);
+    const rx = Math.cos(controller.yaw);
+    const rz = -Math.sin(controller.yaw);
+    const nextX = localFloor3X + (fx * nf + rx * nr) * speed * dt;
+    const nextZ = localFloor3Z + (fz * nf + rz * nr) * speed * dt;
+    const resolved = resolveCollision(
+      nextX,
+      nextZ,
+      GAME_CONSTANTS.PLAYER_RADIUS,
+      getClosedLocalFloor3Doors(),
+    );
+    localFloor3X = resolved.x;
+    localFloor3Z = resolved.z;
+
+    if (now - lastInputSend >= 320 && !inp.crouch) {
+      lastInputSend = now;
+      audio.playFootstep(localFloor3Sprinting, false);
+    }
+  }
+}
+
+function enterExploreFloor3(): void {
+  localExploreMode = true;
+  cameraMode = 'first';
+  pauseModal.setControlValues({ cameraMode: 'first' });
+  resetLocalFloor3State();
+  ghostBackdrop.classList.remove('visible');
+  document.body.classList.add('in-game');
+  if (soundToggleBtn) soundToggleBtn.style.display = 'inline-flex';
+  if (teamCredits) teamCredits.style.display = 'none';
+  touchControls.setVisible(true);
+  sceneManager.floor3SeanceRing.visible = false;
+  remoteEntities.setVisible(false);
+  sceneManager.resize();
+  audio.unlock();
+  controller.setActive(true);
+}
+
+function exitExploreFloor3(): void {
+  localExploreMode = false;
+  pauseModal.setOpen(false);
+  controller.setActive(false);
+  remoteEntities.setVisible(true);
+  document.body.classList.remove('in-game');
+  renderUI();
+}
+
+sceneManager.setFloor3StatusCallbacks({
+  onProgress: (pct) => {
+    floor3LoadingPct = pct;
+  },
+  onReady: () => {
+    floor3LoadingPct = 100;
+    floor3LoadError = null;
+    if (localExploreMode || snapshot?.status === 'playing') {
+      sceneManager.syncFloorDoors(localFloor3Doors, 1);
+    }
+  },
+  onError: (msg) => {
+    floor3LoadError = msg;
+  },
+});
+
 function showSubtitle(speaker: string, text: string, ms = 4000, isLocalVoice = false): void {
   subtitleData = { speaker, text };
   if (isLocalVoice) {
@@ -339,11 +509,17 @@ const pauseModal = new PauseModal({
   },
   onLeave: () => {
     pauseModal.setOpen(false);
+    if (localExploreMode) {
+      exitExploreFloor3();
+      return;
+    }
     if (session && !session.user.isGuest && snapshot?.status === 'playing') {
       socket?.emit('save:now');
     }
     socket?.emit('room:leave');
     snapshot = null;
+    legacyServerNoticeShown = false;
+    remoteEntities.setVisible(true);
     chatOverlay.close((f) => { controller.chatFocused = f; });
     controller.setActive(false);
     void refreshHomeData().then(() => renderUI());
@@ -389,8 +565,8 @@ window.addEventListener('pagehide', handlePageLeave);
 window.addEventListener('beforeunload', handlePageLeave);
 
 window.addEventListener('keydown', (e) => {
-  if (snapshot?.status !== 'playing') return;
-  if (e.key === 'Enter' && !controller.chatFocused && !pauseModal.isOpen) {
+  if (!localExploreMode && snapshot?.status !== 'playing') return;
+  if (e.key === 'Enter' && !localExploreMode && !controller.chatFocused && !pauseModal.isOpen) {
     e.preventDefault();
     chatOverlay.open((f) => { controller.chatFocused = f; });
   } else if (e.key === 'Escape') {
@@ -419,6 +595,14 @@ window.addEventListener('keydown', (e) => {
 const controller = new PlayerController(canvas, {
   onFirstInput: () => audio.unlock(),
   onInteract: () => {
+    if (localExploreMode) {
+      toggleNearestFloor3Door(localFloor3X, localFloor3Z);
+      return;
+    }
+    if (snapshot?.status === 'playing' && !snapshot.doors.some((d) => d.id.startsWith('door_suite_'))) {
+      toggleNearestFloor3Door(localFloor3X, localFloor3Z);
+      return;
+    }
     const me = snapshot?.players.find((p) => p.userId === session?.user.id);
     if (me && session) {
       remoteEntities.onPlayerActivity(session.user.id, 'interact', 0.55);
@@ -789,6 +973,9 @@ const lobbyHandlers: LobbyHandlers = {
   onOpenSettings: () => {
     pauseModal.setOpen(true);
   },
+  onExploreFloor3: () => {
+    enterExploreFloor3();
+  },
 };
 
 function initSocket(): void {
@@ -827,6 +1014,16 @@ function initSocket(): void {
       matchChatMessages = [];
       localPosReady = false;
       wasReloadingLocally = false;
+      const isLegacy = !next.doors.some((d) => d.id.startsWith('door_suite_'));
+      if (isLegacy) {
+        resetLocalFloor3State();
+        cameraMode = 'first';
+        pauseModal.setControlValues({ cameraMode: 'first' });
+        if (!legacyServerNoticeShown) {
+          legacyServerNoticeShown = true;
+          showAlert('Exploring Halcyon Vale Third Floor with local walls & doors.', 4500);
+        }
+      }
       ghostBackdrop.classList.remove('visible');
       document.body.classList.add('in-game');
       sceneManager.resize();
@@ -1030,7 +1227,175 @@ function renderUI(): void {
 function animate(now: number): void {
   requestAnimationFrame(animate);
 
+  if (localExploreMode) {
+    const sinceLastRender = now - lastRenderFrame;
+    const rawDtMs = lastRenderFrame > 0 ? sinceLastRender : 16.67;
+    const dt = Math.min(0.05, rawDtMs / 1000);
+    lastRenderFrame = now;
+    lastFrame = now;
+
+    if (!pauseModal.isOpen) {
+      stepLocalFloor3Movement(dt, now);
+    }
+
+    const bob = isMovingLocally
+      ? Math.sin(now * (localFloor3Sprinting ? 0.015 : 0.01)) * (localFloor3Sprinting ? 0.055 : 0.028)
+      : Math.sin(now * 0.0022) * 0.01;
+    const eyeY = (localFloor3Crouching ? 1.05 : 1.62) + bob;
+
+    const yawDelta = controller.yaw - prevLookYaw;
+    const pitchDelta = controller.pitch - prevLookPitch;
+    prevLookYaw = controller.yaw;
+    prevLookPitch = controller.pitch;
+
+    sceneManager.camera.rotation.order = 'YXZ';
+    if (cameraMode === 'third') {
+      const closedDoors = getClosedLocalFloor3Doors();
+      const fx = -Math.sin(controller.yaw);
+      const fz = -Math.cos(controller.yaw);
+      const rx = Math.cos(controller.yaw);
+      const rz = -Math.sin(controller.yaw);
+      const shoulder = clampRayToWalls(localFloor3X, localFloor3Z, localFloor3X + rx * 0.42, localFloor3Z + rz * 0.42, closedDoors, 0.2);
+      const cam = clampRayToWalls(shoulder.x, shoulder.z, shoulder.x - fx * 2.05, shoulder.z - fz * 2.05, closedDoors, 0.24);
+      const thirdY = Math.max(0.45, Math.min(2.9, (localFloor3Crouching ? 1.2 : 1.72) - controller.pitch * 0.55 + bob * 0.4));
+      sceneManager.camera.position.set(cam.x, thirdY, cam.z);
+      sceneManager.camera.rotation.y = controller.yaw;
+      sceneManager.camera.rotation.x = controller.pitch * 0.88 - 0.04;
+      sceneManager.setLanternCameraOffset(true, Math.hypot(cam.x - shoulder.x, cam.z - shoulder.z));
+    } else {
+      sceneManager.camera.position.set(
+        localFloor3X,
+        sceneManager.camera.position.y + (eyeY - sceneManager.camera.position.y) * Math.min(1, dt * 12),
+        localFloor3Z,
+      );
+      sceneManager.camera.rotation.y = controller.yaw;
+      sceneManager.camera.rotation.x = controller.pitch;
+      sceneManager.setLanternCameraOffset(false, 0);
+    }
+
+    updateFirstPersonHandsRig(
+      sceneManager.fpHands,
+      {
+        visible: false,
+        moving: isMovingLocally,
+        sprinting: localFloor3Sprinting,
+        crouching: localFloor3Crouching,
+        aiming: false,
+        reloading: false,
+        lanternOn: controller.lanternOn,
+        carryingRelic: false,
+        realm: 'house',
+        sanity: 100,
+        yawDelta,
+        pitchDelta,
+      },
+      dt,
+      now * 0.001,
+    );
+
+    sceneManager.setRealmVisuals('house', true);
+    sceneManager.updateAtmosphere(now * 0.001, controller.lanternOn, 99);
+    sceneManager.syncFloorDoors(localFloor3Doors, dt);
+    sceneManager.floor3SeanceRing.visible = false;
+    remoteEntities.setVisible(false);
+    vignette.className = '';
+
+    hudView.renderExplore(
+      uiRoot,
+      getRoomName(localFloor3X, localFloor3Z),
+      localFloor3X,
+      localFloor3Z,
+      controller.lanternOn,
+      cameraMode,
+      getFloor3DoorPrompt(localFloor3X, localFloor3Z),
+      floor3LoadingPct,
+      floor3LoadError,
+      () => exitExploreFloor3(),
+      QUALITY_PRESETS[activeQualityTier].hudThrottleMs,
+    );
+
+    sceneManager.render();
+    return;
+  }
+
   if (snapshot && session && snapshot.status === 'playing') {
+    const isLegacyServer = !snapshot.doors.some((d) => d.id.startsWith('door_suite_'));
+    if (isLegacyServer) {
+      const sinceLastRender = now - lastRenderFrame;
+      const rawDtMs = lastRenderFrame > 0 ? sinceLastRender : 16.67;
+      const dt = Math.min(0.05, rawDtMs / 1000);
+      lastRenderFrame = now;
+      lastFrame = now;
+
+      if (!pauseModal.isOpen) {
+        stepLocalFloor3Movement(dt, now);
+      }
+
+      const bob = isMovingLocally
+        ? Math.sin(now * (localFloor3Sprinting ? 0.015 : 0.01)) * (localFloor3Sprinting ? 0.055 : 0.028)
+        : Math.sin(now * 0.0022) * 0.01;
+      const eyeY = (localFloor3Crouching ? 1.05 : 1.62) + bob;
+
+      sceneManager.camera.rotation.order = 'YXZ';
+      if (cameraMode === 'third') {
+        const closedDoors = getClosedLocalFloor3Doors();
+        const fx = -Math.sin(controller.yaw);
+        const fz = -Math.cos(controller.yaw);
+        const rx = Math.cos(controller.yaw);
+        const rz = -Math.sin(controller.yaw);
+        const shoulder = clampRayToWalls(localFloor3X, localFloor3Z, localFloor3X + rx * 0.42, localFloor3Z + rz * 0.42, closedDoors, 0.2);
+        const cam = clampRayToWalls(shoulder.x, shoulder.z, shoulder.x - fx * 2.05, shoulder.z - fz * 2.05, closedDoors, 0.24);
+        const thirdY = Math.max(0.45, Math.min(2.9, (localFloor3Crouching ? 1.2 : 1.72) - controller.pitch * 0.55 + bob * 0.4));
+        sceneManager.camera.position.set(cam.x, thirdY, cam.z);
+        sceneManager.camera.rotation.y = controller.yaw;
+        sceneManager.camera.rotation.x = controller.pitch * 0.88 - 0.04;
+        sceneManager.setLanternCameraOffset(true, Math.hypot(cam.x - shoulder.x, cam.z - shoulder.z));
+      } else {
+        sceneManager.camera.position.set(
+          localFloor3X,
+          sceneManager.camera.position.y + (eyeY - sceneManager.camera.position.y) * Math.min(1, dt * 12),
+          localFloor3Z,
+        );
+        sceneManager.camera.rotation.y = controller.yaw;
+        sceneManager.camera.rotation.x = controller.pitch;
+        sceneManager.setLanternCameraOffset(false, 0);
+      }
+
+      sceneManager.fpHands.root.visible = false;
+      sceneManager.setRealmVisuals('house', true);
+      sceneManager.updateAtmosphere(now * 0.001, controller.lanternOn, 99);
+      sceneManager.syncFloorDoors(localFloor3Doors, dt);
+      sceneManager.floor3SeanceRing.visible = false;
+      remoteEntities.setVisible(false);
+      vignette.className = '';
+
+      hudView.renderExplore(
+        uiRoot,
+        getRoomName(localFloor3X, localFloor3Z),
+        localFloor3X,
+        localFloor3Z,
+        controller.lanternOn,
+        cameraMode,
+        getFloor3DoorPrompt(localFloor3X, localFloor3Z),
+        floor3LoadingPct,
+        floor3LoadError,
+        () => {
+          socket?.emit('room:leave');
+          snapshot = null;
+          legacyServerNoticeShown = false;
+          remoteEntities.setVisible(true);
+          controller.setActive(false);
+          void refreshHomeData().then(() => renderUI());
+        },
+        QUALITY_PRESETS[activeQualityTier].hudThrottleMs,
+      );
+
+      sceneManager.render();
+      return;
+    }
+
+    sceneManager.floor3SeanceRing.visible = true;
+    remoteEntities.setVisible(true);
     // Frame pacing FPS cap: skips excess vsync frames so low-end laptops stay cool, smooth & steady
     const sinceLastRender = now - lastRenderFrame;
     const minFrameMs = activeFpsCap >= 60 ? 0 : 1000 / activeFpsCap - 1.5;
@@ -1169,7 +1534,7 @@ function animate(now: number): void {
 
         const thirdPersonY =
           (camTarget.crouching ? 1.20 : 1.76) - activePitch * 0.60 + bob * 0.45;
-        const clampedCamY = Math.max(0.45, Math.min(3.25, thirdPersonY));
+        const clampedCamY = Math.max(0.45, Math.min(2.95, thirdPersonY));
 
         if (wasFirstFrame) {
           sceneManager.camera.position.set(clampedCam.x, clampedCamY, clampedCam.z);
@@ -1241,12 +1606,7 @@ function animate(now: number): void {
         now * 0.001,
       );
 
-      sceneManager.setRealmVisuals(camTarget.realm);
-      sceneManager.ambientLight.intensity = !snapshot.powerOn
-        ? 1.05
-        : camTarget.realm === 'veil'
-          ? 1.3
-          : 1.55;
+      sceneManager.setRealmVisuals(camTarget.realm, snapshot.powerOn);
       sceneManager.updateAtmosphere(now * 0.001, controller.lanternOn && me.battery > 0.5, entityDist);
       audio.setRealm(camTarget.realm === 'veil');
       audio.updateHeartbeat(entityDist);
@@ -1263,7 +1623,7 @@ function animate(now: number): void {
         }
       }
 
-      syncDoorMeshes(sceneManager.house, snapshot.doors, dt);
+      sceneManager.syncFloorDoors(snapshot.doors, dt);
       syncHouseVisuals(
         sceneManager.house,
         snapshot.relicsDeposited,
@@ -1385,10 +1745,13 @@ function animate(now: number): void {
   renderUI();
   // Auto-refresh open lobbies & live server pulse every 5s while on Auth or Home Hub
   window.setInterval(() => {
+    if (localExploreMode) {
+      return;
+    }
     if (!session) {
       if (!serverHealth?.ok) {
         void fetchServerHealth().then((h) => {
-          if (h && !session) {
+          if (h && !session && !localExploreMode) {
             serverHealth = h;
             renderUI();
           }
@@ -1398,7 +1761,7 @@ function animate(now: number): void {
     }
     if (!snapshot) {
       void refreshHomeData().then(() => {
-        if (session && !snapshot) renderUI();
+        if (session && !snapshot && !localExploreMode) renderUI();
       });
     }
   }, 5000);

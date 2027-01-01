@@ -1,14 +1,32 @@
 import * as THREE from 'three';
-import type { Realm } from '@tether/shared';
+import { SEANCE_CIRCLE, type DoorState, type Realm } from '@tether/shared';
 import { createFirstPersonHandsRig, type FirstPersonHandsRig } from './CharacterModel.js';
+import {
+  applyFloor3Quality,
+  loadThirdFloorModel,
+  setFloor3RealmVisuals,
+  syncFloor3Doors,
+  type LoadedFloor3,
+} from './Floor3Loader.js';
 import { buildVictorianHouse, setHouseShaderMode, type BuiltHouse } from './HouseBuilder.js';
 import { QUALITY_PRESETS, type QualityPreset } from './PerformanceProfile.js';
+
+export interface Floor3StatusCallbacks {
+  onProgress?: (pct: number) => void;
+  onReady?: () => void;
+  onError?: (message: string) => void;
+}
 
 export class SceneManager {
   public readonly scene: THREE.Scene;
   public readonly camera: THREE.PerspectiveCamera;
   public readonly renderer: THREE.WebGLRenderer;
   public readonly house: BuiltHouse;
+  public floor3: LoadedFloor3 | null = null;
+  public floor3Loaded = false;
+  public floor3Progress = 0;
+  public floor3Error: string | null = null;
+  public readonly floor3SeanceRing: THREE.Mesh;
   public readonly lanternLight: THREE.SpotLight;
   public readonly fpHands: FirstPersonHandsRig;
   public readonly ambientLight: THREE.HemisphereLight;
@@ -17,11 +35,20 @@ export class SceneManager {
   private readonly fog: THREE.FogExp2;
   private lightningTimer = 0;
   private currentRealm: Realm = 'house';
+  private lastPowerOn = true;
   private quality: QualityPreset = QUALITY_PRESETS.balanced;
   private dynamicScaleMultiplier = 1.0;
   private lastBufW = 0;
   private lastBufH = 0;
   private lastDpr = 0;
+  private statusCallbacks: Floor3StatusCallbacks = {};
+
+  public setFloor3StatusCallbacks(cb: Floor3StatusCallbacks): void {
+    this.statusCallbacks = cb;
+    if (this.floor3Loaded) cb.onReady?.();
+    else if (this.floor3Error) cb.onError?.(this.floor3Error);
+    else if (this.floor3Progress > 0) cb.onProgress?.(this.floor3Progress);
+  }
 
   public triggerLightningFlash(): void {
     this.lightningTimer = 0.42;
@@ -30,17 +57,17 @@ export class SceneManager {
   constructor(canvas: HTMLCanvasElement, initialPreset: QualityPreset = QUALITY_PRESETS.balanced) {
     this.quality = initialPreset;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x1f1a19);
-    this.fog = new THREE.FogExp2(0x282220, 0.014);
+    this.scene.background = new THREE.Color(0x0c101a);
+    this.fog = new THREE.FogExp2(0x11121a, 0.018);
     this.scene.fog = this.fog;
 
     this.camera = new THREE.PerspectiveCamera(
       72,
       window.innerWidth / Math.max(1, window.innerHeight),
       0.1,
-      65,
+      120,
     );
-    this.camera.position.set(0, 1.6, 10.5);
+    this.camera.position.set(0, 1.62, 1.9);
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -56,20 +83,20 @@ export class SceneManager {
     this.renderer.toneMapping = initialPreset.useToneMapping
       ? THREE.ACESFilmicToneMapping
       : THREE.NoToneMapping;
-    this.renderer.toneMappingExposure = 1.25;
+    this.renderer.toneMappingExposure = 1.02;
 
-    // Bright, even hemisphere fill so the entire house environment is clearly visible
-    this.ambientLight = new THREE.HemisphereLight(0xf6efe6, 0x9e8a80, 1.55);
+    // Moody moonlit-hotel hemisphere fill: crisp architectural readability with atmospheric depth
+    this.ambientLight = new THREE.HemisphereLight(0xcbc2b0, 0x2b221e, 0.48);
     this.scene.add(this.ambientLight);
 
-    // Shadowless directional fill gives crisp 3D depth across walls, floors, doors & characters
-    this.fillLight = new THREE.DirectionalLight(0xfff2e0, 0.78);
-    this.fillLight.position.set(8, 16, 12);
+    // Subtle shadowless directional moon/sky fill for window framing & relief
+    this.fillLight = new THREE.DirectionalLight(0x9fb6f5, 0.24);
+    this.fillLight.position.set(8, 18, 12);
     this.fillLight.castShadow = false;
     this.scene.add(this.fillLight);
 
-    // Player-attached lantern flashlight (extra warm highlight on [F], no longer required to see)
-    this.lanternLight = new THREE.SpotLight(0xffe8c8, 3.6, 24, Math.PI / 4.8, 0.75, 1.15);
+    // Player-attached warm storm lantern flashlight ([F] toggle)
+    this.lanternLight = new THREE.SpotLight(0xffe1b5, 3.6, 22, Math.PI / 4.6, 0.72, 1.45);
     this.lanternLight.position.set(-0.22, -0.14, -0.12);
     this.lanternLight.target.position.set(0, -0.12, -5);
     this.lanternLight.castShadow = initialPreset.shadows;
@@ -77,19 +104,66 @@ export class SceneManager {
       initialPreset.shadowMapSize,
       initialPreset.shadowMapSize,
     );
-    this.lanternLight.shadow.bias = -0.0005;
+    this.lanternLight.shadow.bias = -0.0008;
+    this.lanternLight.shadow.normalBias = 0.04;
     this.camera.add(this.lanternLight);
     this.camera.add(this.lanternLight.target);
 
-    // First-person Julian Vance hands (left storm lantern + right silver-salt revolver)
+    // First-person hands rig
     this.fpHands = createFirstPersonHandsRig();
     this.camera.add(this.fpHands.root);
     this.scene.add(this.camera);
 
+    // Legacy procedural Victorian house kept hidden so existing callers remain type-safe
     this.house = buildVictorianHouse();
+    this.house.group.visible = false;
     this.scene.add(this.house.group);
 
-    // Soft circular glowing dust motes (drawn via setDrawRange to match device tier without reallocation)
+    // Subtle glowing Seance Circle overlay positioned inside Floor 3's Upper Gallery
+    const ringGeo = new THREE.RingGeometry(1.05, 1.32, 48);
+    ringGeo.rotateX(-Math.PI / 2);
+    this.floor3SeanceRing = new THREE.Mesh(
+      ringGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xd94646,
+        transparent: true,
+        opacity: 0.72,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    this.floor3SeanceRing.position.set(SEANCE_CIRCLE.x, 0.028, SEANCE_CIRCLE.z);
+    this.floor3SeanceRing.visible = false;
+    this.scene.add(this.floor3SeanceRing);
+
+    // Load Halcyon Vale Third Floor Blender GLB model
+    const floorUrl = `${import.meta.env.BASE_URL}models/third_floor.glb`;
+    loadThirdFloorModel(floorUrl, initialPreset.shadows, {
+      onProgress: (pct) => {
+        this.floor3Progress = pct;
+        this.statusCallbacks.onProgress?.(pct);
+      },
+      onLoaded: (loaded) => {
+        this.floor3 = loaded;
+        this.floor3Loaded = true;
+        this.floor3Progress = 100;
+        this.scene.add(loaded.root);
+        applyFloor3Quality(
+          loaded,
+          this.quality.enableHeroPointLights,
+          this.quality.enableSecondaryLights,
+          this.quality.shadows,
+        );
+        setFloor3RealmVisuals(loaded, this.currentRealm, this.lastPowerOn);
+        this.statusCallbacks.onReady?.();
+      },
+      onError: () => {
+        this.floor3Error = 'Failed to load third_floor.glb';
+        this.statusCallbacks.onError?.(this.floor3Error);
+      },
+    });
+
+    // Soft circular glowing dust motes spread across the 38m x 20m Third Floor footprint
     const pCanvas = document.createElement('canvas');
     pCanvas.width = 64;
     pCanvas.height = 64;
@@ -105,9 +179,9 @@ export class SceneManager {
     const maxDust = QUALITY_PRESETS.high.dustCount;
     const positions = new Float32Array(maxDust * 3);
     for (let i = 0; i < maxDust; i++) {
-      positions[i * 3] = (Math.random() - 0.5) * 30;
-      positions[i * 3 + 1] = Math.random() * 3.4;
-      positions[i * 3 + 2] = (Math.random() - 0.5) * 26;
+      positions[i * 3] = (Math.random() - 0.5) * 36;
+      positions[i * 3 + 1] = 0.3 + Math.random() * 2.7;
+      positions[i * 3 + 2] = (Math.random() - 0.5) * 18;
     }
     const pGeo = new THREE.BufferGeometry();
     pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -117,7 +191,7 @@ export class SceneManager {
       new THREE.PointsMaterial({
         map: dustSprite,
         color: 0xffead0,
-        size: 0.08,
+        size: 0.075,
         transparent: true,
         opacity: 0.28,
         depthWrite: false,
@@ -130,23 +204,26 @@ export class SceneManager {
     window.addEventListener('resize', () => this.resize());
   }
 
+  public syncFloorDoors(doors: DoorState[], dt: number): void {
+    if (this.floor3) {
+      syncFloor3Doors(this.floor3, doors, dt);
+    }
+  }
+
   public applyQuality(preset: QualityPreset): void {
     this.quality = preset;
 
-    // Fast Lambert shaders on Ultra Low / Smooth; full PBR on Balanced / High
     setHouseShaderMode(this.house, preset.usePbrShaders);
 
-    // Disable ACES per-pixel tone mapping math on Ultra Low
     this.renderer.toneMapping = preset.useToneMapping
       ? THREE.ACESFilmicToneMapping
       : THREE.NoToneMapping;
 
-    // Shadows
     this.renderer.shadowMap.enabled = preset.shadows;
     this.renderer.shadowMap.type = preset.useSoftShadows
       ? THREE.PCFSoftShadowMap
       : THREE.PCFShadowMap;
-    this.lanternLight.visible = preset.enableHeroPointLights;
+    this.lanternLight.visible = true;
     this.lanternLight.castShadow = preset.shadows;
     if (preset.shadows && this.lanternLight.shadow.mapSize.x !== preset.shadowMapSize) {
       this.lanternLight.shadow.mapSize.set(preset.shadowMapSize, preset.shadowMapSize);
@@ -154,27 +231,15 @@ export class SceneManager {
       this.lanternLight.shadow.map = null;
     }
 
-    // Toggle PointLights off on Ultra Low so every fragment evaluates just Hemi + Directional fill
-    for (const light of this.house.heroLights) {
-      light.visible = preset.enableHeroPointLights;
-    }
-    for (const light of this.house.secondaryLights) {
-      light.visible = preset.enableSecondaryLights;
-    }
-
-    // Toggle bump maps off on Ultra Low / Smooth to save texture fetches on integrated GPUs
-    const nextWallBump = preset.useBumpMaps && preset.usePbrShaders ? this.house.wallBumpMap : null;
-    if (this.house.wallMatStd.bumpMap !== nextWallBump) {
-      this.house.wallMatStd.bumpMap = nextWallBump;
-      this.house.wallMatStd.needsUpdate = true;
-    }
-    const nextFloorBump = preset.useBumpMaps && preset.usePbrShaders ? this.house.floorBumpMap : null;
-    if (this.house.floorMatStd.bumpMap !== nextFloorBump) {
-      this.house.floorMatStd.bumpMap = nextFloorBump;
-      this.house.floorMatStd.needsUpdate = true;
+    if (this.floor3) {
+      applyFloor3Quality(
+        this.floor3,
+        preset.enableHeroPointLights,
+        preset.enableSecondaryLights,
+        preset.shadows,
+      );
     }
 
-    // Hide additive dust particles completely on Ultra Low to eliminate alpha overdraw
     this.dustPoints.visible = preset.dustCount > 0;
     if (preset.dustCount > 0) {
       this.dustPoints.geometry.setDrawRange(0, preset.dustCount);
@@ -215,65 +280,61 @@ export class SceneManager {
     if (bufW !== this.lastBufW || bufH !== this.lastBufH) {
       this.lastBufW = bufW;
       this.lastBufH = bufH;
-      // Internal buffer scaled by effectiveScale; CSS fills 100vw × 100dvh seamlessly
       this.renderer.setSize(bufW, bufH, false);
     }
   }
 
-  public setRealmVisuals(realm: Realm): void {
-    if (this.currentRealm === realm) return;
+  public setRealmVisuals(realm: Realm, powerOn = true): void {
+    if (this.currentRealm === realm && this.lastPowerOn === powerOn) return;
     this.currentRealm = realm;
+    this.lastPowerOn = powerOn;
+
+    if (this.floor3) {
+      setFloor3RealmVisuals(this.floor3, realm, powerOn);
+    }
 
     if (realm === 'veil') {
-      this.scene.background = new THREE.Color(0x101c3a);
-      this.fog.color.setHex(0x16244a);
-      this.fog.density = 0.024;
-      this.ambientLight.color.setHex(0xa6c4ff);
-      this.ambientLight.groundColor.setHex(0x4b608e);
-      this.ambientLight.intensity = 1.3;
-      this.fillLight.color.setHex(0xb5d0ff);
-      this.fillLight.intensity = 0.62;
-      this.house.wallMat.color.setHex(0x9eb8f0);
-      this.house.floorMat.color.setHex(0x8aa2da);
-      this.lanternLight.color.setHex(0xbcd6ff);
-      (this.house.seanceRing.material as THREE.MeshBasicMaterial).color.setHex(0x5b8cff);
+      this.scene.background = new THREE.Color(0x0a132c);
+      this.fog.color.setHex(0x101c3c);
+      this.fog.density = 0.028;
+      this.ambientLight.color.setHex(0x88aeff);
+      this.ambientLight.groundColor.setHex(0x28365a);
+      this.ambientLight.intensity = powerOn ? 0.78 : 0.45;
+      this.fillLight.color.setHex(0x96baff);
+      this.fillLight.intensity = 0.35;
+      this.lanternLight.color.setHex(0xb2ceff);
+      (this.floor3SeanceRing.material as THREE.MeshBasicMaterial).color.setHex(0x5b8cff);
     } else {
-      this.scene.background = new THREE.Color(0x1f1a19);
-      this.fog.color.setHex(0x282220);
-      this.fog.density = 0.014;
-      this.ambientLight.color.setHex(0xf6efe6);
-      this.ambientLight.groundColor.setHex(0x9e8a80);
-      this.ambientLight.intensity = 1.55;
-      this.fillLight.color.setHex(0xfff2e0);
-      this.fillLight.intensity = 0.78;
-      this.house.wallMat.color.setHex(0xffffff);
-      this.house.floorMat.color.setHex(0xffffff);
-      this.lanternLight.color.setHex(0xffe8c8);
-      (this.house.seanceRing.material as THREE.MeshBasicMaterial).color.setHex(0xd94646);
+      this.scene.background = new THREE.Color(0x0c101a);
+      this.fog.color.setHex(0x11121a);
+      this.fog.density = 0.018;
+      this.ambientLight.color.setHex(0xcbc2b0);
+      this.ambientLight.groundColor.setHex(0x2b221e);
+      this.ambientLight.intensity = powerOn ? 0.48 : 0.24;
+      this.fillLight.color.setHex(0x9fb6f5);
+      this.fillLight.intensity = powerOn ? 0.24 : 0.12;
+      this.lanternLight.color.setHex(0xffe1b5);
+      (this.floor3SeanceRing.material as THREE.MeshBasicMaterial).color.setHex(0xd94646);
     }
   }
 
   public updateAtmosphere(elapsed: number, lanternOn: boolean, entityDist: number): void {
-    // Subtle dust drift (only when particles are enabled for the tier)
     if (this.dustPoints.visible) {
-      this.dustPoints.rotation.y = elapsed * 0.02;
+      this.dustPoints.rotation.y = elapsed * 0.012;
     }
-    this.house.seanceRing.rotation.z = elapsed * 0.35;
+    this.floor3SeanceRing.rotation.z = elapsed * 0.35;
 
-    // Brief pale-blue lightning flash across the manor
     if (this.lightningTimer > 0) {
       this.lightningTimer = Math.max(0, this.lightningTimer - 0.016);
-      const pulse = Math.sin(this.lightningTimer * 35) > 0 ? 2.4 : 1.35;
+      const pulse = Math.sin(this.lightningTimer * 35) > 0 ? 1.85 : 0.85;
       this.ambientLight.intensity = pulse;
       this.ambientLight.color.setHex(0xcfe2ff);
     } else if (this.currentRealm === 'house') {
-      this.ambientLight.color.setHex(0xf6efe6);
+      this.ambientLight.color.setHex(0xcbc2b0);
     } else {
-      this.ambientLight.color.setHex(0xa6c4ff);
+      this.ambientLight.color.setHex(0x88aeff);
     }
 
-    if (!this.lanternLight.visible) return;
-    // Lantern flicker when entity approaches
     const danger = Math.max(0, Math.min(1, 1 - entityDist / 12));
     const flicker =
       danger > 0.2 && Math.sin(elapsed * 37) * Math.cos(elapsed * 19) > 0.45 ? 0.45 : 1.0;
@@ -282,7 +343,6 @@ export class SceneManager {
 
   public setLanternCameraOffset(thirdPerson: boolean, cameraBackDist: number): void {
     if (thirdPerson) {
-      // Project spotlight from just ahead of Julian's held lantern so his 3D body doesn't self-occlude
       const forwardOffset = -Math.max(0.4, cameraBackDist + 0.28);
       this.lanternLight.position.set(-0.34, -0.22, forwardOffset);
       this.lanternLight.target.position.set(0, -0.24, forwardOffset - 6.0);

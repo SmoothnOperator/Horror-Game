@@ -3,6 +3,8 @@ import type { Server } from 'socket.io';
 import {
   BREAKER_BOX_POS,
   DEFAULT_CHARACTER_ID,
+  DEFAULT_LOCKED_DOOR_IDS,
+  DEFAULT_OPEN_DOOR_IDS,
   GAME_CONSTANTS,
   HIDING_SPOTS,
   HOUSE_DOORS,
@@ -136,8 +138,8 @@ export class GameRoom {
 
     this.doors = HOUSE_DOORS.map((d) => ({
       id: d.id,
-      isOpen: d.id === 'door_seance',
-      locked: false,
+      isOpen: DEFAULT_OPEN_DOOR_IDS.has(d.id),
+      locked: DEFAULT_LOCKED_DOOR_IDS.has(d.id),
     }));
 
     // Seeded shuffle of relic spawns
