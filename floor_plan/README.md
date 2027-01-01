@@ -136,3 +136,9 @@ Inspect in Blender (Top + Perspective view) and fix any misaligned doorway or wa
    npx @gltf-transform/cli optimize floor_raw.glb floor_optimized.glb --compress draco --texture-compress webp --texture-size 1024
    ```
 4. **Export collision coordinates** (`COL_wall_*`, `DOOR_*`, `ZONE_*`) to a matching JSON layout file in `packages/shared/src/` so server collision and Three.js visuals stay 100% synced.
+
+---
+## IMPORTANT ##
+AFTER GENERATING THE FLOOR SAVE IT IN THE FORMAT: floor_name_v1.glb and push it in this folder.
+DO NOT PUSH TO BACKEND DIRECTLY
+
