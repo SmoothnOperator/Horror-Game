@@ -1,10 +1,10 @@
 # Floor Plans & Contributor Distribution
 
-This folder contains the 1973 architectural blueprints for **Halcyon Vale Castle Hotel** (see [floor_plans.md](./floor_plans.md)) and the 6-member floor rendering assignment.
+This folder contains the 1973 architectural blueprints for **Halcyon Vale Castle Hotel** (see [floor_plans.md](./floor_plans.md)) and the 7-member floor rendering assignment.
 
-## 6-Member Floor Distribution
+## 7-Member Floor Distribution
 
-| Member | Laptop Config | Assigned Floor |
+| Member | Laptop Config | Assigned Floor / Role |
 | :- | :--- | :--- |
 | **Member 1** | Ryzen 7 7th gen, 16GB RAM, RTX 3050 | **Ground Floor (`A-101_ground_floor.jpg`)** |
 | **Member 2** | i5 11th gen, 8GB RAM, RTX 2050 | **Basement 1 (`A-105_basement_1.jpg`)** |
@@ -12,6 +12,7 @@ This folder contains the 1973 architectural blueprints for **Halcyon Vale Castle
 | **Member 4** | Apple M1, 8GB RAM | **Second Floor (`A-103_second_floor.jpg`)** |
 | **Member 5** | i5 6th gen, 8GB RAM | **First Floor (`A-102_first_floor.jpg`)** |
 | **Member 6** | i3 6th gen, 4GB RAM, 2GB AMD Radeon graphics | **Basement 2 (`A-106_basement_2.jpg`)** |
+| **Member 7** | i5 12th gen, 16GB RAM, RTX 3050 | **Shared Hero Assets, Exterior & Morvath Chapel, Lightmap Baking & .glb Assembly** |
 
 ---
 
