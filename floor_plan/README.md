@@ -186,11 +186,11 @@ Example renders/views from **Third Floor (`A-104`)** showing the expected qualit
 
 ## FURTHER STEPS
 
-- Ask antigravity to save a glb file of the rendered model in your desktop
-- do not forget to save a .blend file in your pc as well
+- ### Ask antigravity to save a glb file of the rendered model in your desktop
+- ### do not forget to save a .blend file in your pc as well
 - fork the existing repo: https://github.com/SmoothnOperator/Horror-Game
 - push ask antigravity to push .glb file to your forked repo
 - create a pull request to https://github.com/SmoothnOperator/Horror-Game main branch
-- do not directly push even if you have access
+- ### do not directly push even if you have access
 
 ---
