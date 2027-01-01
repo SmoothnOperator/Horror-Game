@@ -371,4 +371,74 @@ export class HudView {
     root.querySelector('#rematch-btn')?.addEventListener('click', onRematch);
     root.querySelector('#return-btn')?.addEventListener('click', onReturnLobby);
   }
+
+  public renderExplore(
+    root: HTMLElement,
+    roomName: string,
+    x: number,
+    z: number,
+    lanternOn: boolean,
+    cameraMode: 'first' | 'third',
+    prompt: string,
+    loadingPct: number | null,
+    loadError: string | null,
+    onExit: () => void,
+    throttleMs = 85,
+  ): void {
+    const now = performance.now();
+    const stateKey = `explore|${roomName}|${lanternOn}|${cameraMode}|${prompt}|${loadingPct}|${loadError}`;
+    if (this.lastHtml === stateKey && now - this.lastRenderAt < throttleMs) {
+      return;
+    }
+    this.lastRenderAt = now;
+    this.lastHtml = stateKey;
+
+    const loadingOverlay =
+      loadError !== null
+        ? `<div style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(7,8,12,0.86); pointer-events:auto;">
+             <div class="glass-panel" style="padding:24px 28px; text-align:center; max-width:420px;">
+               <div class="title" style="font-size:1.3rem; color:#ff7c7c; margin-bottom:8px;">Could Not Load Floor 3</div>
+               <div style="font-size:0.82rem; color:var(--muted); margin-bottom:14px;">${escapeHtml(loadError)}</div>
+               <button id="explore-exit-btn" class="primary">Back to Menu</button>
+             </div>
+           </div>`
+        : loadingPct !== null && loadingPct < 100
+          ? `<div style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(7,8,12,0.78); pointer-events:none;">
+               <div class="glass-panel" style="padding:20px 28px; text-align:center; min-width:260px;">
+                 <div style="font-family:var(--font-display); font-size:1.2rem; letter-spacing:0.14em; color:#f0e6d2; margin-bottom:10px;">LOADING THIRD FLOOR</div>
+                 <div style="height:4px; background:rgba(255,255,255,0.12); overflow:hidden; margin-bottom:8px;">
+                   <div style="height:100%; width:${loadingPct}%; background:var(--accent-bright); transition:width 0.15s;"></div>
+                 </div>
+                 <div class="mono" style="font-size:0.74rem; color:var(--muted);">${loadingPct}% · Halcyon Vale Castle Hotel</div>
+               </div>
+             </div>`
+          : '';
+
+    root.innerHTML = `
+      <div class="hud">
+        <div class="hud-top-left">
+          <div class="hud-pill" style="border-left-color:#d4a44e; color:#f0e6d2;">THIRD FLOOR · HALCYON VALE</div>
+          <div class="hud-pill">${escapeHtml(roomName)}</div>
+          <div class="hud-pill mono" style="font-size:0.72rem; color:#b8b2a8;">X ${x.toFixed(1)} · Z ${z.toFixed(1)}</div>
+        </div>
+        <div class="hud-top-right">
+          <div class="hud-pill mono">${cameraMode === 'third' ? '3RD PERSON [V]' : '1ST PERSON [V]'}</div>
+          <div class="hud-pill mono" style="color:${lanternOn ? '#ffe1b5' : '#9a9590'};">LANTERN ${lanternOn ? 'ON' : 'OFF'} [F]</div>
+          <button id="explore-exit-btn" class="hud-pill mono" style="pointer-events:auto; cursor:pointer; background:rgba(16,16,22,0.82); color:#f0e6d2; border:1px solid rgba(212,164,78,0.45);">MENU [ESC]</button>
+        </div>
+        ${prompt ? `<div class="hud-prompt">${escapeHtml(prompt)}</div>` : ''}
+        <div style="position:absolute; bottom:20px; left:20px; display:flex; gap:8px; flex-wrap:wrap; font-size:0.72rem; opacity:0.86;">
+          <div class="hud-pill mono" style="padding:4px 8px;"><strong>WASD</strong> Move</div>
+          <div class="hud-pill mono" style="padding:4px 8px;"><strong>Shift</strong> Sprint</div>
+          <div class="hud-pill mono" style="padding:4px 8px;"><strong>C</strong> Crouch</div>
+          <div class="hud-pill mono" style="padding:4px 8px;"><strong>E</strong> Open Door</div>
+          <div class="hud-pill mono" style="padding:4px 8px;"><strong>F</strong> Lantern</div>
+          <div class="hud-pill mono" style="padding:4px 8px;"><strong>V</strong> Camera</div>
+          <div class="hud-pill mono" style="padding:4px 8px;"><strong>Click / Drag</strong> Look</div>
+        </div>
+        ${loadingOverlay}
+      </div>
+    `;
+    root.querySelector('#explore-exit-btn')?.addEventListener('click', onExit);
+  }
 }

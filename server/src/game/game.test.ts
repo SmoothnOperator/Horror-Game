@@ -208,9 +208,9 @@ describe('The Tether Core Systems', () => {
     room.handleProjectAstral(p1.user.id);
     assert.equal(s1.realm, 'veil');
 
-    // Move P1 far away inside The Veil
-    s1.x = -12;
-    s1.z = 10;
+    // Move P1 far away inside The Veil (Suite 301 turret)
+    s1.x = -15.5;
+    s1.z = -6.6;
 
     // P2 rings the Recall Bell
     s2.x = RECALL_BELL_POS.x;
@@ -242,11 +242,11 @@ describe('The Tether Core Systems', () => {
     if (good.ok) assert.equal(good.user.username, 'EliseR');
   });
 
-  it('computes A* path around Victorian house walls', () => {
-    const path = findPathAStar(-11, 10, 13, -12);
-    assert.ok(path.length > 5, 'Expected multi-step path navigating through rooms');
+  it('computes A* path around Third Floor walls', () => {
+    const path = findPathAStar(-15.5, -6.6, 15.5, 6.6);
+    assert.ok(path.length > 10, 'Expected multi-step path navigating through suites & corridors');
     const last = path[path.length - 1];
-    assert.ok(Math.hypot(last.x - 13, last.z - -12) < 1.5);
+    assert.ok(Math.hypot(last.x - 15.5, last.z - 6.6) < 1.5);
   });
 
   it('disturbs an unguarded physical body when The Watcher approaches', () => {
@@ -565,19 +565,19 @@ describe('The Tether Core Systems', () => {
     room.startMatch();
 
     const state = room.players.get(p.user.id)!;
-    // Stand in Central Corridor facing straight north (-Z, yaw = 0)
-    state.x = 0;
-    state.z = 2.0;
+    // Stand in Central Crossing facing east (-PI/2) toward Lift Lobby double door (x = 4.65, z = -0.96)
+    state.x = 4.65;
+    state.z = 0.2;
     state.yaw = 0;
 
-    // Place hunting Watcher directly ahead in Seance Chamber (0, -6.5)
-    room.entityAI.state.x = 0;
-    room.entityAI.state.z = -6.5;
+    // Place hunting Watcher directly ahead inside Lift Lobby (4.65, -2.8)
+    room.entityAI.state.x = 4.65;
+    room.entityAI.state.z = -2.8;
     room.entityAI.state.aiState = 'hunt';
 
-    // 1. Close the Seance archway door at (0, -4) -> shot must be blocked by closed door!
-    const seanceDoor = room.doors.find((d) => d.id === 'door_seance')!;
-    seanceDoor.isOpen = false;
+    // 1. Close the Lift Lobby double door at (4.65, -0.96) -> shot must be blocked by closed door!
+    const liftDoor = room.doors.find((d) => d.id === 'door_double_lift_lobby')!;
+    liftDoor.isOpen = false;
     const blockedShot = room.handleShoot(p.user.id, 0, 0);
     assert.equal(blockedShot.ok, true);
     assert.equal(blockedShot.hitEntity, false);
@@ -586,9 +586,9 @@ describe('The Tether Core Systems', () => {
 
     // 2. Advance past fire cooldown, open door, and fire again -> staggers & knocks back Watcher!
     room.stepSimulation(0.5);
-    seanceDoor.isOpen = true;
-    room.entityAI.state.x = 0;
-    room.entityAI.state.z = -6.5;
+    liftDoor.isOpen = true;
+    room.entityAI.state.x = 4.65;
+    room.entityAI.state.z = -2.8;
     room.entityAI.state.aiState = 'hunt';
 
     const directHit = room.handleShoot(p.user.id, 0, 0);
@@ -596,7 +596,7 @@ describe('The Tether Core Systems', () => {
     assert.equal(directHit.hitEntity, true);
     assert.equal(state.ammoInClip, 4);
     assert.equal(room.entityAI.state.aiState, 'cooldown');
-    assert.ok(room.entityAI.state.z < -6.5, 'Expected Watcher knockback along shot vector');
+    assert.ok(room.entityAI.state.z < -2.8, 'Expected Watcher knockback along shot vector');
 
     // 3. Reload cylinder (1.6s) -> refills clip to 6 from reserve (12 -> 10)
     const reloadRes = room.handleReload(p.user.id);
@@ -608,17 +608,17 @@ describe('The Tether Core Systems', () => {
     room.stopLoop();
   });
 
-  it('clamps 3rd-person camera ray against solid manor walls and closed doors', () => {
-    const closedDoors = new Set<string>(['door_seance']);
-    // Ray from Corridor (0, -2) through closed Seance door at z = -4 toward (0, -7)
-    const blocked = clampRayToWalls(0, -2, 0, -7, closedDoors, 0.24);
+  it('clamps 3rd-person camera ray against solid floor walls and closed doors', () => {
+    const closedDoors = new Set<string>(['door_double_lift_lobby']);
+    // Ray from East Corridor (4.65, 0.2) through closed Lift Lobby door at z = -0.96 toward (4.65, -3.2)
+    const blocked = clampRayToWalls(4.65, 0.2, 4.65, -3.2, closedDoors, 0.24);
     assert.equal(blocked.hitWall, true);
-    assert.ok(blocked.z > -3.7, `Expected camera to clamp before z=-4 door, got z=${blocked.z}`);
+    assert.ok(blocked.z > -0.7, `Expected camera to clamp before z=-0.96 door, got z=${blocked.z}`);
 
-    // When Seance door is open, ray passes cleanly into Seance Chamber
-    const open = clampRayToWalls(0, -2, 0, -7, new Set<string>(), 0.24);
+    // When Lift Lobby double door is open, ray passes cleanly into Lift Lobby
+    const open = clampRayToWalls(4.65, 0.2, 4.65, -3.2, new Set<string>(), 0.24);
     assert.equal(open.hitWall, false);
-    assert.equal(open.z, -7);
+    assert.equal(open.z, -3.2);
   });
 
   it('supports selecting Kenji (19) with Shadow Stride stamina and crouch speed perks', () => {

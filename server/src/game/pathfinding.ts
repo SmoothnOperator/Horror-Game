@@ -1,6 +1,6 @@
 import { HOUSE_BOUNDS, HOUSE_WALLS, type Vec3 } from '@tether/shared';
 
-const CELL_SIZE = 1.0;
+const CELL_SIZE = 0.5;
 const GRID_MIN_X = HOUSE_BOUNDS.minX;
 const GRID_MIN_Z = HOUSE_BOUNDS.minZ;
 const COLS = Math.ceil((HOUSE_BOUNDS.maxX - HOUSE_BOUNDS.minX) / CELL_SIZE);
@@ -10,7 +10,7 @@ const blockedGrid: Uint8Array = buildWalkabilityGrid();
 
 function buildWalkabilityGrid(): Uint8Array {
   const grid = new Uint8Array(COLS * ROWS);
-  const pad = 0.18;
+  const pad = 0.08;
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       const wx = GRID_MIN_X + (c + 0.5) * CELL_SIZE;
@@ -93,7 +93,7 @@ export function findPathAStar(startX: number, startZ: number, goalX: number, goa
   ];
 
   let iterations = 0;
-  while (openSet.length > 0 && iterations++ < 1500) {
+  while (openSet.length > 0 && iterations++ < 10000) {
     let bestPos = 0;
     let current = openSet[0];
     let bestF = fScore[current];
