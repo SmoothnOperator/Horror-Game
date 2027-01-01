@@ -164,3 +164,6 @@ Example renders/views from **Third Floor (`A-104`)** showing the expected qualit
 ### 4. Corridor View
 ![Expected Output — Corridor View](./expected_output_4_corridor.jpg)
 
+### 5. Upper Gallery & Grand Stairs Landing View
+![Expected Output — Upper Gallery View](./expected_output_5_gallery.jpg)
+
