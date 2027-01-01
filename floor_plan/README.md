@@ -155,3 +155,6 @@ Example renders/views from **Third Floor (`A-104`)** showing the expected qualit
 ### 1. Exterior Front View (with Ceiling Slab)
 ![Expected Output — Exterior Front View](./expected_output_1_exterior.jpg)
 
+### 2. Cutaway Overhead Layout View
+![Expected Output — Cutaway Overhead Layout View](./expected_output_2_cutaway.jpg)
+
