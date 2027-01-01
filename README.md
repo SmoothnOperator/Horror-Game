@@ -41,6 +41,38 @@ Set in winter 2026, fifty-three years after **Elsa Varga** attempted a ritual in
 
 ---
 
+## Next Milestone Plan
+
+> *Planned scope only — tasks are intentionally not assigned to individual members yet.*
+
+### 1. Integrate All Floors
+- Build, optimize (`.glb`), and integrate the remaining Halcyon Vale Castle Hotel floors alongside the live **Third Floor (`A-104`)**:
+  - **Ground Floor (`A-101`)** — Grand Lobby, Lobby Clock, Reception, Dining Hall & West Wing Seating
+  - **First Floor (`A-102`)** — Guestrooms & Suites (`101–115`)
+  - **Second Floor (`A-103`)** — Rooms `201–218` including **Room 217 (Sealed 1973)**
+  - **Basement 1 (`A-105`)** — Commercial Kitchen, Wine Cellar, Storage & Mechanical/Boiler Room
+  - **Basement 2 (`A-106`)** — Underground Parking Garage (`P1–P26`) & Entry Ramp
+- Export and wire shared collision walls, doors, and room zones for every floor in `packages/shared/` so client and server stay synchronized.
+- Connect all floors via the Grand Staircase, East/West Service Stairs, and lifts, plus the exterior approach and **Morvath Chapel**.
+
+### 2. Manage Backend & Server Works
+- Harden and maintain the live authoritative multiplayer server (`server/`) and keep its boundary clear from the standalone `backend/` template.
+- Complete production PostgreSQL setup (`DATABASE_URL` + `schema.postgres.sql`) so accounts, saves, leaderboards, lore unlocks, and match timelines persist across Render redeploys.
+- Improve Socket.IO state synchronization, room/reconnect reliability, server-side collision parity, and deployment health/monitoring.
+
+### 3. Add Details & Atmosphere
+- Populate rooms and corridors with 1970s haunted castle-hotel props, furniture, worn textures, dust/grime decals, and environmental storytelling details.
+- Bring key lore elements from [story.md](./story.md) into the world (e.g., **Room 217** handprints & salt circle, windowsill *Mama* inscription, Lobby Clock ticking at **3:17 a.m.**, Dani's footage clues, and *Morvath* visuals).
+- Bake lightmaps and refine lighting, flickering fixtures, fog transitions, ambient soundscapes, and character animations across all floors.
+
+### 4. Gameplay Improvements & Bug Fixes
+- **Room Entry in Real Multiplayer Matches:** Fix the issue where entering rooms currently works in the **Floor 3 trial/walkthrough mode** but is blocked or unavailable in the real multiplayer game — align doorway colliders, door open/close state, and server/client sync.
+- **Closet & Hiding Place Stuck Fix:** Fix the bug where characters get stuck inside closets/wardrobes and other hiding spots, ensuring clean entry, safe exit positioning outside colliders, and reliable unhiding on both client and server.
+- **Character Movement:** Improve movement feel and responsiveness — smoother camera/movement alignment, cleaner sliding along walls and doorframes, crouch/sprint transitions, and reduced client/server snagging or rubber-banding.
+- **Ghost Arrival Time:** Tune **The Watcher**'s initial spawn delay, opening grace period, patrol pacing, and arrival timing across difficulties so players have fair time to orient, explore, and coordinate before the hunt escalates.
+
+---
+
 ## Playable Characters
 
 | Character | Age | Role Title | Perk | Key Modifiers |
