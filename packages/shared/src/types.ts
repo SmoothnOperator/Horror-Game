@@ -39,6 +39,7 @@ export interface PlayerInput {
   pitch: number;
   sprint: boolean;
   crouch: boolean;
+  jump?: boolean;
   lanternOn: boolean;
   aiming?: boolean;
 }

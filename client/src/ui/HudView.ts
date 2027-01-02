@@ -278,8 +278,8 @@ export class HudView {
         </div>
 
         <div class="hud-controls">
-          WASD Move · Shift Sprint · C Crouch · V 1st/3rd View<br/>
-          LMB/Space Shoot · RMB Aim · T Reload · F Lantern · Z Salt<br/>
+          WASD Move · Shift Sprint · C Crouch · Space Jump · V 1st/3rd View<br/>
+          LMB/X Shoot · RMB Aim · T Reload · F Lantern · Z Salt<br/>
           E Interact · Q Astral Project · R Recall Bell · G Ping/Talk · Enter Chat
         </div>
       </div>

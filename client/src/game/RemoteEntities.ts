@@ -13,12 +13,15 @@ import {
 export interface LocalThirdPersonSync {
   showLocalThirdPerson: boolean;
   localX: number;
+  localY: number;
   localZ: number;
   localYaw: number;
   localPitch: number;
   localForward: number;
   localRight: number;
   localAiming: boolean;
+  localJumping: boolean;
+  localVerticalVel: number;
   localSpeaking: boolean;
   elapsedSec: number;
 }
@@ -228,14 +231,18 @@ export class RemoteEntities {
           rig.lanternPointLight.visible = false;
           rig.muzzleLight.visible = false;
         }
-        rig.root.position.set(isLocal && localView ? localView.localX : p.x, 0, isLocal && localView ? localView.localZ : p.z);
+        rig.root.position.set(
+          isLocal && localView ? localView.localX : p.x,
+          isLocal && localView ? localView.localY : p.y,
+          isLocal && localView ? localView.localZ : p.z,
+        );
         this.group.add(rig.root);
         this.playerRigs.set(p.userId, rig);
       }
 
       if (isLocal && localView) {
         rig.root.visible = !p.hidingSpotId;
-        rig.root.position.set(localView.localX, 0, localView.localZ);
+        rig.root.position.set(localView.localX, localView.localY, localView.localZ);
         rig.root.rotation.y = localView.localYaw;
 
         const inputMag = Math.hypot(localView.localForward, localView.localRight);
@@ -252,6 +259,8 @@ export class RemoteEntities {
             movingBackward: localView.localForward < -0.1,
             sprinting: p.sprinting && inputMag > 0.1,
             crouching: p.crouching,
+            jumping: localView.localJumping,
+            verticalVel: localView.localVerticalVel,
             aiming: localView.localAiming,
             reloading: p.reloadingUntilSec > snapshot.elapsedSec,
             lanternOn: p.lanternOn,
@@ -269,12 +278,15 @@ export class RemoteEntities {
       } else {
         rig.root.visible = p.realm === myRealm && !p.hidingSpotId;
         const prevX = rig.root.position.x;
+        const prevY = rig.root.position.y;
         const prevZ = rig.root.position.z;
         rig.root.position.x += (p.x - rig.root.position.x) * lerpAlpha;
+        rig.root.position.y += (p.y - rig.root.position.y) * Math.min(1, dt * 16);
         rig.root.position.z += (p.z - rig.root.position.z) * lerpAlpha;
         rig.root.rotation.y = p.yaw;
 
         const vx = dt > 0.0001 ? (rig.root.position.x - prevX) / dt : 0;
+        const vy = dt > 0.0001 ? (rig.root.position.y - prevY) / dt : 0;
         const vz = dt > 0.0001 ? (rig.root.position.z - prevZ) / dt : 0;
         const speed = Math.hypot(vx, vz);
         const fx = -Math.sin(p.yaw);
@@ -293,6 +305,8 @@ export class RemoteEntities {
             movingBackward: forwardDot < -0.25,
             sprinting: p.sprinting && speed > 0.25,
             crouching: p.crouching,
+            jumping: p.y > 0.04,
+            verticalVel: vy,
             aiming: p.aiming,
             reloading: p.reloadingUntilSec > snapshot.elapsedSec,
             lanternOn: p.lanternOn,
