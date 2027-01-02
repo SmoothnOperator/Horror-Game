@@ -106,6 +106,7 @@ const inputSchema = z.object({
   pitch: z.number().finite().min(-2).max(2),
   sprint: z.boolean(),
   crouch: z.boolean(),
+  jump: z.boolean().optional(),
   lanternOn: z.boolean(),
   aiming: z.boolean().optional(),
 });

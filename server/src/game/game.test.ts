@@ -758,4 +758,47 @@ describe('The Tether Core Systems', () => {
     assert.equal(room.players.get(p2.user.id)?.characterId, 'elena');
     room.stopLoop();
   });
+
+  it('supports server-authoritative jump, crouch auto-uncrouch, and landing gravity', () => {
+    const p = createGuestUser('ElenaJump');
+    const room = new GameRoom('JMP001', p.user.id, 'normal', null);
+    room.addPlayer(p.user.id, p.user.username);
+    room.setCharacter(p.user.id, 'elena');
+    room.startMatch();
+
+    const player = room.players.get(p.user.id)!;
+    assert.equal(player.y, 0);
+
+    // Trigger jump while crouching: should auto-uncrouch and rise
+    room.queueInput(p.user.id, {
+      seq: 1,
+      forward: 0,
+      right: 0,
+      yaw: 0,
+      pitch: 0,
+      sprint: false,
+      crouch: true,
+      jump: true,
+      lanternOn: true,
+    });
+    room.stepSimulation(0.05);
+    assert.equal(player.crouching, false);
+    assert.ok(player.y > 0.15, `expected player to jump upward, got y=${player.y}`);
+
+    // Release jump and simulate gravity until landing
+    room.queueInput(p.user.id, {
+      seq: 2,
+      forward: 0,
+      right: 0,
+      yaw: 0,
+      pitch: 0,
+      sprint: false,
+      crouch: false,
+      jump: false,
+      lanternOn: true,
+    });
+    for (let i = 0; i < 20; i++) room.stepSimulation(0.05);
+    assert.equal(player.y, 0);
+    room.stopLoop();
+  });
 });

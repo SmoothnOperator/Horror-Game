@@ -86,6 +86,7 @@ export class GameRoom {
   private disconnectTimers = new Map<string, NodeJS.Timeout>();
   private watcherCooldowns = new Map<string, number>();
   private shootCooldowns = new Map<string, number>();
+  private playerVy = new Map<string, number>();
   private lastAutoSaveSec = 0;
 
   constructor(roomCode: string, hostId: string, difficulty: Difficulty, io: TypedIO | null) {
@@ -1119,6 +1120,30 @@ export class GameRoom {
           p.battery = Math.min(100, p.battery + 0.9 * dt);
         }
         p.crouching = Boolean(inp.crouch);
+        // Server-authoritative Jump (Space) with stamina cost and safe ceiling clamp
+        let vy = this.playerVy.get(p.id) ?? 0;
+        const grounded = p.y <= 0.001 && Math.abs(vy) <= 0.001;
+        if (inp.jump && grounded && !p.hidingSpotId && p.stamina >= 6) {
+          p.crouching = false;
+          vy = 5.4;
+          p.stamina = Math.max(0, p.stamina - 6);
+          if (p.role === 'investigator') {
+            this.entityAI.notifyNoise({ x: p.x, z: p.z, radius: 7.5, intensity: 0.45 });
+          }
+        }
+        if (p.y > 0 || vy !== 0) {
+          vy -= 15.5 * dt;
+          p.y += vy * dt;
+          if (p.y > 1.15) {
+            p.y = 1.15;
+            if (vy > 0) vy = 0;
+          }
+          if (p.y <= 0) {
+            p.y = 0;
+            vy = 0;
+          }
+          this.playerVy.set(p.id, vy);
+        }
         const wantsSprint = Boolean(inp.sprint) && !p.crouching && !inp.aiming && mag > 0.1;
         p.sprinting = wantsSprint && p.stamina > 2;
         p.aiming =

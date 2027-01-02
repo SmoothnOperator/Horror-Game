@@ -22,6 +22,7 @@ import './styles.css';
 import { AudioEngine } from './game/AudioEngine.js';
 import { BgMusic } from './game/BgMusic.js';
 import {
+  setFirstPersonHandsCharacter,
   triggerFirstPersonShotFX,
   updateFirstPersonHandsRig,
 } from './game/CharacterModel.js';
@@ -222,6 +223,9 @@ let localSpeakingUntil = 0;
 let prevLookYaw = 0;
 let prevLookPitch = 0;
 let smoothLocalX = 0;
+let smoothLocalY = 0;
+let prevLocalY = 0;
+let wasGroundedLocal = true;
 let smoothLocalZ = 0;
 let localPosReady = false;
 let lastLowSanityVoiceAt = 0;
@@ -1463,11 +1467,25 @@ function animate(now: number): void {
       const wasFirstFrame = !localPosReady;
       if (!localPosReady) {
         smoothLocalX = camTarget.x;
+        smoothLocalY = camTarget.y;
+        prevLocalY = camTarget.y;
         smoothLocalZ = camTarget.z;
         localPosReady = true;
       } else {
+        prevLocalY = smoothLocalY;
         smoothLocalX += (camTarget.x - smoothLocalX) * Math.min(1, dt * 15);
+        smoothLocalY += (camTarget.y - smoothLocalY) * Math.min(1, dt * 18);
         smoothLocalZ += (camTarget.z - smoothLocalZ) * Math.min(1, dt * 15);
+      }
+      const localVy = dt > 0.0001 ? (smoothLocalY - prevLocalY) / dt : 0;
+      const isGroundedNow = camTarget.y <= 0.02 && smoothLocalY <= 0.03;
+      if (me.alive && camTarget.userId === me.userId) {
+        if (wasGroundedLocal && camTarget.y > 0.06) {
+          audio.playJump();
+        } else if (!wasGroundedLocal && isGroundedNow) {
+          audio.playLand();
+        }
+        wasGroundedLocal = isGroundedNow;
       }
 
       const activeYaw = me.alive ? controller.yaw : camTarget.yaw;
@@ -1492,10 +1510,13 @@ function animate(now: number): void {
         !me.hidingSpotId &&
         camTarget.userId === me.userId;
 
-      const bob = me.alive && isMovingLocally
+      const isAirborne = smoothLocalY > 0.04 || camTarget.y > 0.04;
+      const bob = me.alive && isMovingLocally && !isAirborne
         ? Math.sin(now * (me.sprinting ? 0.015 : 0.01)) * (me.sprinting ? 0.065 : 0.032)
-        : Math.sin(now * 0.0022) * 0.012;
-      const eyeY = (camTarget.crouching ? 1.05 : 1.62) + bob;
+        : !isAirborne
+          ? Math.sin(now * 0.0022) * 0.012
+          : 0;
+      const eyeY = (camTarget.crouching ? 1.05 : 1.62) + smoothLocalY + bob;
 
       sceneManager.camera.rotation.order = 'YXZ';
       if (useThirdPerson) {
@@ -1533,7 +1554,7 @@ function animate(now: number): void {
         );
 
         const thirdPersonY =
-          (camTarget.crouching ? 1.20 : 1.76) - activePitch * 0.60 + bob * 0.45;
+          (camTarget.crouching ? 1.20 : 1.76) + smoothLocalY - activePitch * 0.60 + bob * 0.45;
         const clampedCamY = Math.max(0.45, Math.min(2.95, thirdPersonY));
 
         if (wasFirstFrame) {
@@ -1586,6 +1607,7 @@ function animate(now: number): void {
         me.role === 'investigator' &&
         !me.hidingSpotId &&
         camTarget.userId === me.userId;
+      setFirstPersonHandsCharacter(sceneManager.fpHands, me.characterId);
       updateFirstPersonHandsRig(
         sceneManager.fpHands,
         {
@@ -1634,12 +1656,15 @@ function animate(now: number): void {
       remoteEntities.sync(snapshot, session.user.id, camTarget.realm, dt, {
         showLocalThirdPerson: useThirdPerson,
         localX: smoothLocalX,
+        localY: smoothLocalY,
         localZ: smoothLocalZ,
         localYaw: activeYaw,
         localPitch: activePitch,
         localForward: isMovingLocally ? lastSampledForward : 0,
         localRight: isMovingLocally ? lastSampledRight : 0,
         localAiming: isAimingNow,
+        localJumping: isAirborne,
+        localVerticalVel: localVy,
         localSpeaking: now < localSpeakingUntil,
         elapsedSec: now * 0.001,
       });
