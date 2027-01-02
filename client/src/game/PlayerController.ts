@@ -19,7 +19,6 @@ export class PlayerController {
   public lanternOn = true;
   public aiming = false;
   private keys = new Set<string>();
-  private pendingJump = false;
   private seq = 0;
   private dragging = false;
   private lastX = 0;
@@ -146,10 +145,9 @@ export class PlayerController {
       if (code === 'KeyG') callbacks.onPing();
       if (code === 'KeyT') callbacks.onReload();
       if (code === 'KeyV') callbacks.onToggleCamera();
-      if (code === 'KeyX') callbacks.onShoot();
       if (code === 'Space') {
         e.preventDefault();
-        this.pendingJump = true;
+        callbacks.onShoot();
       }
       if (code === 'Digit1') callbacks.onWatcherAbility('shadow_step');
       if (code === 'Digit2') callbacks.onWatcherAbility('snuff');
@@ -165,7 +163,6 @@ export class PlayerController {
     this.active = active;
     if (!active) {
       this.keys.clear();
-      this.pendingJump = false;
       this.aiming = false;
       if (document.pointerLockElement) document.exitPointerLock?.();
     }
@@ -179,9 +176,6 @@ export class PlayerController {
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) right += 1;
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) right -= 1;
 
-    const jump = this.pendingJump || this.keys.has('Space');
-    this.pendingJump = false;
-
     return {
       seq: ++this.seq,
       forward,
@@ -189,8 +183,7 @@ export class PlayerController {
       yaw: this.yaw,
       pitch: this.pitch,
       sprint: this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'),
-      crouch: this.keys.has('KeyC') || this.keys.has('ControlLeft'),
-      jump,
+      crouch: this.keys.has('KeyC'),
       lanternOn: this.lanternOn,
       aiming: this.aiming,
     };

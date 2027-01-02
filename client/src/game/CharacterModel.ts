@@ -2,13 +2,6 @@ import * as THREE from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { getCharacterDef, type CharacterId, type Realm } from '@tether/shared';
-import {
-  ELENA_CUFF_HEX,
-  ELENA_SKIN_HEX,
-  ELENA_WATCH_HEX,
-  buildElenaCustomRig,
-  getElenaJacketTextures,
-} from './ElenaModel.js';
 
 export type CharacterActivityKind =
   | 'none'
@@ -23,8 +16,6 @@ export interface CharacterAnimInput {
   movingBackward: boolean;
   sprinting: boolean;
   crouching: boolean;
-  jumping?: boolean;
-  verticalVel?: number;
   aiming: boolean;
   reloading: boolean;
   lanternOn: boolean;
@@ -69,8 +60,6 @@ export interface JulianCharacterRig {
   breathPuffs: THREE.Sprite[];
   speakingRing: THREE.Mesh;
   tetherBeam: THREE.Mesh | null;
-  ponytailPivot?: THREE.Group;
-  ponytailLower?: THREE.Group;
   walkPhase: number;
   recoilTimer: number;
   shootPoseTimer: number;
@@ -90,12 +79,6 @@ export interface FirstPersonHandsRig {
   root: THREE.Group;
   leftArmGroup: THREE.Group;
   rightArmGroup: THREE.Group;
-  leftSleeveMat: THREE.MeshStandardMaterial;
-  rightSleeveMat: THREE.MeshStandardMaterial;
-  leftHandMat: THREE.MeshStandardMaterial;
-  rightHandMat: THREE.MeshStandardMaterial;
-  elenaDecorations: THREE.Object3D[];
-  appliedCharacterId: CharacterId | null;
   lanternCoreMat: THREE.MeshBasicMaterial;
   relicOrb: THREE.Mesh;
   revolverCylinder: THREE.Mesh;
@@ -627,168 +610,6 @@ export function createJulianCharacterRig(options?: {
     roughness: 0.2,
   });
   const emfLedMat = new THREE.MeshBasicMaterial({ color: 0x68b074 });
-
-  // Dedicated bespoke high-detail rig for Elena (built strictly from her 4-view turnaround sheet)
-  if (isElena) {
-    const elenaPelvis = new THREE.Group();
-    elenaPelvis.position.y = 0.92;
-    proceduralRoot.add(elenaPelvis);
-
-    const elenaTorso = new THREE.Group();
-    elenaTorso.position.y = 0.06;
-    elenaPelvis.add(elenaTorso);
-
-    const elenaHeadPivot = new THREE.Group();
-    elenaHeadPivot.position.set(0, 0.52, 0);
-    elenaTorso.add(elenaHeadPivot);
-
-    const elenaLeftShoulder = new THREE.Group();
-    elenaLeftShoulder.position.set(-0.205, 0.435, 0);
-    elenaTorso.add(elenaLeftShoulder);
-    const elenaLeftElbow = new THREE.Group();
-    elenaLeftElbow.position.y = -0.255;
-    elenaLeftShoulder.add(elenaLeftElbow);
-
-    const elenaRightShoulder = new THREE.Group();
-    elenaRightShoulder.position.set(0.205, 0.435, 0);
-    elenaTorso.add(elenaRightShoulder);
-    const elenaRightElbow = new THREE.Group();
-    elenaRightElbow.position.y = -0.255;
-    elenaRightShoulder.add(elenaRightElbow);
-
-    const elenaLeftHip = new THREE.Group();
-    elenaLeftHip.position.set(-0.092, -0.03, 0);
-    elenaPelvis.add(elenaLeftHip);
-    const elenaLeftKnee = new THREE.Group();
-    elenaLeftKnee.position.y = -0.43;
-    elenaLeftHip.add(elenaLeftKnee);
-
-    const elenaRightHip = new THREE.Group();
-    elenaRightHip.position.set(0.092, -0.03, 0);
-    elenaPelvis.add(elenaRightHip);
-    const elenaRightKnee = new THREE.Group();
-    elenaRightKnee.position.y = -0.43;
-    elenaRightHip.add(elenaRightKnee);
-
-    const elenaLantern = buildStormLanternMesh(options?.withLanternLight ?? true);
-    const elenaRevolver = buildSilverSaltRevolverMesh();
-    const elenaBuilt = buildElenaCustomRig({
-      pelvis: elenaPelvis,
-      torso: elenaTorso,
-      headPivot: elenaHeadPivot,
-      leftShoulder: elenaLeftShoulder,
-      leftElbow: elenaLeftElbow,
-      rightShoulder: elenaRightShoulder,
-      rightElbow: elenaRightElbow,
-      leftHip: elenaLeftHip,
-      leftKnee: elenaLeftKnee,
-      rightHip: elenaRightHip,
-      rightKnee: elenaRightKnee,
-      locketMat,
-      lanternGroup: elenaLantern.group,
-      revolverGroup: elenaRevolver.group,
-      isKneelingBody: Boolean(options?.isKneelingBody),
-    });
-
-    const elenaRelic = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.11, 0),
-      new THREE.MeshStandardMaterial({
-        color: 0x76b0ff,
-        emissive: 0x3b7fff,
-        emissiveIntensity: 1.6,
-      }),
-    );
-    elenaRelic.position.set(-0.22, 0.06, -0.14);
-    elenaRelic.visible = false;
-    elenaTorso.add(elenaRelic);
-
-    const elenaBreathPuffs: THREE.Sprite[] = [];
-    const elenaMistTex = getMistTexture();
-    for (let i = 0; i < 3; i++) {
-      const sp = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: elenaMistTex,
-          transparent: true,
-          opacity: 0,
-          depthWrite: false,
-        }),
-      );
-      sp.scale.set(0.11, 0.11, 0.11);
-      sp.position.set(0, 0.11, -0.16);
-      elenaHeadPivot.add(sp);
-      elenaBreathPuffs.push(sp);
-    }
-
-    const elenaSpeakingRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.14, 0.175, 20),
-      new THREE.MeshBasicMaterial({
-        color: 0x9fc2ff,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.78,
-      }),
-    );
-    elenaSpeakingRing.rotation.x = -Math.PI / 2;
-    elenaSpeakingRing.position.set(0, 0.39, 0);
-    elenaSpeakingRing.visible = false;
-    elenaHeadPivot.add(elenaSpeakingRing);
-
-    const dummyTail = new THREE.Mesh(new THREE.BoxGeometry(0.001, 0.001, 0.001));
-    dummyTail.visible = false;
-    elenaTorso.add(dummyTail);
-
-    let elenaTetherBeam: THREE.Mesh | null = null;
-    if (options?.isKneelingBody) {
-      elenaTetherBeam = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.025, 0.025, 3.2, 8),
-        new THREE.MeshBasicMaterial({ color: 0x6ea6ff, transparent: true, opacity: 0.52 }),
-      );
-      elenaTetherBeam.position.y = 1.6;
-      root.add(elenaTetherBeam);
-    }
-
-    return {
-      characterId: charDef.id,
-      root,
-      proceduralRoot,
-      pelvis: elenaPelvis,
-      torso: elenaTorso,
-      headPivot: elenaHeadPivot,
-      jaw: elenaBuilt.jaw,
-      locketMat,
-      emfLedMat,
-      holsteredRevolver: elenaBuilt.holsteredRevolver,
-      coatTailBack: dummyTail,
-      coatTailLeft: dummyTail,
-      coatTailRight: dummyTail,
-      leftShoulder: elenaLeftShoulder,
-      leftElbow: elenaLeftElbow,
-      rightShoulder: elenaRightShoulder,
-      rightElbow: elenaRightElbow,
-      leftHip: elenaLeftHip,
-      leftKnee: elenaLeftKnee,
-      rightHip: elenaRightHip,
-      rightKnee: elenaRightKnee,
-      lanternCoreMat: elenaLantern.coreMat,
-      lanternPointLight: elenaLantern.light,
-      relicMesh: elenaRelic,
-      revolverCylinder: elenaRevolver.cylinder,
-      muzzleFlash: elenaRevolver.muzzleFlash,
-      muzzleLight: elenaRevolver.muzzleLight,
-      breathPuffs: elenaBreathPuffs,
-      speakingRing: elenaSpeakingRing,
-      tetherBeam: elenaTetherBeam,
-      ponytailPivot: elenaBuilt.ponytailPivot,
-      ponytailLower: elenaBuilt.ponytailLower,
-      walkPhase: Math.random() * Math.PI * 2,
-      recoilTimer: 0,
-      shootPoseTimer: 0,
-      activityTimer: 0,
-      activeActivity: options?.isKneelingBody ? 'kneeling_trance' : 'none',
-      talkingTimer: 0,
-      customMixer: null,
-    };
-  }
 
   // Pelvis root at standing hip height (0.92m) — smooth organic human contour
   const pelvis = new THREE.Group();
@@ -1711,47 +1532,18 @@ export function animateJulianRig(
   rig.pelvis.rotation.y = -input.strafeAmount * 0.22;
 
   // Legs & knees (positive hip.rotation.x swings leg forward -Z; negative knee.rotation.x bends calf back +Z)
-  const isJumping = Boolean(input.jumping);
-  const vVel = input.verticalVel ?? 0;
-  if (isJumping) {
-    // Athletic jump pose: front knee tucked up, rear leg extended back, arms balanced
-    const riseFactor = Math.max(-1, Math.min(1, vVel / 5.0));
-    rig.leftHip.rotation.x = 0.62 + Math.max(0, riseFactor) * 0.25;
-    rig.leftKnee.rotation.x = -1.05;
-    rig.rightHip.rotation.x = -0.34;
-    rig.rightKnee.rotation.x = -0.68;
-  } else {
-    const crouchHipBias = input.crouching ? 0.58 : 0;
-    const crouchKneeBias = input.crouching ? -1.05 : 0;
+  const crouchHipBias = input.crouching ? 0.58 : 0;
+  const crouchKneeBias = input.crouching ? -1.05 : 0;
 
-    const leftSwing = moving ? s * strideAmp : 0;
-    const rightSwing = moving ? -s * strideAmp : 0;
-    rig.leftHip.rotation.x = crouchHipBias + leftSwing;
-    rig.rightHip.rotation.x = crouchHipBias + rightSwing;
+  const leftSwing = moving ? s * strideAmp : 0;
+  const rightSwing = moving ? -s * strideAmp : 0;
+  rig.leftHip.rotation.x = crouchHipBias + leftSwing;
+  rig.rightHip.rotation.x = crouchHipBias + rightSwing;
 
-    rig.leftKnee.rotation.x =
-      crouchKneeBias - (moving ? Math.max(0, -c) * strideAmp * 0.95 : 0);
-    rig.rightKnee.rotation.x =
-      crouchKneeBias - (moving ? Math.max(0, c) * strideAmp * 0.95 : 0);
-  }
-
-  // Dynamic ponytail physics (Elena)
-  if (rig.ponytailPivot && rig.ponytailLower) {
-    const ponyLift = isJumping
-      ? Math.max(-0.55, Math.min(0.65, -vVel * 0.14))
-      : input.sprinting
-        ? -0.45 - Math.abs(c) * 0.18
-        : moving
-          ? -0.16 - Math.abs(c) * 0.1
-          : -0.02 + Math.sin(elapsedSec * 2.0) * 0.03;
-    const ponySway = moving
-      ? s * (input.sprinting ? 0.28 : 0.12)
-      : Math.sin(elapsedSec * 1.4) * 0.03;
-    rig.ponytailPivot.rotation.x += (ponyLift - rig.ponytailPivot.rotation.x) * Math.min(1, dt * 12);
-    rig.ponytailPivot.rotation.z += (ponySway - rig.ponytailPivot.rotation.z) * Math.min(1, dt * 12);
-    rig.ponytailLower.rotation.x += (ponyLift * 0.55 - rig.ponytailLower.rotation.x) * Math.min(1, dt * 10);
-    rig.ponytailLower.rotation.z += (ponySway * 0.85 - rig.ponytailLower.rotation.z) * Math.min(1, dt * 10);
-  }
+  rig.leftKnee.rotation.x =
+    crouchKneeBias - (moving ? Math.max(0, -c) * strideAmp * 0.95 : 0);
+  rig.rightKnee.rotation.x =
+    crouchKneeBias - (moving ? Math.max(0, c) * strideAmp * 0.95 : 0);
 
   // Torso lean (negative rotation.x leans upward torso forward toward -Z)
   const targetTorsoPitch =
@@ -1857,19 +1649,11 @@ export function animateJulianRig(
 export function createFirstPersonHandsRig(): FirstPersonHandsRig {
   const root = new THREE.Group();
 
-  const leftSleeveMat = new THREE.MeshStandardMaterial({
+  const coatMat = new THREE.MeshStandardMaterial({
     map: getOvercoatTexture(),
     roughness: 0.88,
   });
-  const rightSleeveMat = new THREE.MeshStandardMaterial({
-    map: getOvercoatTexture(),
-    roughness: 0.88,
-  });
-  const leftHandMat = new THREE.MeshStandardMaterial({
-    color: 0x22201e,
-    roughness: 0.74,
-  });
-  const rightHandMat = new THREE.MeshStandardMaterial({
+  const gloveMat = new THREE.MeshStandardMaterial({
     color: 0x22201e,
     roughness: 0.74,
   });
@@ -1878,62 +1662,18 @@ export function createFirstPersonHandsRig(): FirstPersonHandsRig {
     roughness: 0.72,
   });
 
-  // Elena-specific 1st-person details (rolled brown leather jacket cuffs + bare forearms + tactical wristwatch)
-  const elenaDecorations: THREE.Object3D[] = [];
-  const elenaCuffMat = new THREE.MeshStandardMaterial({
-    color: ELENA_CUFF_HEX,
-    roughness: 0.8,
-  });
-  const elenaSkinMat = new THREE.MeshStandardMaterial({
-    color: ELENA_SKIN_HEX,
-    roughness: 0.68,
-  });
-  const elenaWatchMat = new THREE.MeshStandardMaterial({
-    color: ELENA_WATCH_HEX,
-    roughness: 0.42,
-    metalness: 0.35,
-  });
-
   // Left forearm + lantern (-X lower-left)
   const leftArmGroup = new THREE.Group();
   leftArmGroup.position.set(-0.29, -0.27, -0.46);
   root.add(leftArmGroup);
 
-  const leftSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.054, 0.34, 9), leftSleeveMat);
+  const leftSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.054, 0.34, 9), coatMat);
   leftSleeve.rotation.x = Math.PI / 2.3;
   leftSleeve.rotation.z = -0.18;
   leftSleeve.position.set(-0.04, -0.06, 0.16);
   leftArmGroup.add(leftSleeve);
 
-  // Elena rolled cuff + bare tanned forearm + black tactical watch (left wrist)
-  const elenaLeftForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.041, 0.24, 10), elenaSkinMat);
-  elenaLeftForearm.rotation.x = Math.PI / 2.3;
-  elenaLeftForearm.rotation.z = -0.18;
-  elenaLeftForearm.position.set(-0.022, -0.028, 0.11);
-  elenaLeftForearm.visible = false;
-  leftArmGroup.add(elenaLeftForearm);
-  const elenaLeftCuff = new THREE.Mesh(new THREE.TorusGeometry(0.047, 0.015, 8, 14), elenaCuffMat);
-  elenaLeftCuff.rotation.x = Math.PI / 2.3 - Math.PI / 2;
-  elenaLeftCuff.rotation.z = -0.18;
-  elenaLeftCuff.position.set(-0.034, -0.046, 0.145);
-  elenaLeftCuff.visible = false;
-  leftArmGroup.add(elenaLeftCuff);
-  const elenaWatchBand = new THREE.Mesh(new THREE.CylinderGeometry(0.039, 0.039, 0.028, 12), elenaWatchMat);
-  elenaWatchBand.rotation.x = Math.PI / 2.3;
-  elenaWatchBand.rotation.z = -0.18;
-  elenaWatchBand.position.set(-0.004, -0.005, 0.04);
-  elenaWatchBand.visible = false;
-  leftArmGroup.add(elenaWatchBand);
-  const elenaWatchFace = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.021, 0.021, 0.012, 12),
-    elenaWatchMat,
-  );
-  elenaWatchFace.position.set(-0.004, 0.029, 0.04);
-  elenaWatchFace.visible = false;
-  leftArmGroup.add(elenaWatchFace);
-  elenaDecorations.push(elenaLeftForearm, elenaLeftCuff, elenaWatchBand, elenaWatchFace);
-
-  const leftHand = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.054, 0.075), leftHandMat);
+  const leftHand = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.054, 0.075), gloveMat);
   leftArmGroup.add(leftHand);
   const leftThumb = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.024, 0.042), skinMat);
   leftThumb.position.set(0.028, 0.014, -0.032);
@@ -1960,27 +1700,13 @@ export function createFirstPersonHandsRig(): FirstPersonHandsRig {
   rightArmGroup.position.set(0.27, -0.25, -0.46);
   root.add(rightArmGroup);
 
-  const rightSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.054, 0.34, 9), rightSleeveMat);
+  const rightSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.054, 0.34, 9), coatMat);
   rightSleeve.rotation.x = Math.PI / 2.2;
   rightSleeve.rotation.z = 0.16;
   rightSleeve.position.set(0.04, -0.07, 0.17);
   rightArmGroup.add(rightSleeve);
 
-  const elenaRightForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.041, 0.24, 10), elenaSkinMat);
-  elenaRightForearm.rotation.x = Math.PI / 2.2;
-  elenaRightForearm.rotation.z = 0.16;
-  elenaRightForearm.position.set(0.022, -0.03, 0.11);
-  elenaRightForearm.visible = false;
-  rightArmGroup.add(elenaRightForearm);
-  const elenaRightCuff = new THREE.Mesh(new THREE.TorusGeometry(0.047, 0.015, 8, 14), elenaCuffMat);
-  elenaRightCuff.rotation.x = Math.PI / 2.2 - Math.PI / 2;
-  elenaRightCuff.rotation.z = 0.16;
-  elenaRightCuff.position.set(0.032, -0.048, 0.148);
-  elenaRightCuff.visible = false;
-  rightArmGroup.add(elenaRightCuff);
-  elenaDecorations.push(elenaRightForearm, elenaRightCuff);
-
-  const rightHand = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.054, 0.075), rightHandMat);
+  const rightHand = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.054, 0.075), gloveMat);
   rightArmGroup.add(rightHand);
   const rightFinger = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.026, 0.045), skinMat);
   rightFinger.position.set(0, 0.008, -0.044);
@@ -1994,12 +1720,6 @@ export function createFirstPersonHandsRig(): FirstPersonHandsRig {
     root,
     leftArmGroup,
     rightArmGroup,
-    leftSleeveMat,
-    rightSleeveMat,
-    leftHandMat,
-    rightHandMat,
-    elenaDecorations,
-    appliedCharacterId: null,
     lanternCoreMat: lantern.coreMat,
     relicOrb,
     revolverCylinder: revolver.cylinder,
@@ -2012,43 +1732,6 @@ export function createFirstPersonHandsRig(): FirstPersonHandsRig {
     swayX: 0,
     swayY: 0,
   };
-}
-
-export function setFirstPersonHandsCharacter(
-  fp: FirstPersonHandsRig,
-  characterId: CharacterId,
-): void {
-  if (fp.appliedCharacterId === characterId) return;
-  fp.appliedCharacterId = characterId;
-
-  const isElena = characterId === 'elena';
-  for (const obj of fp.elenaDecorations) {
-    obj.visible = isElena;
-  }
-
-  if (isElena) {
-    const jacketTex = getElenaJacketTextures();
-    fp.leftSleeveMat.map = jacketTex.map;
-    fp.rightSleeveMat.map = jacketTex.map;
-    fp.leftSleeveMat.color.setHex(0xffffff);
-    fp.rightSleeveMat.color.setHex(0xffffff);
-    fp.leftSleeveMat.roughness = 0.64;
-    fp.rightSleeveMat.roughness = 0.64;
-    fp.leftHandMat.color.setHex(ELENA_SKIN_HEX);
-    fp.rightHandMat.color.setHex(ELENA_SKIN_HEX);
-  } else {
-    const coatTex = getOvercoatTexture();
-    fp.leftSleeveMat.map = coatTex;
-    fp.rightSleeveMat.map = coatTex;
-    fp.leftSleeveMat.color.setHex(0xffffff);
-    fp.rightSleeveMat.color.setHex(0xffffff);
-    fp.leftSleeveMat.roughness = 0.88;
-    fp.rightSleeveMat.roughness = 0.88;
-    fp.leftHandMat.color.setHex(0x22201e);
-    fp.rightHandMat.color.setHex(0x22201e);
-  }
-  fp.leftSleeveMat.needsUpdate = true;
-  fp.rightSleeveMat.needsUpdate = true;
 }
 
 export function triggerFirstPersonShotFX(fp: FirstPersonHandsRig): void {
@@ -2113,34 +1796,31 @@ export function updateFirstPersonHandsRig(
     fp.relicOrb.rotation.y += dt * 2.5;
   }
 
-  // Left arm positioning (raised cleanly above bottom-left HUD bars so watch, cuff & lantern stay visible)
+  // Left arm positioning
   const dip = Math.sin((fp.lanternDipTimer / 0.18) * Math.PI) * -0.055;
-  const targetLeftX = params.aiming ? -0.32 : -0.245;
-  const targetLeftY = (params.sprinting ? -0.24 : -0.155) + dip;
-  const targetLeftZ = params.aiming ? -0.54 : -0.52;
+  const targetLeftX = params.aiming ? -0.34 : -0.28;
+  const targetLeftY = (params.sprinting ? -0.31 : -0.26) + dip;
   fp.leftArmGroup.position.x +=
     (targetLeftX + clampedSwayX + bobX - fp.leftArmGroup.position.x) * Math.min(1, dt * 16);
   fp.leftArmGroup.position.y +=
     (targetLeftY + clampedSwayY + bobY + jitter - fp.leftArmGroup.position.y) *
     Math.min(1, dt * 16);
-  fp.leftArmGroup.position.z +=
-    (targetLeftZ - fp.leftArmGroup.position.z) * Math.min(1, dt * 16);
 
-  // Right arm (Revolver ADS, recoil, reload, sprint tuck — framed to show sleeve cuff & forearm clearly)
+  // Right arm (Revolver ADS, recoil, reload, sprint tuck)
   const recoilT = fp.recoilTimer / 0.16;
   const flashOn = fp.recoilTimer > 0.1;
   fp.muzzleFlash.visible = flashOn;
   fp.muzzleLight.intensity = flashOn ? 4.5 : 0;
 
-  const targetRightX = params.reloading ? 0.14 : params.aiming ? 0.045 : 0.25;
+  const targetRightX = params.reloading ? 0.14 : params.aiming ? 0.045 : 0.26;
   const targetRightY = params.reloading
-    ? -0.24
+    ? -0.29
     : params.aiming
-      ? -0.165
+      ? -0.175
       : params.sprinting
-        ? -0.24
-        : -0.19;
-  const targetRightZ = (params.aiming ? -0.40 : -0.51) + recoilT * 0.065;
+        ? -0.30
+        : -0.245;
+  const targetRightZ = (params.aiming ? -0.38 : -0.46) + recoilT * 0.065;
 
   fp.rightArmGroup.position.x +=
     (targetRightX + clampedSwayX - bobX - fp.rightArmGroup.position.x) * Math.min(1, dt * 18);
