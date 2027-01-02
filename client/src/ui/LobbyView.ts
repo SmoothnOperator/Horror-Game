@@ -70,14 +70,25 @@ export interface LobbyHandlers {
   onSignOut: () => void;
   onDeleteAccount: () => void;
   onOpenSettings: () => void;
+  onExploreFloor3?: () => void;
   onToggleVoice?: () => void;
   onToggleSpeaker?: () => void;
+  onSetBgmVolume?: (v: number) => void;
+  onSetSpeakerVolume?: (v: number) => void;
+  onSetMicVolume?: (v: number) => void;
+}
+
+export interface MeetupAudioState {
+  bgmVolume: number;     // 0..1
+  speakerVolume: number; // 0..1
+  micVolume: number;     // 0..1.5
 }
 
 export class LobbyView {
   private authMode: 'guest' | 'login' | 'register' = 'login';
   private meetupRightOpen = true;
   private meetupMutatorsOpen = false;
+  private meetupSettingsOpen = false;
   private charModalEl: HTMLElement | null = null;
   private charModalKeyHandler: ((e: KeyboardEvent) => void) | null = null;
 
@@ -262,6 +273,11 @@ export class LobbyView {
           </div>
 
           ${formHtml}
+          <div class="row" style="margin-top:8px; margin-bottom:2px;">
+            <button id="explore-floor3-btn" type="button" style="flex:1; padding:10px; border-color:rgba(212,164,78,0.65); color:#f0e2c0; background:rgba(38,28,16,0.42);">
+              Explore Floor 3 (Solo Walkthrough)
+            </button>
+          </div>
           <div class="error-msg">${escapeHtml(error)}</div>
 
           <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px; font-size:0.7rem; color:var(--muted); font-family:var(--font-mono); gap:8px;">
@@ -286,6 +302,9 @@ export class LobbyView {
     root.querySelector('#tab-guest')?.addEventListener('click', () => {
       this.authMode = 'guest';
       this.renderAuth(root, '', googleClientId, handlers, serverHealth);
+    });
+    root.querySelector('#explore-floor3-btn')?.addEventListener('click', () => {
+      handlers.onExploreFloor3?.();
     });
 
     if (mode === 'guest') {
@@ -514,7 +533,8 @@ export class LobbyView {
             </select>
             <div id="mode-desc" style="font-size:0.66rem; color:var(--muted); margin-bottom:8px;">Balanced patrol speed &amp; sanity drain.</div>
             <button id="create-btn" class="primary" style="width:100%; padding:11px; margin-bottom:6px;">Create Room</button>
-            <button id="quickplay-btn" style="width:100%; padding:9px;">Quick Play</button>
+            <button id="quickplay-btn" style="width:100%; padding:9px; margin-bottom:6px;">Quick Play</button>
+            <button id="explore-floor3-btn" type="button" style="width:100%; padding:9px; border-color:rgba(212,164,78,0.65); color:#f0e2c0; background:rgba(38,28,16,0.42);">Explore Floor 3 (Solo)</button>
           </div>
 
           <div class="row" style="margin-bottom:0;">
@@ -650,6 +670,9 @@ export class LobbyView {
       const diff = diffSel.value as Difficulty;
       handlers.onQuickPlay(diff);
     });
+    root.querySelector('#explore-floor3-btn')?.addEventListener('click', () => {
+      handlers.onExploreFloor3?.();
+    });
     root.querySelector('#join-btn')?.addEventListener('click', () => {
       let raw = (root.querySelector('#code-input') as HTMLInputElement).value.trim().toUpperCase();
       // Auto-extract room code if someone pastes a full invite link
@@ -700,6 +723,7 @@ export class LobbyView {
     handlers: LobbyHandlers,
     voiceEnabled = false,
     speakerEnabled = true,
+    audioState: MeetupAudioState = { bgmVolume: 0.72, speakerVolume: 1, micVolume: 1 },
   ): void {
     const maxSlots = GAME_CONSTANTS.MAX_PLAYERS; // 6 members
     const me = snapshot.players.find((p) => p.userId === myUserId);
@@ -741,7 +765,7 @@ export class LobbyView {
       return `
         <div class="ff-slot ff-occupied ff-pos-${idx} ${isWatcher ? 'is-watcher' : ''} ${p.ready ? 'is-ready' : ''} ${isMe ? 'is-me' : ''} ${isPlayerHost ? 'is-host' : ''}">
           <div class="ff-avatar-wrap" aria-hidden="true">
-            ${isWatcher ? renderWatcherSvg() : renderInvestigatorSvg(idx, pChar.accentHex)}
+            ${isWatcher ? renderWatcherSvg() : renderInvestigatorSvg(pChar.id, idx, pChar.accentHex)}
           </div>
           <div class="ff-pedestal"></div>
           <div class="ff-plate">
@@ -749,6 +773,7 @@ export class LobbyView {
               ${isPlayerHost ? '<span class="ff-crown">♛</span> ' : ''}${escapeHtml(roleTag)}
             </div>
             <div class="ff-plate-main">
+              ${!isWatcher && pChar.portraitUrl ? `<img class="ff-plate-face" src="${import.meta.env.BASE_URL}${escapeHtml(pChar.portraitUrl)}" alt="" />` : ''}
               <span class="ff-ready-icon ${p.ready ? 'ready' : ''}" title="${p.ready ? 'Ready' : 'Waiting'}">${p.ready ? '✓' : '•'}</span>
               <span class="ff-name">${escapeHtml(p.username)}${isMe ? ' <small>(YOU)</small>' : ''}</span>
               ${isHost && !isMe ? `<button class="ff-kick-x" data-kick="${escapeHtml(p.userId)}" type="button" title="Kick player">×</button>` : ''}
@@ -886,11 +911,45 @@ export class LobbyView {
             <span class="ff-rail-ico">${speakerEnabled ? '🔊' : '🔇'}</span>
             <span>${speakerEnabled ? 'SPK ON' : 'SPK OFF'}</span>
           </button>
-          <button id="ff-rail-settings" class="ff-rail-btn" type="button" title="Open settings">
+          <button id="ff-rail-settings" class="ff-rail-btn ${this.meetupSettingsOpen ? 'active' : ''}" type="button" title="Audio & Voice Settings">
             <span class="ff-rail-ico">☰</span>
-            <span>AUDIO</span>
+            <span>SETTINGS</span>
           </button>
         </nav>
+
+        ${
+          this.meetupSettingsOpen
+            ? `
+          <div class="ff-settings-popover">
+            <div class="ff-popover-head">
+              <strong>AUDIO &amp; VOICE SETTINGS</strong>
+              <button id="ff-settings-close" type="button" class="ff-pop-x">×</button>
+            </div>
+            <div class="ff-slider-row">
+              <div class="ff-slider-label">
+                <span>BGM Music</span>
+                <strong id="ff-bgm-val">${Math.round(audioState.bgmVolume * 100)}%</strong>
+              </div>
+              <input id="ff-bgm-slider" type="range" min="0" max="100" value="${Math.round(audioState.bgmVolume * 100)}" />
+            </div>
+            <div class="ff-slider-row">
+              <div class="ff-slider-label">
+                <span>Speaker Volume</span>
+                <strong id="ff-spk-val">${Math.round(audioState.speakerVolume * 100)}%</strong>
+              </div>
+              <input id="ff-spk-slider" type="range" min="0" max="100" value="${Math.round(audioState.speakerVolume * 100)}" />
+            </div>
+            <div class="ff-slider-row">
+              <div class="ff-slider-label">
+                <span>Mic Volume (Gain)</span>
+                <strong id="ff-mic-val">${Math.round(audioState.micVolume * 100)}%</strong>
+              </div>
+              <input id="ff-mic-slider" type="range" min="0" max="150" value="${Math.round(audioState.micVolume * 100)}" />
+            </div>
+            <button id="ff-full-settings-btn" type="button" class="ff-full-settings-btn">More Game Settings...</button>
+          </div>`
+            : ''
+        }
 
         ${
           this.meetupMutatorsOpen
@@ -1022,14 +1081,46 @@ export class LobbyView {
 
     root.querySelector('#ff-mutators-toggle')?.addEventListener('click', () => {
       this.meetupMutatorsOpen = !this.meetupMutatorsOpen;
-      this.renderWaitingRoom(root, snapshot, myUserId, lobbyChat, error, handlers, voiceEnabled, speakerEnabled);
+      if (this.meetupMutatorsOpen) this.meetupSettingsOpen = false;
+      this.renderWaitingRoom(root, snapshot, myUserId, lobbyChat, error, handlers, voiceEnabled, speakerEnabled, audioState);
     });
     root.querySelector('#ff-right-toggle')?.addEventListener('click', () => {
       this.meetupRightOpen = !this.meetupRightOpen;
-      this.renderWaitingRoom(root, snapshot, myUserId, lobbyChat, error, handlers, voiceEnabled, speakerEnabled);
+      this.renderWaitingRoom(root, snapshot, myUserId, lobbyChat, error, handlers, voiceEnabled, speakerEnabled, audioState);
     });
     root.querySelector('#ff-rail-settings')?.addEventListener('click', () => {
+      this.meetupSettingsOpen = !this.meetupSettingsOpen;
+      if (this.meetupSettingsOpen) this.meetupMutatorsOpen = false;
+      this.renderWaitingRoom(root, snapshot, myUserId, lobbyChat, error, handlers, voiceEnabled, speakerEnabled, audioState);
+    });
+    root.querySelector('#ff-settings-close')?.addEventListener('click', () => {
+      this.meetupSettingsOpen = false;
+      this.renderWaitingRoom(root, snapshot, myUserId, lobbyChat, error, handlers, voiceEnabled, speakerEnabled, audioState);
+    });
+    root.querySelector('#ff-full-settings-btn')?.addEventListener('click', () => {
+      this.meetupSettingsOpen = false;
       handlers.onOpenSettings();
+    });
+    root.querySelector('#ff-bgm-slider')?.addEventListener('input', (e) => {
+      const pct = Number((e.currentTarget as HTMLInputElement).value);
+      const label = root.querySelector('#ff-bgm-val');
+      if (label) label.textContent = `${pct}%`;
+      audioState.bgmVolume = pct / 100;
+      handlers.onSetBgmVolume?.(pct / 100);
+    });
+    root.querySelector('#ff-spk-slider')?.addEventListener('input', (e) => {
+      const pct = Number((e.currentTarget as HTMLInputElement).value);
+      const label = root.querySelector('#ff-spk-val');
+      if (label) label.textContent = `${pct}%`;
+      audioState.speakerVolume = pct / 100;
+      handlers.onSetSpeakerVolume?.(pct / 100);
+    });
+    root.querySelector('#ff-mic-slider')?.addEventListener('input', (e) => {
+      const pct = Number((e.currentTarget as HTMLInputElement).value);
+      const label = root.querySelector('#ff-mic-val');
+      if (label) label.textContent = `${pct}%`;
+      audioState.micVolume = pct / 100;
+      handlers.onSetMicVolume?.(pct / 100);
     });
     root.querySelector('#ff-mic-btn')?.addEventListener('click', () => {
       handlers.onToggleVoice?.();
@@ -1085,40 +1176,223 @@ export class LobbyView {
   }
 }
 
-function renderInvestigatorSvg(idx: number, accentHex: string): string {
-  const coatColors = ['#151011', '#1a1214', '#141112', '#1d1012', '#121011', '#191311'];
-  const glowColors = ['#cc2929', '#d4a44e', '#e6e1d7', '#ff4747', '#b52828', '#d97855'];
-  const coat = coatColors[idx % coatColors.length];
-  const glow = glowColors[idx % glowColors.length] || accentHex;
-  return `
-    <svg class="ff-char-svg" viewBox="0 0 120 230" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <radialGradient id="invGlow${idx}" cx="50%" cy="55%" r="50%">
-          <stop offset="0%" stop-color="${glow}" stop-opacity="0.34"/>
-          <stop offset="100%" stop-color="${glow}" stop-opacity="0"/>
-        </radialGradient>
-      </defs>
-      <ellipse cx="60" cy="128" rx="48" ry="86" fill="url(#invGlow${idx})"/>
-      <path d="M44 142 L40 212 L52 212 L57 152 Z" fill="#12141a" stroke="#2c3544" stroke-width="1"/>
-      <path d="M76 142 L80 212 L68 212 L63 152 Z" fill="#12141a" stroke="#2c3544" stroke-width="1"/>
-      <path d="M36 211 L53 211 L54 220 L34 220 Z" fill="#0b0c10"/>
-      <path d="M67 211 L84 211 L86 220 L66 220 Z" fill="#0b0c10"/>
-      <path d="M33 66 C34 55, 48 52, 60 52 C72 52, 86 55, 87 66 L93 154 L72 158 L60 132 L48 158 L27 154 Z" fill="${coat}" stroke="${glow}" stroke-opacity="0.45" stroke-width="1.3"/>
-      <path d="M49 54 L60 88 L71 54 Z" fill="#0e1116"/>
-      <path d="M46 53 L60 66 L74 53" stroke="${glow}" stroke-width="1.4" stroke-opacity="0.8"/>
-      <polygon points="60,72 64.5,79 60,86 55.5,79" fill="${glow}" opacity="0.95"/>
-      <path d="M34 66 L22 126 L33 130 L42 84 Z" fill="${coat}" stroke="#39465a" stroke-width="1"/>
-      <path d="M86 66 L98 122 L87 127 L78 84 Z" fill="${coat}" stroke="#39465a" stroke-width="1"/>
-      <rect x="19" y="128" width="12" height="17" rx="2" fill="#1b1c20" stroke="#ffca57" stroke-width="1.2"/>
-      <circle cx="25" cy="136.5" r="4" fill="#ffdf7a" opacity="0.95"/>
-      <circle cx="25" cy="136.5" r="12" fill="#ffca57" opacity="0.22"/>
-      <path d="M90 124 L106 121 L107 126 L94 129 L93 135 L89 135 Z" fill="#8b97a8"/>
-      <circle cx="60" cy="34" r="15" fill="#d9c2ae"/>
-      <path d="M44 33 C45 14, 75 14, 76 33 C72 22, 48 22, 44 33 Z" fill="#171314"/>
-      <circle cx="55" cy="34" r="1.6" fill="#18202c"/>
-      <circle cx="65" cy="34" r="1.6" fill="#18202c"/>
-      <path d="M36 62 C44 54, 76 54, 84 62" stroke="${glow}" stroke-width="2" stroke-opacity="0.55" stroke-linecap="round"/>
-    </svg>`;
+function renderInvestigatorSvg(charId: CharacterId, idx: number, accentHex: string): string {
+  const g = accentHex || '#cc2929';
+  const glowDef = `<defs><radialGradient id="invGlow${idx}" cx="50%" cy="55%" r="50%"><stop offset="0%" stop-color="${g}" stop-opacity="0.34"/><stop offset="100%" stop-color="${g}" stop-opacity="0"/></radialGradient></defs><ellipse cx="60" cy="128" rx="46" ry="86" fill="url(#invGlow${idx})"/>`;
+
+  switch (charId) {
+    case 'kenji':
+      // Lean agile male in dark charcoal pullover hoodie, cross-body sling & shotgun on back
+      return `<svg class="ff-char-svg" viewBox="0 0 120 232" fill="none" xmlns="http://www.w3.org/2000/svg">
+        ${glowDef}
+        <!-- Tactical shotgun on back -->
+        <rect x="78" y="28" width="6" height="94" rx="2" transform="rotate(26 78 28)" fill="#2a2d33" stroke="#5b616b" stroke-width="0.9"/>
+        <!-- Slim athletic legs / dark double-knee jeans -->
+        <path d="M47 140 L44 210 L55 210 L58 150 Z" fill="#181b21" stroke="#343942" stroke-width="1"/>
+        <path d="M73 140 L76 210 L65 210 L62 150 Z" fill="#181b21" stroke="#343942" stroke-width="1"/>
+        <!-- Black trail sneakers -->
+        <path d="M41 209 L56 209 L57 219 L39 219 Z" fill="#0d0f12" stroke="#444" stroke-width="0.8"/>
+        <path d="M64 209 L79 209 L81 219 L63 219 Z" fill="#0d0f12" stroke="#444" stroke-width="0.8"/>
+        <!-- Charcoal pullover hoodie torso -->
+        <path d="M36 66 C38 56, 48 53, 60 53 C72 53, 82 56, 84 66 L83 142 L37 142 Z" fill="#23252b" stroke="${g}" stroke-opacity="0.5" stroke-width="1.2"/>
+        <!-- Hoodie collar & drawstrings -->
+        <path d="M46 53 C52 62, 68 62, 74 53" stroke="#3b3e47" stroke-width="5" stroke-linecap="round"/>
+        <line x1="55" y1="62" x2="54" y2="82" stroke="#999" stroke-width="1.3"/>
+        <line x1="65" y1="62" x2="66" y2="82" stroke="#999" stroke-width="1.3"/>
+        <!-- Cross-body shotgun sling -->
+        <path d="M42 56 L79 138" stroke="#c88b5a" stroke-width="3.2" stroke-opacity="0.85"/>
+        <!-- Arms -->
+        <path d="M36 66 L26 124 L36 127 L44 82 Z" fill="#23252b" stroke="#3d404a" stroke-width="1"/>
+        <path d="M84 66 L94 122 L84 125 L76 82 Z" fill="#23252b" stroke="#3d404a" stroke-width="1"/>
+        <!-- Smartwatch on left wrist -->
+        <rect x="25" y="118" width="9" height="4" rx="1" fill="#c88b5a"/>
+        <!-- Revolver & compact lantern -->
+        <path d="M86 122 L101 119 L102 124 L89 127 L88 133 L85 133 Z" fill="#9299a3"/>
+        <rect x="21" y="128" width="11" height="15" rx="2" fill="#18191c" stroke="#ffca57" stroke-width="1.1"/>
+        <circle cx="26.5" cy="135.5" r="3.6" fill="#ffdf7a"/>
+        <!-- Sharp jawline & layered dark hair -->
+        <path d="M48 30 C48 20, 72 20, 72 30 L70 43 C66 48, 54 48, 50 43 Z" fill="#e2c7b1"/>
+        <path d="M45 31 C46 13, 74 13, 75 31 C71 21, 56 20, 48 28 L45 35 Z" fill="#121215"/>
+        <circle cx="55" cy="34" r="1.4" fill="#1b1c20"/><circle cx="65" cy="34" r="1.4" fill="#1b1c20"/>
+      </svg>`;
+
+    case 'ira':
+      // Tall poised female in tailored charcoal blazer over black turtleneck, brown crossbody strap & boots
+      return `<svg class="ff-char-svg" viewBox="0 0 120 236" fill="none" xmlns="http://www.w3.org/2000/svg">
+        ${glowDef}
+        <!-- Flowing dark hair behind shoulders -->
+        <path d="M43 28 C41 44, 41 62, 46 72 L74 72 C79 62, 79 44, 77 28 Z" fill="#1a1210"/>
+        <!-- Fitted dark trousers (tall silhouette) -->
+        <path d="M47 136 L45 212 L55 212 L59 148 Z" fill="#141418" stroke="#2d2d34" stroke-width="1"/>
+        <path d="M73 136 L75 212 L65 212 L61 148 Z" fill="#141418" stroke="#2d2d34" stroke-width="1"/>
+        <!-- Laced black leather boots -->
+        <path d="M42 208 L56 208 L56 222 L40 222 Z" fill="#0b0b0e"/>
+        <path d="M64 208 L78 208 L80 222 L64 222 Z" fill="#0b0b0e"/>
+        <!-- Tailored waisted charcoal blazer -->
+        <path d="M39 62 C41 53, 50 51, 60 51 C70 51, 79 53, 81 62 L78 106 L82 140 L38 140 L42 106 Z" fill="#28292e" stroke="${g}" stroke-opacity="0.55" stroke-width="1.2"/>
+        <!-- High-neck black turtleneck -->
+        <path d="M52 50 L68 50 L66 86 L54 86 Z" fill="#101012"/>
+        <!-- Blazer lapels & ID badge -->
+        <path d="M47 52 L56 88 L46 86 Z" fill="#32333a"/>
+        <path d="M73 52 L64 88 L74 86 Z" fill="#32333a"/>
+        <rect x="65" y="88" width="8" height="10" rx="1" fill="#e6e1d7" stroke="#d49a45" stroke-width="0.8"/>
+        <!-- Brown leather crossbody strap & pouch -->
+        <path d="M46 53 L74 128" stroke="#8a5a32" stroke-width="2.8"/>
+        <rect x="70" y="122" width="12" height="12" rx="2" fill="#6b4222" stroke="#d49a45" stroke-width="0.9"/>
+        <!-- Slender arms -->
+        <path d="M39 62 L30 124 L39 126 L46 80 Z" fill="#28292e" stroke="#42434c" stroke-width="0.9"/>
+        <path d="M81 62 L90 120 L81 123 L74 80 Z" fill="#28292e" stroke="#42434c" stroke-width="0.9"/>
+        <!-- Brass hurricane lantern -->
+        <rect x="23" y="125" width="12" height="17" rx="2" fill="#221912" stroke="#d49a45" stroke-width="1.3"/>
+        <circle cx="29" cy="133.5" r="4.2" fill="#ffe184"/>
+        <path d="M84 119 L99 116 L100 121 L88 124 L87 130 L83 130 Z" fill="#8f97a3"/>
+        <!-- Face -->
+        <path d="M49 29 C49 18, 71 18, 71 29 L69 42 C65 46, 55 46, 51 42 Z" fill="#dfc3ab"/>
+        <path d="M45 30 C46 13, 74 13, 75 30 C70 20, 50 20, 45 30 Z" fill="#1a1210"/>
+        <circle cx="55" cy="33" r="1.4" fill="#221815"/><circle cx="65" cy="33" r="1.4" fill="#221815"/>
+        <path d="M57 39 Q60 41 63 39" stroke="#a66464" stroke-width="1.2" stroke-linecap="round"/>
+      </svg>`;
+
+    case 'sophia':
+      // Fitted tactical female in black leather biker jacket, utility shorts, sheer tights & combat boots
+      return `<svg class="ff-char-svg" viewBox="0 0 120 232" fill="none" xmlns="http://www.w3.org/2000/svg">
+        ${glowDef}
+        <!-- Ponytail silhouette -->
+        <path d="M70 22 C82 26, 86 42, 80 58" stroke="#1b1414" stroke-width="7" stroke-linecap="round"/>
+        <!-- Sheer dark tights legs -->
+        <path d="M47 136 L44 198 L54 198 L58 144 Z" fill="#231c20" stroke="#3c3037" stroke-width="0.9"/>
+        <path d="M73 136 L76 198 L66 198 L62 144 Z" fill="#231c20" stroke="#3c3037" stroke-width="0.9"/>
+        <!-- Tall lace-up combat boots -->
+        <path d="M41 190 L55 190 L56 218 L39 218 Z" fill="#0d0d10" stroke="#443840" stroke-width="0.9"/>
+        <path d="M65 190 L79 190 L81 218 L64 218 Z" fill="#0d0d10" stroke="#443840" stroke-width="0.9"/>
+        <!-- Utility shorts & belt -->
+        <path d="M42 114 L78 114 L79 140 L62 140 L60 128 L58 140 L41 140 Z" fill="#17161a" stroke="#b86f8c" stroke-opacity="0.4" stroke-width="1"/>
+        <rect x="42" y="112" width="36" height="5" fill="#2b262a"/>
+        <!-- Hip radio -->
+        <rect x="75" y="114" width="6" height="10" rx="1" fill="#222" stroke="#b86f8c" stroke-width="0.9"/>
+        <!-- Cropped black leather biker jacket -->
+        <path d="M40 62 C42 54, 50 52, 60 52 C70 52, 78 54, 80 62 L76 114 L44 114 Z" fill="#141418" stroke="${g}" stroke-opacity="0.6" stroke-width="1.2"/>
+        <!-- Diagonal zip & dark tee -->
+        <path d="M52 53 L60 82 L68 53 Z" fill="#282326"/>
+        <line x1="62" y1="62" x2="72" y2="112" stroke="#999" stroke-width="1"/>
+        <!-- Crossbody sling bag -->
+        <path d="M45 55 L74 112" stroke="#5c404b" stroke-width="2.6"/>
+        <!-- Arms -->
+        <path d="M40 62 L30 120 L39 122 L46 78 Z" fill="#141418" stroke="#36343c" stroke-width="0.9"/>
+        <path d="M80 62 L90 118 L81 121 L74 78 Z" fill="#141418" stroke="#36343c" stroke-width="0.9"/>
+        <rect x="23" y="122" width="11" height="15" rx="2" fill="#1a181c" stroke="#ffca57" stroke-width="1.1"/>
+        <circle cx="28.5" cy="129.5" r="3.6" fill="#ffdf7a"/>
+        <path d="M84 116 L99 113 L100 118 L88 121 L87 127 L83 127 Z" fill="#9299a3"/>
+        <!-- Face -->
+        <path d="M49 29 C49 18, 71 18, 71 29 L69 42 C65 46, 55 46, 51 42 Z" fill="#e5cab5"/>
+        <path d="M46 30 C47 14, 73 14, 74 30 C69 21, 51 21, 46 30 Z" fill="#1b1414"/>
+        <circle cx="55" cy="33" r="1.4" fill="#1f191c"/><circle cx="65" cy="33" r="1.4" fill="#1f191c"/>
+        <path d="M57 39 Q60 41 63 39" stroke="#b06578" stroke-width="1.2" stroke-linecap="round"/>
+      </svg>`;
+
+    case 'sam':
+      // Broad-shouldered archivist male in long weathered wool trench coat, glasses, tie & leather satchel
+      return `<svg class="ff-char-svg" viewBox="0 0 120 236" fill="none" xmlns="http://www.w3.org/2000/svg">
+        ${glowDef}
+        <!-- Trousers under long trench -->
+        <path d="M44 156 L42 212 L54 212 L57 160 Z" fill="#181b1a"/>
+        <path d="M76 156 L78 212 L66 212 L63 160 Z" fill="#181b1a"/>
+        <path d="M38 211 L55 211 L56 221 L36 221 Z" fill="#18110c"/>
+        <path d="M65 211 L82 211 L84 221 L64 221 Z" fill="#18110c"/>
+        <!-- Broad long olive-charcoal wool trench coat -->
+        <path d="M31 64 C33 54, 47 51, 60 51 C73 51, 87 54, 89 64 L96 168 L72 172 L60 142 L48 172 L24 168 Z" fill="#2a2d29" stroke="${g}" stroke-opacity="0.52" stroke-width="1.3"/>
+        <!-- Tweed waistcoat, shirt & tie -->
+        <path d="M49 54 L60 100 L71 54 Z" fill="#3b362f"/>
+        <path d="M55 54 L60 66 L65 54 Z" fill="#c9c6be"/>
+        <path d="M59 62 L61 62 L62 88 L60 92 L58 88 Z" fill="#5b2224"/>
+        <!-- Silver medallion & EMF radio -->
+        <circle cx="52" cy="78" r="2.2" fill="#d0d6dc"/>
+        <rect x="66" y="80" width="7" height="11" rx="1" fill="#1e2220" stroke="#7ca68c" stroke-width="0.9"/>
+        <!-- Leather satchel strap -->
+        <path d="M40 56 L78 134" stroke="#6b4423" stroke-width="3.2"/>
+        <!-- Broad arms -->
+        <path d="M31 64 L21 128 L33 131 L42 84 Z" fill="#2a2d29" stroke="#424741" stroke-width="1"/>
+        <path d="M89 64 L99 124 L87 127 L78 84 Z" fill="#2a2d29" stroke="#424741" stroke-width="1"/>
+        <!-- Brass lantern & revolver -->
+        <rect x="18" y="129" width="13" height="18" rx="2" fill="#241c13" stroke="#d49a45" stroke-width="1.3"/>
+        <circle cx="24.5" cy="138" r="4.5" fill="#ffe184"/>
+        <path d="M90 124 L106 121 L107 126 L94 129 L93 135 L89 135 Z" fill="#8b97a8"/>
+        <!-- Face & round spectacles -->
+        <path d="M47 30 C47 18, 73 18, 73 30 L71 44 C66 49, 54 49, 49 44 Z" fill="#e0c5af"/>
+        <path d="M45 31 C46 13, 74 13, 75 31 C71 21, 49 21, 45 31 Z" fill="#2b211a"/>
+        <circle cx="54.5" cy="34" r="3.6" stroke="#c8c2b4" stroke-width="1.1"/>
+        <circle cx="65.5" cy="34" r="3.6" stroke="#c8c2b4" stroke-width="1.1"/>
+        <line x1="58.1" y1="34" x2="61.9" y2="34" stroke="#c8c2b4" stroke-width="1"/>
+        <circle cx="54.5" cy="34" r="1.2" fill="#221e1a"/><circle cx="65.5" cy="34" r="1.2" fill="#221e1a"/>
+      </svg>`;
+
+    case 'elena':
+      // Agile explorer female in weathered olive-gray waxed jacket, henley, cargo pants & brown boots
+      return `<svg class="ff-char-svg" viewBox="0 0 120 232" fill="none" xmlns="http://www.w3.org/2000/svg">
+        ${glowDef}
+        <!-- Auburn hair tied back -->
+        <path d="M46 28 C44 40, 44 50, 48 58 L72 58 C76 50, 76 40, 74 28 Z" fill="#3a2118"/>
+        <!-- Dark cargo pants -->
+        <path d="M46 136 L43 210 L55 210 L58 148 Z" fill="#222320" stroke="#3c3f36" stroke-width="1"/>
+        <path d="M74 136 L77 210 L65 210 L62 148 Z" fill="#222320" stroke="#3c3f36" stroke-width="1"/>
+        <!-- Cargo pockets -->
+        <rect x="43" y="160" width="7" height="12" rx="1" fill="#2b2d28" stroke="#505446" stroke-width="0.8"/>
+        <rect x="70" y="160" width="7" height="12" rx="1" fill="#2b2d28" stroke="#505446" stroke-width="0.8"/>
+        <!-- Dark brown lace-up boots -->
+        <path d="M40 208 L56 208 L56 220 L38 220 Z" fill="#291a12"/>
+        <path d="M64 208 L80 208 L82 220 L64 220 Z" fill="#291a12"/>
+        <!-- Olive-gray waxed field jacket -->
+        <path d="M39 63 C41 54, 50 52, 60 52 C70 52, 79 54, 81 63 L81 136 L39 136 Z" fill="#383d32" stroke="${g}" stroke-opacity="0.55" stroke-width="1.2"/>
+        <!-- Gray henley shirt & pendant -->
+        <path d="M52 53 L68 53 L65 92 L55 92 Z" fill="#5b5c58"/>
+        <circle cx="60" cy="70" r="2.2" fill="#e0d0a0"/>
+        <!-- Utility belt & pouch -->
+        <rect x="39" y="118" width="42" height="5" fill="#4f3520"/>
+        <rect x="42" y="121" width="9" height="10" rx="1" fill="#634228"/>
+        <!-- Arms -->
+        <path d="M39 63 L29 122 L38 124 L46 80 Z" fill="#383d32" stroke="#525949" stroke-width="0.9"/>
+        <path d="M81 63 L91 120 L82 122 L74 80 Z" fill="#383d32" stroke="#525949" stroke-width="0.9"/>
+        <rect x="22" y="124" width="11" height="15" rx="2" fill="#1b1a16" stroke="#ffca57" stroke-width="1.1"/>
+        <circle cx="27.5" cy="131.5" r="3.6" fill="#ffdf7a"/>
+        <path d="M85 118 L100 115 L101 120 L89 123 L88 129 L84 129 Z" fill="#8b97a8"/>
+        <!-- Face -->
+        <path d="M49 29 C49 18, 71 18, 71 29 L69 42 C65 46, 55 46, 51 42 Z" fill="#e4c8b0"/>
+        <path d="M46 30 C47 14, 73 14, 74 30 C69 21, 51 21, 46 30 Z" fill="#3a2118"/>
+        <circle cx="55" cy="33" r="1.4" fill="#241a16"/><circle cx="65" cy="33" r="1.4" fill="#241a16"/>
+        <path d="M57 39 Q60 41 63 39" stroke="#a66c60" stroke-width="1.2" stroke-linecap="round"/>
+      </svg>`;
+
+    case 'julian_vance':
+    default:
+      // Alex: athletic male in olive canvas zip jacket over charcoal tee, brown belt, dark navy chinos & brown boots
+      return `<svg class="ff-char-svg" viewBox="0 0 120 234" fill="none" xmlns="http://www.w3.org/2000/svg">
+        ${glowDef}
+        <!-- Dark navy chinos -->
+        <path d="M45 138 L42 211 L54 211 L58 150 Z" fill="#1a2230" stroke="#313f57" stroke-width="1"/>
+        <path d="M75 138 L78 211 L66 211 L62 150 Z" fill="#1a2230" stroke="#313f57" stroke-width="1"/>
+        <!-- Brown lace-up leather boots -->
+        <path d="M39 209 L55 209 L56 220 L37 220 Z" fill="#3b2618"/>
+        <path d="M65 209 L81 209 L83 220 L64 220 Z" fill="#3b2618"/>
+        <!-- Olive canvas zip jacket -->
+        <path d="M35 64 C37 54, 48 51, 60 51 C72 51, 83 54, 85 64 L84 140 L36 140 Z" fill="#363c2f" stroke="${g}" stroke-opacity="0.55" stroke-width="1.3"/>
+        <!-- Charcoal crewneck tee -->
+        <path d="M51 53 L69 53 L67 132 L53 132 Z" fill="#232528"/>
+        <!-- Brown leather belt & buckle -->
+        <rect x="37" y="132" width="46" height="5" fill="#593a21"/>
+        <rect x="57" y="132" width="6" height="5" fill="#d4b37a"/>
+        <!-- Arms -->
+        <path d="M35 64 L25 126 L36 128 L44 82 Z" fill="#363c2f" stroke="#4f5745" stroke-width="1"/>
+        <path d="M85 64 L95 122 L84 125 L76 82 Z" fill="#363c2f" stroke="#4f5745" stroke-width="1"/>
+        <!-- Lantern & revolver -->
+        <rect x="20" y="128" width="12" height="17" rx="2" fill="#1b1c20" stroke="#ffca57" stroke-width="1.2"/>
+        <circle cx="26" cy="136.5" r="4" fill="#ffdf7a"/>
+        <path d="M88 122 L104 119 L105 124 L92 127 L91 133 L87 133 Z" fill="#8b97a8"/>
+        <!-- Face & short swept brown hair -->
+        <path d="M47 30 C47 18, 73 18, 73 30 L71 43 C66 48, 54 48, 49 43 Z" fill="#e0c3ab"/>
+        <path d="M45 31 C46 13, 74 13, 75 31 C70 21, 51 20, 45 31 Z" fill="#241913"/>
+        <circle cx="55" cy="34" r="1.4" fill="#1d2228"/><circle cx="65" cy="34" r="1.4" fill="#1d2228"/>
+      </svg>`;
+  }
 }
 
 function renderWatcherSvg(): string {

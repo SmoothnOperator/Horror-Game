@@ -115,6 +115,10 @@ export class RemoteEntities {
     }
   }
 
+  public setVisible(visible: boolean): void {
+    this.group.visible = visible;
+  }
+
   public onPlayerTalking(playerId: string, durationSec = 2.6): void {
     const rig = this.playerRigs.get(playerId);
     if (rig) {

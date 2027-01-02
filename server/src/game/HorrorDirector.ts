@@ -84,7 +84,9 @@ export class HorrorDirector {
     }
 
     // 25% chance to violently slam an open door as a synced scare
-    const openDoors = doors.filter((d) => d.isOpen && d.id !== 'door_seance');
+    const openDoors = doors.filter(
+      (d) => d.isOpen && !d.locked && d.id !== 'door_double_lift_lobby' && d.id !== 'door_double_grand_stair_lift_lobby',
+    );
     if (openDoors.length > 0 && roll < 0.75) {
       const door = openDoors[Math.floor(Math.random() * openDoors.length)];
       const def = HOUSE_DOORS.find((d) => d.id === door.id);

@@ -11,10 +11,10 @@ import {
 } from '@tether/shared';
 
 export const WORLD_LORE_SPOTS = [
-  { id: 'note_foyer_01', title: 'Warning on the Front Door', x: 3.1, z: 12.2 },
-  { id: 'note_parlor_02', title: "Mrs. Vance's Last Entry", x: -11.0, z: 6.2 },
-  { id: 'note_study_03', title: 'On The Tether', x: -11.0, z: -8.6 },
-  { id: 'note_cellar_04', title: 'Three Anchors', x: 11.2, z: -7.8 },
+  { id: 'note_foyer_01', title: 'Warning on the Grand Stair', x: -1.6, z: -2.4 },
+  { id: 'note_parlor_02', title: "Mrs. Vance's Last Entry", x: -14.8, z: -4.8 },
+  { id: 'note_study_03', title: 'On The Tether', x: 0.0, z: 3.1 },
+  { id: 'note_cellar_04', title: 'Three Anchors', x: -14.8, z: 4.8 },
 ] as const;
 
 export interface MaterialSwapEntry {

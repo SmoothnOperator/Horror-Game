@@ -1,4 +1,12 @@
+import {
+  FLOOR3_BOUNDS,
+  FLOOR3_DOORS,
+  FLOOR3_WALLS,
+  type Floor3DoorDef,
+} from './floor3Data.js';
 import type { Vec3 } from './types.js';
+
+export { FLOOR3_BOUNDS, FLOOR3_DOORS, FLOOR3_WALLS, type Floor3DoorDef };
 
 export interface WallBox {
   id: string;
@@ -28,96 +36,49 @@ export interface RoomZone {
 }
 
 /**
- * Shared Victorian House layout (Single Source of Truth for Three.js & Server Collisions).
- * Dimensions: 32m x 28m centered at (0, 0).
+ * Shared Halcyon Vale Castle Hotel — Third Floor layout (Sheet A-104 / third_floor.glb).
+ * Single Source of Truth for Three.js client & multiplayer server collisions.
+ * Dimensions: ~38m x 20m centered at (0, 0), walking floor at Y = 0, ceiling at Y = 3.2.
  */
-export const HOUSE_BOUNDS = {
-  minX: -16,
-  maxX: 16,
-  minZ: -14,
-  maxZ: 14,
-  wallHeight: 3.6,
-};
+export const HOUSE_BOUNDS = FLOOR3_BOUNDS;
 
 export const ROOM_ZONES: RoomZone[] = [
-  { id: 'foyer', name: 'Foyer & Grand Hall', minX: -6, maxX: 6, minZ: 4, maxZ: 14 },
-  { id: 'living', name: 'Parlor', minX: -16, maxX: -6, minZ: 0, maxZ: 14 },
-  { id: 'dining', name: 'Dining Room', minX: 6, maxX: 16, minZ: 0, maxZ: 14 },
-  { id: 'corridor', name: 'Central Corridor', minX: -6, maxX: 6, minZ: -4, maxZ: 4 },
-  { id: 'study', name: 'Occult Study', minX: -16, maxX: -6, minZ: -14, maxZ: 0 },
-  { id: 'cellar', name: 'Cellar Vault', minX: 6, maxX: 16, minZ: -14, maxZ: 0 },
-  { id: 'seance', name: 'Seance Chamber', minX: -6, maxX: 6, minZ: -14, maxZ: -4 },
+  { id: 'crossing', name: 'Central Crossing', minX: -2.6, maxX: 2.6, minZ: -1.0, maxZ: 1.0 },
+  { id: 'balcony', name: 'Overlook Balcony', minX: -3.0, maxX: 3.0, minZ: 7.4, maxZ: 10.0 },
+  { id: 'gallery', name: 'Upper Gallery', minX: -2.6, maxX: 2.6, minZ: 1.0, maxZ: 7.4 },
+  { id: 'grand_stairs', name: 'Grand Stairs Landing', minX: -2.6, maxX: 2.6, minZ: -9.8, maxZ: -1.0 },
+  { id: 'housekeeping', name: 'Housekeeping', minX: 6.6, maxX: 8.8, minZ: -4.6, maxZ: -1.0 },
+  { id: 'lift_lobby', name: 'Lift Lobby', minX: 2.6, maxX: 6.6, minZ: -4.6, maxZ: -1.0 },
+  { id: 'west_corridor', name: 'West Corridor', minX: -13.8, maxX: -2.6, minZ: -1.0, maxZ: 1.0 },
+  { id: 'east_corridor', name: 'East Corridor', minX: 2.6, maxX: 13.8, minZ: -1.0, maxZ: 1.0 },
+  { id: 'suite_301', name: 'Royal Turret Suite 301', minX: -19.0, maxX: -12.4, minZ: -10.0, maxZ: -1.0 },
+  { id: 'suite_302', name: 'Suite 302', minX: -12.4, maxX: -7.7, minZ: -7.6, maxZ: -1.0 },
+  { id: 'suite_303', name: 'Suite 303', minX: -7.7, maxX: -2.6, minZ: -7.6, maxZ: -1.0 },
+  { id: 'suite_304', name: 'Suite 304', minX: 8.8, maxX: 12.4, minZ: -7.6, maxZ: -1.0 },
+  { id: 'suite_305', name: 'Tower Suite 305', minX: 12.4, maxX: 19.0, minZ: -10.0, maxZ: -1.0 },
+  { id: 'suite_306', name: 'Grand Suite 306', minX: -19.0, maxX: -7.7, minZ: 1.0, maxZ: 10.0 },
+  { id: 'suite_307', name: 'Suite 307', minX: -7.7, maxX: -2.6, minZ: 1.0, maxZ: 7.6 },
+  { id: 'suite_308', name: 'Suite 308', minX: 2.6, maxX: 7.5, minZ: 1.0, maxZ: 7.6 },
+  { id: 'suite_309', name: 'Suite 309', minX: 7.5, maxX: 12.4, minZ: 1.0, maxZ: 7.6 },
+  { id: 'suite_310', name: 'Tower Suite 310', minX: 12.4, maxX: 19.0, minZ: 1.0, maxZ: 10.0 },
 ];
 
-const T = 0.35; // wall thickness
-const H = HOUSE_BOUNDS.wallHeight;
+export const HOUSE_WALLS: WallBox[] = FLOOR3_WALLS;
 
-function wall(id: string, x1: number, z1: number, x2: number, z2: number, height = H): WallBox {
-  const minX = Math.min(x1, x2);
-  const maxX = Math.max(x1, x2);
-  const minZ = Math.min(z1, z2);
-  const maxZ = Math.max(z1, z2);
-  return {
-    id,
-    minX: minX === maxX ? minX - T / 2 : minX,
-    maxX: minX === maxX ? maxX + T / 2 : maxX,
-    minZ: minZ === maxZ ? minZ - T / 2 : minZ,
-    maxZ: minZ === maxZ ? maxZ + T / 2 : maxZ,
-    height,
-  };
-}
+export const HOUSE_DOORS: DoorDef[] = FLOOR3_DOORS;
 
-export const HOUSE_WALLS: WallBox[] = [
-  // Outer perimeter
-  wall('outer_north', -16, -14, 16, -14),
-  wall('outer_south', -16, 14, 16, 14),
-  wall('outer_west', -16, -14, -16, 14),
-  wall('outer_east', 16, -14, 16, 14),
+export const DEFAULT_OPEN_DOOR_IDS: ReadonlySet<string> = new Set([
+  'door_double_lift_lobby',
+  'door_double_grand_stair_lift_lobby',
+]);
 
-  // West inner spine (x = -6) with doorways into Parlor (z=7..9) and Study (z=-9..-7)
-  wall('west_spine_s', -6, 9, -6, 14),
-  wall('west_spine_m', -6, -7, -6, 7),
-  wall('west_spine_n', -6, -14, -6, -9),
+export const DEFAULT_LOCKED_DOOR_IDS: ReadonlySet<string> = new Set(
+  FLOOR3_DOORS.filter((d) => d.lockedByDefault).map((d) => d.id),
+);
 
-  // East inner spine (x = 6) with doorways into Dining (z=7..9) and Cellar (z=-9..-7)
-  wall('east_spine_s', 6, 9, 6, 14),
-  wall('east_spine_m', 6, -7, 6, 7),
-  wall('east_spine_n', 6, -14, 6, -9),
-
-  // Horizontal dividers in side wings (z = 0) with pass-through doors
-  wall('west_div_l', -16, 0, -12, 0),
-  wall('west_div_r', -10, 0, -6, 0),
-  wall('east_div_l', 6, 0, 10, 0),
-  wall('east_div_r', 12, 0, 16, 0),
-
-  // Seance Chamber south wall (z = -4) with wide archway/door (x=-1..1)
-  wall('seance_s_l', -6, -4, -1, -4),
-  wall('seance_s_r', 1, -4, 6, -4),
-
-  // Foyer interior pillars/screens for creepy sightlines
-  wall('foyer_p1', -3.5, 6.2, -3.5, 8.2),
-  wall('foyer_p2', 3.5, 6.2, 3.5, 8.2),
-
-  // Parlor & Dining furniture blocks (solid AABBs for hiding)
-  { id: 'parlor_table', minX: -12.2, maxX: -9.8, minZ: 6.2, maxZ: 7.8, height: 1.0 },
-  { id: 'dining_table', minX: 9.5, maxX: 12.5, minZ: 5.5, maxZ: 8.5, height: 1.0 },
-  { id: 'study_desk', minX: -12.5, maxX: -9.5, minZ: -10.8, maxZ: -9.2, height: 1.1 },
-  { id: 'cellar_crate', minX: 10.2, maxX: 12.4, minZ: -10.6, maxZ: -8.8, height: 1.6 },
-];
-
-export const HOUSE_DOORS: DoorDef[] = [
-  { id: 'door_parlor', x: -6, z: 8, width: 2.0, height: 2.6, axis: 'z' },
-  { id: 'door_dining', x: 6, z: 8, width: 2.0, height: 2.6, axis: 'z' },
-  { id: 'door_study', x: -6, z: -8, width: 2.0, height: 2.6, axis: 'z' },
-  { id: 'door_cellar', x: 6, z: -8, width: 2.0, height: 2.6, axis: 'z' },
-  { id: 'door_seance', x: 0, z: -4, width: 2.0, height: 2.8, axis: 'x' },
-  { id: 'door_west_wing', x: -11, z: 0, width: 2.0, height: 2.6, axis: 'x' },
-  { id: 'door_east_wing', x: 11, z: 0, width: 2.0, height: 2.6, axis: 'x' },
-];
-
-export const SEANCE_CIRCLE: Vec3 = { x: 0, y: 0, z: -9.5 };
-export const RECALL_BELL_POS: Vec3 = { x: 0, y: 0, z: -6.2 };
-export const BREAKER_BOX_POS: Vec3 = { x: 15.2, y: 0, z: -12.6 };
+export const SEANCE_CIRCLE: Vec3 = { x: 0, y: 0, z: 4.1 };
+export const RECALL_BELL_POS: Vec3 = { x: 0, y: 0, z: -2.5 };
+export const BREAKER_BOX_POS: Vec3 = { x: 7.6, y: 0, z: -2.8 };
 
 export interface HidingSpotDef {
   id: string;
@@ -127,40 +88,45 @@ export interface HidingSpotDef {
 }
 
 export const HIDING_SPOTS: HidingSpotDef[] = [
-  { id: 'wardrobe_parlor', label: 'Parlor Wardrobe', x: -14.8, z: 12.2 },
-  { id: 'wardrobe_dining', label: 'Dining Cabinet', x: 14.8, z: 12.2 },
-  { id: 'wardrobe_study', label: 'Study Armoire', x: -14.8, z: -2.2 },
-  { id: 'wardrobe_cellar', label: 'Cellar Locker', x: 14.8, z: -2.2 },
+  { id: 'closet_302', label: 'Suite 302 Closet', x: -11.6, z: -2.2 },
+  { id: 'closet_303', label: 'Suite 303 Closet', x: -3.6, z: -2.2 },
+  { id: 'closet_307', label: 'Suite 307 Closet', x: -3.6, z: 2.2 },
+  { id: 'closet_309', label: 'Suite 309 Closet', x: 11.5, z: 2.2 },
 ];
 
 export const PLAYER_SPAWNS: Vec3[] = [
-  { x: -1.6, y: 0, z: 11.2 },
-  { x: 1.6, y: 0, z: 11.2 },
-  { x: -1.6, y: 0, z: 9.2 },
-  { x: 1.6, y: 0, z: 9.2 },
-  { x: -2.4, y: 0, z: 10.2 },
-  { x: 2.4, y: 0, z: 10.2 },
+  { x: 0, y: 0, z: 1.9 },
+  { x: -1.0, y: 0, z: 0.0 },
+  { x: 1.0, y: 0, z: 0.0 },
+  { x: 0, y: 0, z: 0.0 },
+  { x: -1.0, y: 0, z: 1.9 },
+  { x: 1.0, y: 0, z: 1.9 },
 ];
 
 export const RELIC_SPAWNS: Array<{ id: string; label: string; pos: Vec3 }> = [
-  { id: 'relic_locket', label: 'Silver Locket', pos: { x: -13.6, y: 0.9, z: 11.0 } },
-  { id: 'relic_musicbox', label: 'Broken Music Box', pos: { x: 13.5, y: 0.9, z: 11.2 } },
-  { id: 'relic_lantern', label: 'Warden Key', pos: { x: -13.5, y: 0.9, z: -12.0 } },
-  { id: 'relic_mirror', label: 'Blackened Mirror', pos: { x: 13.8, y: 0.9, z: -11.8 } },
-  { id: 'relic_diary', label: 'Red Journal', pos: { x: -11.0, y: 0.9, z: 3.0 } },
+  { id: 'relic_locket', label: 'Silver Locket', pos: { x: -15.5, y: 0.9, z: -6.6 } },
+  { id: 'relic_musicbox', label: 'Broken Music Box', pos: { x: 15.5, y: 0.9, z: -6.6 } },
+  { id: 'relic_lantern', label: 'Warden Key', pos: { x: -15.5, y: 0.9, z: 6.6 } },
+  { id: 'relic_mirror', label: 'Blackened Mirror', pos: { x: 15.5, y: 0.9, z: 6.6 } },
+  { id: 'relic_diary', label: 'Red Journal', pos: { x: 10.6, y: 0.9, z: -4.5 } },
 ];
 
 export const PATROL_WAYPOINTS: Vec3[] = [
-  { x: 0, y: 0, z: 1.5 },
-  { x: -11, y: 0, z: 11 },
-  { x: -11, y: 0, z: -4 },
-  { x: -11, y: 0, z: -12 },
-  { x: 0, y: 0, z: -9 },
-  { x: 11, y: 0, z: -12 },
-  { x: 11, y: 0, z: -4 },
-  { x: 11, y: 0, z: 11 },
-  { x: 0, y: 0, z: 9 },
+  { x: 0, y: 0, z: 0 },
+  { x: -8.0, y: 0, z: 0 },
+  { x: -13.0, y: 0, z: 0 },
+  { x: 0, y: 0, z: 4.1 },
+  { x: 0, y: 0, z: -2.6 },
+  { x: 4.65, y: 0, z: -2.85 },
+  { x: 8.0, y: 0, z: 0 },
+  { x: 13.0, y: 0, z: 0 },
+  { x: -5.3, y: 0, z: -5.2 },
+  { x: 5.15, y: 0, z: 5.2 },
 ];
+
+export function isFloor3DoorId(id: string): boolean {
+  return id.startsWith('door_suite_') || id === 'door_double_lift_lobby' || id === 'door_double_overlook_balcony';
+}
 
 export function getDoorBox(door: DoorDef): WallBox {
   const half = door.width / 2;
@@ -204,7 +170,7 @@ export function resolveCollision(
     }
   }
 
-  for (let pass = 0; pass < 2; pass++) {
+  for (let pass = 0; pass < 3; pass++) {
     for (const b of boxes) {
       const closestX = Math.max(b.minX, Math.min(rx, b.maxX));
       const closestZ = Math.max(b.minZ, Math.min(rz, b.maxZ));
@@ -245,12 +211,12 @@ export function getRoomName(x: number, z: number): string {
       return r.name;
     }
   }
-  return 'Unknown Hall';
+  return 'Third Floor Hall';
 }
 
 /**
- * Intersect a 2D ray segment (origin -> target) against all solid manor walls,
- * closed doors, and outer house bounds expanded by `margin`.
+ * Intersect a 2D ray segment (origin -> target) against all solid floor walls,
+ * closed doors, and outer floor bounds expanded by `margin`.
  * Reused for both 3rd-person camera pullback and authoritative revolver hitscan.
  */
 export function clampRayToWalls(
@@ -283,7 +249,6 @@ export function clampRayToWalls(
     const minZ = b.minZ - margin;
     const maxZ = b.maxZ + margin;
 
-    // If origin is strictly inside raw unexpanded wall box, stop immediately
     if (originX > b.minX && originX < b.maxX && originZ > b.minZ && originZ < b.maxZ) {
       return { x: originX, z: originZ, hitWall: true, t: 0 };
     }
@@ -323,7 +288,6 @@ export function clampRayToWalls(
       if (tMin > tMax) continue;
     }
 
-    // Ignore if origin was already slightly inside only the soft margin padding and moving out
     const insideExpanded =
       originX > minX && originX < maxX && originZ > minZ && originZ < maxZ;
     if (insideExpanded) {
